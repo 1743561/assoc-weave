@@ -37,6 +37,7 @@ import { createFakeFishMemoryService } from '../contract/fake-fish-memory-servic
 import { loadFishMemoryContract } from '../contract/fish-contract-loader.mjs';
 import { toIsoTime } from '../core/time.mjs';
 import { renderSettingsPage } from './settings-page.mjs';
+import { settingsViewParams } from './settings-view-params.mjs';
 
 export const SETTINGS_UI_SESSION_ID = 'settings-ui-desk-1';
 export const SETTINGS_UI_OWNER_DESK = 'owner:desk';
@@ -409,6 +410,25 @@ export async function createSettingsUiServer(options = {}) {
           noticeId: stringField(input.noticeId) ?? stringField(input.recordId),
           ...(stringField(input.reason) === undefined ? {} : { reason: input.reason }),
         }));
+      case 'sensitive.accept':
+      case 'sensitive.doNotMention':
+      case 'sensitive.doNotRemember':
+      case 'sensitive.delete': {
+        const cardAction = {
+          'sensitive.accept': 'accept',
+          'sensitive.doNotMention': 'doNotMention',
+          'sensitive.doNotRemember': 'doNotRemember',
+          'sensitive.delete': 'delete',
+        }[action];
+        const clientOpKey = stringField(input.opKey);
+        return settings.resolveSensitiveCard(ownerRequest({
+          opKey: clientOpKey !== undefined && clientOpKey.trim().length > 0
+            ? clientOpKey
+            : nextOpKey(`sensitive-${cardAction}`),
+          cardId: stringField(input.cardId) ?? stringField(input.id),
+          action: cardAction,
+        }));
+      }
       case 'audit': {
         const allowed = [
           'action', 'actions', 'actor', 'actors', 'objectType', 'objectTypes',
@@ -496,7 +516,7 @@ export async function createSettingsUiServer(options = {}) {
       }
       let result;
       try {
-        result = settings.getViewModel(ownerRequest());
+        result = settings.getViewModel(ownerRequest(settingsViewParams(url.searchParams)));
       } catch (error) {
         sendJson(res, 500, { ok: false, code: 'UNAVAILABLE', detail: String(error?.message ?? error) });
         return;

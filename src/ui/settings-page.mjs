@@ -101,6 +101,15 @@ export function renderSettingsPage(options = {}) {
     <h2 id="h-memory">记忆清单</h2>
     <p class="hint">暂停不等于删除、不算 touch；删除会清正文并留 tombstone。why remembered 显示来源链。</p>
     <div class="toolbar"><button type="button" data-ui="refresh">刷新视图</button></div>
+    <div class="toolbar" aria-label="记忆定位">
+      <label>搜索 <input id="memory-query" type="search" maxlength="200" placeholder="id / gist / herWords / 来源引用"></label>
+      <label>每页 <select id="memory-limit"><option value="20">20</option><option value="50" selected>50</option><option value="100">100</option></select></label>
+      <button type="button" data-ui="memory-search">搜索</button>
+      <button type="button" data-ui="memory-clear">清空条件</button>
+      <button type="button" id="memory-prev" data-ui="memory-prev">上一页</button>
+      <button type="button" id="memory-next" data-ui="memory-next">下一页</button>
+      <span id="memory-page" class="hint" role="status"></span>
+    </div>
     <div id="memory"></div>
   </section>
 
@@ -134,6 +143,12 @@ export function renderSettingsPage(options = {}) {
     <h2 id="h-safety">安全告知（safety anchor）</h2>
     <p class="hint">safety anchor 写入后立即出现在这里；owner 可确认（ack）或撤销（revoke → forget）。</p>
     <div id="safety"></div>
+  </section>
+
+  <section aria-labelledby="h-sensitive-cards">
+    <h2 id="h-sensitive-cards">敏感卡待确认</h2>
+    <p class="hint">敏感内容写入前先出卡。接受＝写入；别提＝写入并 DoNotMention 硬过滤；别记＝不写入；删除＝不写入并丢弃草稿。过期卡草稿会被清掉。</p>
+    <div id="sensitive-cards"></div>
   </section>
 
   <section aria-labelledby="h-audit">
@@ -176,7 +191,7 @@ export function renderSettingsPage(options = {}) {
   var API_BASE = ${apiBaseLiteral};
   var LOCAL_CONFIRM = ${localDisconnectConfirm ? 'true' : 'false'};
   var noticeEl = document.getElementById('notice');
-  var state = { view: null, pendingRequestId: null };
+  var state = { view: null, pendingRequestId: null, query: '', offset: 0, limit: 50 };
 
   function esc(value) {
     return String(value === null || value === undefined ? '' : value)
@@ -237,8 +252,28 @@ export function renderSettingsPage(options = {}) {
 
   function renderMemory(view) {
     var records = view.memory.records || [];
+    var offset = typeof view.memory.offset === 'number' ? view.memory.offset : 0;
+    var limit = typeof view.memory.limit === 'number' ? view.memory.limit : 50;
+    var total = typeof view.memory.total === 'number' ? view.memory.total : records.length;
+    var count = records.length;
+    var from = count > 0 ? offset + 1 : 0;
+    var to = offset + count;
+    var queryNote = view.memory.query ? '，查询“' + esc(view.memory.query) + '”' : '';
+    var pageNote = '共 ' + esc(total) + ' 条' + queryNote + '；第 ' + esc(from) + '–' + esc(to) +
+      ' 条（limit ' + esc(limit) + '，offset ' + esc(offset) + '；paused ' +
+      esc(view.counts.paused) + '，anchor ' + esc(view.counts.anchors) + '）。';
+    var queryInput = document.getElementById('memory-query');
+    if (queryInput) queryInput.value = typeof view.memory.query === 'string' ? view.memory.query : '';
+    var limitInput = document.getElementById('memory-limit');
+    if (limitInput) limitInput.value = String(limit);
+    var pageEl = document.getElementById('memory-page');
+    if (pageEl) pageEl.textContent = pageNote;
+    var prevButton = document.getElementById('memory-prev');
+    if (prevButton) prevButton.disabled = !(offset > 0);
+    var nextButton = document.getElementById('memory-next');
+    if (nextButton) nextButton.disabled = !(offset + count < total);
     if (records.length === 0) {
-      document.getElementById('memory').innerHTML = '<p class="muted">暂无记忆（可用 scripts/m2-04-settings-server.mjs --seed 打开时播种演示数据）。</p>';
+      document.getElementById('memory').innerHTML = '<p class="muted">暂无记忆（可用 scripts/m2-04-settings-server.mjs --seed 打开时播种演示数据；或调整搜索/分页条件）。</p>';
       return;
     }
     var rows = records.map(function (r) {
@@ -259,8 +294,38 @@ export function renderSettingsPage(options = {}) {
         '</tr>';
     }).join('');
     document.getElementById('memory').innerHTML =
-      '<p class="hint">共 ' + esc(view.memory.total) + ' 条（当前显示 ' + esc(view.memory.count) + ' 条；paused ' + esc(view.counts.paused) + '，anchor ' + esc(view.counts.anchors) + '）。</p>' +
+      '<p class="hint">' + pageNote + '</p>' +
       '<table><thead><tr><th>id</th><th>gist / herWords</th><th>state</th><th>confidence</th><th>sensitivity</th><th>最近 touch</th><th>动作</th></tr></thead><tbody>' + rows + '</tbody></table>';
+  }
+
+  function renderSensitiveCards(view) {
+    var section = view.sensitiveCards || { cards: [], total: 0, count: 0, available: false };
+    var cards = section.cards || [];
+    if (cards.length === 0) {
+      document.getElementById('sensitive-cards').innerHTML = (section.available === false || section.errorCode)
+        ? '<p class="muted">敏感卡队列不可用（' + esc(section.errorCode || '未接控制面') + '）。</p>'
+        : '<p class="muted">暂无待确认敏感卡。</p>';
+      return;
+    }
+    var rows = cards.map(function (card) {
+      var preview = card.preview || {};
+      var categories = (card.categories || preview.categories || []).join(', ');
+      return '<tr data-card="' + esc(card.id) + '">' +
+        '<td><code>' + esc(card.id) + '</code><br>' + esc(card.entry) + '</td>' +
+        '<td><strong>' + esc(preview.gist || '') + '</strong><br><small class="muted">' + esc(preview.herWords || '') + '</small>' +
+        (preview.anchorKind ? '<br><small class="muted">' + esc(preview.anchorKind) + '</small>' : '') + '</td>' +
+        '<td>' + esc(card.status) + '<br>' + esc(categories) + '</td>' +
+        '<td>expiresAt ' + esc(card.expiresAt) + '</td>' +
+        '<td>' +
+        '<button type="button" data-ui="sensitive-accept" data-id="' + esc(card.id) + '">接受并写入</button> ' +
+        '<button type="button" data-ui="sensitive-dnm" data-id="' + esc(card.id) + '">别提</button> ' +
+        '<button type="button" data-ui="sensitive-dnmr" data-id="' + esc(card.id) + '">别记</button> ' +
+        '<button type="button" data-ui="sensitive-delete" data-id="' + esc(card.id) + '">删除</button>' +
+        '</td></tr>';
+    }).join('');
+    document.getElementById('sensitive-cards').innerHTML =
+      '<p class="hint">待确认 ' + esc(section.total) + ' 张；当前显示 ' + esc(cards.length) + ' 张。</p>' +
+      '<table><thead><tr><th>cardId</th><th>preview / 原文</th><th>status / 类别</th><th>到期</th><th>处理</th></tr></thead><tbody>' + rows + '</tbody></table>';
   }
 
   function renderDnm(view) {
@@ -343,6 +408,7 @@ export function renderSettingsPage(options = {}) {
     renderDnm(view);
     renderAnchors(view);
     renderSafety(view);
+    renderSensitiveCards(view);
     renderAudit(view);
   }
 
@@ -353,10 +419,29 @@ export function renderSettingsPage(options = {}) {
   }
 
   function loadView() {
-    return fetch(API_BASE + '/api/view', { headers: { 'x-settings-token': TOKEN }, cache: 'no-store' })
+    var params = new URLSearchParams();
+    if (state.query) params.set('query', state.query);
+    params.set('recordLimit', String(state.limit));
+    params.set('offset', String(state.offset));
+    var viewUrl = API_BASE + '/api/view?' + params.toString();
+    return fetch(viewUrl, { headers: { 'x-settings-token': TOKEN }, cache: 'no-store' })
       .then(function (response) {
         return response.json().catch(function () { return null; }).then(function (data) {
           if (!response.ok || !data || data.ok !== true) { locked(data, response.status); return; }
+          var memory = data.memory || {};
+          state.query = typeof memory.query === 'string' ? memory.query : state.query;
+          state.offset = typeof memory.offset === 'number' ? memory.offset : state.offset;
+          state.limit = typeof memory.limit === 'number' ? memory.limit : state.limit;
+          var records = memory.records || [];
+          var total = typeof memory.total === 'number' ? memory.total : 0;
+          if (records.length === 0 && state.offset > 0 && total >= 0) {
+            var pageSize = state.limit > 0 ? state.limit : 50;
+            var lastOffset = total > 0 ? Math.floor((total - 1) / pageSize) * pageSize : 0;
+            if (lastOffset !== state.offset) {
+              state.offset = lastOffset;
+              return loadView();
+            }
+          }
           state.view = data;
           render(data);
         });
@@ -366,7 +451,12 @@ export function renderSettingsPage(options = {}) {
 
   function finishAction(action, payload) {
     return api(action, payload).then(function (result) {
-      if (!result.data || result.data.ok !== true) return result;
+      if (!result.data || result.data.ok !== true) {
+        if (action.indexOf('sensitive.') === 0) {
+          return loadView().then(function () { return result; });
+        }
+        return result;
+      }
       if (action === 'disconnect.request') {
         state.pendingRequestId = result.data.requestId || null;
         var confirmButton = document.getElementById('disconnect-confirm');
@@ -393,6 +483,33 @@ export function renderSettingsPage(options = {}) {
     var ui = button.getAttribute('data-ui');
     var id = button.getAttribute('data-id') || '';
     if (ui === 'refresh') { loadView(); return; }
+    if (ui === 'memory-search') {
+      state.query = document.getElementById('memory-query').value.trim();
+      state.limit = Number(document.getElementById('memory-limit').value) || 50;
+      state.offset = 0;
+      loadView();
+      return;
+    }
+    if (ui === 'memory-clear') {
+      state.query = '';
+      state.offset = 0;
+      document.getElementById('memory-query').value = '';
+      loadView();
+      return;
+    }
+    if (ui === 'memory-prev') {
+      state.offset = Math.max(0, state.offset - state.limit);
+      loadView();
+      return;
+    }
+    if (ui === 'memory-next') {
+      var memoryNow = state.view && state.view.memory ? state.view.memory : null;
+      if (memoryNow && state.offset + (memoryNow.count || 0) < (memoryNow.total || 0)) {
+        state.offset += state.limit;
+        loadView();
+      }
+      return;
+    }
     if (ui === 'pause') { finishAction('pause', { recordId: id }); return; }
     if (ui === 'resume') { finishAction('resume', { recordId: id }); return; }
     if (ui === 'why') { finishAction('why', { recordId: id }); return; }
@@ -434,6 +551,28 @@ export function renderSettingsPage(options = {}) {
     if (ui === 'safety-revoke') {
       if (window.confirm('撤销这条安全告知？会遗忘该 safety anchor 并清正文。')) {
         finishAction('safety.revoke', { noticeId: id });
+      }
+      return;
+    }
+    if (ui === 'sensitive-accept') {
+      if (window.confirm('接受并写入这条敏感内容？')) finishAction('sensitive.accept', { cardId: id });
+      return;
+    }
+    if (ui === 'sensitive-dnm') {
+      if (window.confirm('写入这条记录，但用 DoNotMention 让它永不被主动提及？')) {
+        finishAction('sensitive.doNotMention', { cardId: id });
+      }
+      return;
+    }
+    if (ui === 'sensitive-dnmr') {
+      if (window.confirm('别记：不写入长期记忆，丢弃这张卡草稿？')) {
+        finishAction('sensitive.doNotRemember', { cardId: id });
+      }
+      return;
+    }
+    if (ui === 'sensitive-delete') {
+      if (window.confirm('删除这张敏感卡并丢弃草稿？不会写入记录。')) {
+        finishAction('sensitive.delete', { cardId: id });
       }
       return;
     }

@@ -341,10 +341,19 @@ contractTest('provider: bind without projection works; projection is optional; r
   assert.deepEqual(deniedRecall.errors, ['NOT_OWNER']);
   assert.deepEqual(deniedRecall.hits, []);
   assert.equal(handle.read({ ...scope, id: 'x' }), null);
-  for (const method of ['write', 'update', 'project', 'ingest', 'consolidate']) {
+  for (const method of ['write', 'update', 'consolidate']) {
     const res = handle[method]({ ...scope });
     assert.equal(res.ok, false, method);
     assert.equal(res.code, 'NOT_OWNER', method);
+  }
+  // FM-03/BH1: project()/ingest() must THROW on a denied gate; fish's replay
+  // ignores the return value and would otherwise advance its cursor.
+  for (const method of ['project', 'ingest']) {
+    assert.throws(
+      () => handle[method]({ ...scope }),
+      (error) => error?.code === 'NOT_OWNER' && error?.retry === true,
+      method,
+    );
   }
 
   assert.equal(handle.bindSession('desk-1', { channelId: OWNER_DESK }).ok, true);
@@ -360,8 +369,15 @@ contractTest('provider: bind without projection works; projection is optional; r
   assert.equal(afterDisposeRecall.ok, false);
   assert.deepEqual(afterDisposeRecall.errors, ['NOT_OWNER']);
   assert.equal(handle.read({ ...scope, id: 'x' }), null);
-  for (const method of ['write', 'update', 'project', 'ingest', 'consolidate']) {
+  for (const method of ['write', 'update', 'consolidate']) {
     assert.equal(handle[method]({ ...scope }).code, 'NOT_OWNER', method);
+  }
+  for (const method of ['project', 'ingest']) {
+    assert.throws(
+      () => handle[method]({ ...scope }),
+      (error) => error?.code === 'NOT_OWNER' && error?.retry === true,
+      method,
+    );
   }
   handle.dispose();
   assert.equal(handle.__debug().disposeCount, 1);
@@ -711,10 +727,9 @@ contractTest('provider: transfer six methods are wired through the owner-confirm
   assert.deepEqual(Object.keys(handle.transfer).sort(), [...TRANSFER_METHODS].sort());
   for (const name of TRANSFER_METHODS) assert.equal(typeof handle.transfer[name], 'function', name);
   // No owner:desk session context and no owner-confirmed pending transfer
-  // receipt: the frozen boundary refuses before any snapshot work.
-  const denied = await handle.transfer.freeze();
-  assert.equal(denied.ok, false);
-  assert.equal(denied.code, 'NOT_OWNER');
+  // receipt: the frozen boundary refuses before any snapshot work. The fish
+  // contract surface throws (fish's transfer coordinator ignores ok:false).
+  assert.throws(() => handle.transfer.freeze(), (error) => error.code === 'NOT_OWNER');
   const status = handle.internal.transfer.status({});
   assert.equal(status.ok, false);
   assert.equal(status.code, 'NOT_OWNER');

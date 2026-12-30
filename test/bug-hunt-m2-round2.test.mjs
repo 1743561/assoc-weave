@@ -315,21 +315,15 @@ contractTest('BH M2R2-05: freeze -> backup (no exportSnapshot) accepts an arbitr
   assert.equal(freshJournal.contentHash, null);
 
   // No exportSnapshot for tx-skip-2: hand it the snapshot from tx-skip-1.
-  const backup = h.handle.transfer.backup(snapshot, 'tx-skip-2', OWNER);
-  if (backup.ok) {
-    const staged = h.handle.transfer.stage(snapshot, 'tx-skip-2', OWNER);
-    const removed = h.handle.transfer.removeSource(snapshot, 'tx-skip-2', OWNER);
-    const activated = h.handle.transfer.activate('tx-skip-2', OWNER);
-    assert.equal(staged.ok, true, JSON.stringify(staged));
-    assert.equal(removed.ok, true, JSON.stringify(removed));
-    assert.equal(activated.ok, true, JSON.stringify(activated));
-  }
-
-  assert.equal(
-    backup.ok,
-    false,
+  // The fish contract surface now throws for a failed step (fish's coordinator
+  // ignores ok:false for backup/removeSource/activate).
+  assert.throws(
+    () => h.handle.transfer.backup(snapshot, 'tx-skip-2', OWNER),
+    (error) => error.code === 'STALE'
+      && /exportSnapshot must run before backup/.test(error.detail ?? error.message),
     'BH-M2R2-05: backup must require this transaction\'s exportSnapshot (journal.snapshotHash !== null); null hashes currently let any snapshot in',
   );
+  assert.equal(h.handle.internal.transfer.status(OWNER).phase, 'prepared');
 });
 
 // ---------------------------------------------------------------------------

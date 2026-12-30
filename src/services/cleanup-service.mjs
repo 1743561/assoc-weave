@@ -86,6 +86,23 @@ export const BACKUP_MAX_AGE_DAYS_DEFAULT = 30;
 export const DELETION_RESIDUAL_NOTE = Object.freeze(
   'deletion_residual counts live searchable surfaces (canonical record body, FTS5, vector candidates, receipts, audit, meta); backups/snapshots rotate by retention and are not counted',
 );
+/**
+ * FM-08: a forget result is only a verified zero when the complete body-text
+ * scan actually ran. Without the original body (e.g. a new-opKey retry of an
+ * already-forgotten record), a clean structural scan is NOT a verified zero.
+ * We keep a tiny, body-free disposition record in fm_meta so a later retry can
+ * still report the last complete scan's nonzero residual instead of pretending
+ * the record is clean. It contains counts/enums only, never gist/herWords.
+ */
+export const DELETION_RESIDUAL_STATE_VERSION = 1;
+export const DELETION_RESIDUAL_STATE_PREFIX = 'deletion_residual.v1:';
+export const DELETION_RESIDUAL_STATUS = Object.freeze({
+  COMPLETE_SCAN_ZERO: 'complete_scan_zero',
+  COMPLETE_SCAN_RESIDUAL: 'complete_scan_residual',
+  PARTIAL_SCAN_RESIDUAL: 'partial_scan_residual',
+  PREVIOUS_SCAN_RESIDUAL: 'previous_scan_residual_unverified',
+  UNVERIFIED_NO_BODY: 'unverified_no_body_basis',
+});
 
 const OWNER_DESK = 'owner:desk';
 const DAY_MS = 86_400_000;
@@ -116,6 +133,33 @@ function resolveConnection(source) {
 
 function errorMessage(error) {
   return error instanceof Error ? error.message : String(error);
+}
+
+/** fm_meta key for the body-free forget disposition state (FM-08). */
+export function deletionResidualStateKey(recordId) {
+  return `${DELETION_RESIDUAL_STATE_PREFIX}${recordId}`;
+}
+
+/**
+ * Read the last disposition state for a forgotten record. Never throws and
+ * never returns body text: unknown/corrupt state simply means "no basis".
+ */
+export function readDeletionResidualState(store, recordId) {
+  try {
+    if (!store || typeof store.getMeta !== 'function' || !isNonEmptyString(recordId)) return null;
+    const raw = store.getMeta(deletionResidualStateKey(recordId));
+    if (typeof raw !== 'string' || raw.trim().length === 0) return null;
+    const parsed = JSON.parse(raw);
+    if (!isPlainObject(parsed) || parsed.version !== DELETION_RESIDUAL_STATE_VERSION) return null;
+    if (parsed.recordId !== recordId || typeof parsed.completeScan !== 'boolean') return null;
+    if (parsed.residual !== null && parsed.residual !== undefined
+        && !(typeof parsed.residual === 'number' && Number.isFinite(parsed.residual) && parsed.residual >= 0)) {
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
 }
 
 function sha256(text) {
@@ -455,6 +499,8 @@ export function measureDeletionResidual(store, recordId, options = {}) {
   const opts = isPlainObject(options) ? options : {};
   const db = resolveConnection(store);
   const bodyTexts = normalizeBodyTexts(opts.bodyTexts ?? opts.body);
+  const completeScan = bodyTexts.length > 0;
+  const previousScan = readDeletionResidualState(store, recordId);
   const record = store.getRecord(recordId);
   const tombstone = typeof store.getTombstone === 'function' ? store.getTombstone(recordId) : null;
 
@@ -568,15 +614,49 @@ export function measureDeletionResidual(store, recordId, options = {}) {
     }
   }
 
-  const residual = Object.values(checks).reduce((sum, value) => sum + (Number.isFinite(value) ? value : 0), 0);
+  const structuralResidual = Object.values(checks)
+    .reduce((sum, value) => sum + (Number.isFinite(value) ? value : 0), 0);
+  let residual;
+  let residualStatus;
+  if (completeScan) {
+    residual = structuralResidual;
+    residualStatus = residual === 0
+      ? DELETION_RESIDUAL_STATUS.COMPLETE_SCAN_ZERO
+      : DELETION_RESIDUAL_STATUS.COMPLETE_SCAN_RESIDUAL;
+  } else if (structuralResidual > 0) {
+    // A structural problem is still a real (nonzero) finding, but this was
+    // not a body-text scan: callers must not read it as "complete scan zero".
+    residual = structuralResidual;
+    residualStatus = DELETION_RESIDUAL_STATUS.PARTIAL_SCAN_RESIDUAL;
+  } else if (previousScan && previousScan.completeScan === true
+      && typeof previousScan.residual === 'number' && previousScan.residual > 0) {
+    // FM-08: the last complete scan left a nonzero residual and this retry has
+    // no body text to rescan. Report the unresolved residual, never a false 0.
+    residual = previousScan.residual;
+    residualStatus = DELETION_RESIDUAL_STATUS.PREVIOUS_SCAN_RESIDUAL;
+  } else {
+    // No body basis and no recorded unresolved residual: this is explicitly
+    // "unverified", not a verified clean zero.
+    residual = null;
+    residualStatus = DELETION_RESIDUAL_STATUS.UNVERIFIED_NO_BODY;
+  }
   return {
     ok: true,
     recordId,
     residual,
     deletion_residual: residual,
+    deletion_residual_status: residualStatus,
+    deletionResidualStatus: residualStatus,
+    completeScan,
+    previousScan: previousScan === null ? null : {
+      at: typeof previousScan.at === 'string' ? previousScan.at : null,
+      completeScan: previousScan.completeScan === true,
+      residual: typeof previousScan.residual === 'number' ? previousScan.residual : null,
+      status: typeof previousScan.status === 'string' ? previousScan.status : null,
+    },
     checks,
     scanned,
-    bodyScanned: bodyTexts.length > 0,
+    bodyScanned: completeScan,
     bodyTextCount: bodyTexts.length,
     recordExists: Boolean(record),
     state: record ? record.state : null,
@@ -848,6 +928,7 @@ export function createCleanupService(options = {}) {
       channelId: req.channelId ?? extra.channelId,
     });
     const checks = { ...report.checks };
+    const baseResidual = Number.isFinite(report.residual) ? report.residual : null;
 
     // Live FTS5/keyword candidate probe (indexer.search re-applies canonical
     // hard filters itself; a hit for this id would be a real leak).
@@ -880,16 +961,41 @@ export function createCleanupService(options = {}) {
       }
     }
 
-    const residual = Object.values(checks).reduce(
+    const probeSum = Object.values(checks).reduce(
       (sum, value) => sum + (Number.isFinite(value) ? value : 0),
       0,
     );
+    const extraProbes = (Number.isFinite(checks.indexSearch) ? checks.indexSearch : 0)
+      + (Number.isFinite(checks.visibility) ? checks.visibility : 0);
+    let residual;
+    let residualStatus;
+    if (report.bodyScanned === true) {
+      residual = probeSum;
+      residualStatus = residual === 0
+        ? DELETION_RESIDUAL_STATUS.COMPLETE_SCAN_ZERO
+        : DELETION_RESIDUAL_STATUS.COMPLETE_SCAN_RESIDUAL;
+    } else if (baseResidual !== null) {
+      residual = baseResidual + extraProbes;
+      residualStatus = report.deletion_residual_status === DELETION_RESIDUAL_STATUS.PREVIOUS_SCAN_RESIDUAL
+        && extraProbes === 0
+        ? DELETION_RESIDUAL_STATUS.PREVIOUS_SCAN_RESIDUAL
+        : DELETION_RESIDUAL_STATUS.PARTIAL_SCAN_RESIDUAL;
+    } else if (extraProbes > 0) {
+      residual = extraProbes;
+      residualStatus = DELETION_RESIDUAL_STATUS.PARTIAL_SCAN_RESIDUAL;
+    } else {
+      residual = null;
+      residualStatus = report.deletion_residual_status ?? DELETION_RESIDUAL_STATUS.UNVERIFIED_NO_BODY;
+    }
     const support = vectorInfo();
     return {
       ...report,
       checks,
       residual,
       deletion_residual: residual,
+      deletion_residual_status: residualStatus,
+      deletionResidualStatus: residualStatus,
+      completeScan: report.bodyScanned === true,
       vector: {
         ...report.vector,
         available: support.available === true,

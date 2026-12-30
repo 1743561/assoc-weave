@@ -613,6 +613,96 @@ export function createTransferService(options = {}) {
   }
 
   // -------------------------------------------------------------------------
+  // FM-02: target original state preservation / overwrite guard
+  // -------------------------------------------------------------------------
+  // A non-empty target must not be overwritten by default. When the owner
+  // explicitly confirms (input.confirmOverwrite === true), the target's
+  // pre-transfer canonical state is persisted SEPARATELY from the incoming
+  // snapshot under a transfer.* fm_meta key that activate() preserves, so a
+  // restart can still restore the original target (rollback stays available).
+  function targetOriginalKeyFor(transactionId) {
+    return `${META_PREFIX}target-original.${ownerTag}:${transactionId}`;
+  }
+
+  function readTargetOriginal(transactionId) {
+    const raw = repository.getMeta(targetOriginalKeyFor(transactionId));
+    if (raw === null || raw === undefined) return null;
+    try {
+      const parsed = JSON.parse(raw);
+      if (!isPlainObject(parsed) || !isPlainObject(parsed.snapshot)) return null;
+      if (parsed.transactionId !== transactionId) return null;
+      return parsed;
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * True when the canonical tables contain owner data. Fresh repositories
+   * only carry the schema/policy markers in fm_meta; index and maintenance
+   * watermarks are derived bookkeeping, not user data.
+   */
+  function targetHasData(tables) {
+    for (const [name, rows] of Object.entries(isPlainObject(tables) ? tables : {})) {
+      if (!Array.isArray(rows)) continue;
+      if (name === 'fm_meta') {
+        for (const row of rows) {
+          const key = typeof row?.key === 'string' ? row.key : '';
+          if (key === 'schema_version' || key === 'policy_version') continue;
+          if (key.startsWith('index_') || key.startsWith('maintenance.')) continue;
+          return true;
+        }
+        continue;
+      }
+      if (rows.length > 0) return true;
+    }
+    return false;
+  }
+
+  function explicitOverwriteConfirmation(ctx) {
+    return ctx?.confirmOverwrite === true || ctx?.overwriteTarget === true;
+  }
+
+  function targetOverwriteRefusal(journal, ctx) {
+    if (!journal || journal.role !== 'target') return null;
+    if (journal.targetOverwriteConfirmed === true) return null;
+    if (journal.targetWasEmpty === true) return null;
+    if (explicitOverwriteConfirmation(ctx)) return null;
+    const current = dumpCanonicalTables(db());
+    if (!targetHasData(current)) return null;
+    return failure(
+      'STALE',
+      'target memory is not empty; refusing to overwrite it without explicit confirmation (pass confirmOverwrite: true)',
+    );
+  }
+
+  function targetOriginalRecord(transactionId, now) {
+    const built = buildBaseSnapshot(now);
+    const nonEmpty = targetHasData(built.tables);
+    const snapshotHash = transferSnapshotHash(built.snapshot);
+    const key = targetOriginalKeyFor(transactionId);
+    return {
+      nonEmpty,
+      key,
+      payload: {
+        transactionId,
+        at: now,
+        hash: snapshotHash,
+        contentHash: built.contentHash,
+        count: built.snapshot.entries.length,
+        snapshot: built.snapshot,
+      },
+      fields: {
+        targetOriginalMetaKey: key,
+        targetOriginalHash: snapshotHash,
+        targetOriginalContentHash: built.contentHash,
+        targetOriginalCount: built.snapshot.entries.length,
+        targetWasEmpty: !nonEmpty,
+      },
+    };
+  }
+
+  // -------------------------------------------------------------------------
   // authorization: Session Gate (owner:desk) OR owner-confirmed fish receipt
   // -------------------------------------------------------------------------
 
@@ -1014,6 +1104,16 @@ export function createTransferService(options = {}) {
 
   function adoptTargetJournal(snapshot, txId, ctx) {
     const now = nowIso(ctx.now);
+    const original = targetOriginalRecord(txId, now);
+    const confirmed = explicitOverwriteConfirmation(ctx);
+    if (original.nonEmpty && !confirmed) {
+      return {
+        failure: failure(
+          'STALE',
+          'target memory is not empty; refusing to overwrite it without explicit confirmation (pass confirmOverwrite: true)',
+        ),
+      };
+    }
     const journal = {
       transactionId: txId,
       phase: 'prepared',
@@ -1029,9 +1129,14 @@ export function createTransferService(options = {}) {
       backupFile: null,
       backupSha256: null,
       sourceFormat: hasFishMemoryTables(snapshot) ? 'fish-memory' : 'native-snapshot',
+      ...original.fields,
+      targetOverwriteConfirmed: confirmed,
     };
-    repository.transaction((tx) => writeJournal(tx, journal));
-    return journal;
+    repository.transaction((tx) => {
+      tx.setMeta(original.key, JSON.stringify(original.payload));
+      writeJournal(tx, journal);
+    });
+    return { journal };
   }
 
   function backup(snapshot, transactionId, input) {
@@ -1060,13 +1165,17 @@ export function createTransferService(options = {}) {
         }
         const adoptInvalid = validateSnapshot(snapshot, { allowGeneric: true });
         if (adoptInvalid !== null) return failure('INVALID', adoptInvalid);
-        journal = adoptTargetJournal(snapshot, txId, ctx);
+        const adopted = adoptTargetJournal(snapshot, txId, ctx);
+        if (adopted.failure) return adopted.failure;
+        journal = adopted.journal;
       } else {
         if (!isNonEmptyString(txId)) txId = journal.transactionId;
         const auth = authorizationOf({ ...ctx, transactionId: ctx.transactionId ?? txId }, 'backup', txId);
         if (!auth.ok) return auth;
         if (txId !== journal.transactionId) return failure('STALE', 'transactionId does not match the frozen transfer');
       }
+      const overwriteRefusal = targetOverwriteRefusal(journal, ctx);
+      if (overwriteRefusal !== null) return overwriteRefusal;
 
       const invalid = validateSnapshot(snapshot, { allowGeneric: journal.role === 'target' });
       if (invalid !== null) return failure('INVALID', invalid);
@@ -1216,13 +1325,17 @@ export function createTransferService(options = {}) {
         }
         const adoptInvalid = validateSnapshot(snapshot, { allowGeneric: true });
         if (adoptInvalid !== null) return failure('INVALID', adoptInvalid);
-        journal = adoptTargetJournal(snapshot, txId, ctx);
+        const adopted = adoptTargetJournal(snapshot, txId, ctx);
+        if (adopted.failure) return adopted.failure;
+        journal = adopted.journal;
       } else {
         if (!isNonEmptyString(txId)) txId = journal.transactionId;
         const auth = authorizationOf({ ...ctx, transactionId: ctx.transactionId ?? txId }, 'stage', txId);
         if (!auth.ok) return auth;
         if (txId !== journal.transactionId) return failure('STALE', 'transactionId does not match the frozen transfer');
       }
+      const overwriteRefusal = targetOverwriteRefusal(journal, ctx);
+      if (overwriteRefusal !== null) return overwriteRefusal;
 
       const invalid = validateSnapshot(snapshot, { allowGeneric: journal.role === 'target' });
       if (invalid !== null) return failure('INVALID', invalid);
@@ -1347,7 +1460,7 @@ export function createTransferService(options = {}) {
   // activate
   // -------------------------------------------------------------------------
 
-  function restoreFromSnapshot(snapshot, journal, now, { complete }) {
+  function restoreFromSnapshot(snapshot, journal, now, { complete, expectedContentHash = journal.contentHash }) {
     let restored = null;
     const restorableSnapshot = hasFishMemoryTables(snapshot)
       ? snapshot
@@ -1361,10 +1474,14 @@ export function createTransferService(options = {}) {
     repository.transaction((tx) => {
       const conn = tx.getRawConnection();
       conn.exec('PRAGMA defer_foreign_keys = ON');
-      clearCanonicalTables(conn, { keepTransferMeta: false });
+      // FM-02: keep this endpoint's own transfer.* control rows (journal,
+      // incoming backup, target-original snapshot). The incoming snapshot's
+      // transfer.* rows are skipped by restoreCanonicalTables, so the target's
+      // recovery material survives activation (and a later restart).
+      clearCanonicalTables(conn, { keepTransferMeta: true });
       restored = restoreCanonicalTables(conn, restorableSnapshot);
       const restoredContent = contentHashOfTables(dumpCanonicalTables(conn));
-      if (restoredContent !== journal.contentHash) {
+      if (restoredContent !== expectedContentHash) {
         throw new MemoryRuleError('STALE', 'restored content digest does not match the frozen snapshot');
       }
       const restoredSnapshot = buildBaseSnapshot(now);
@@ -1424,6 +1541,23 @@ export function createTransferService(options = {}) {
       if (journal.phase !== 'source-removed' && !targetCanActivate) {
         return failure('STALE', `activate is not valid at phase ${journal.phase}`);
       }
+      if (journal.role === 'target') {
+        const overwriteRefusal = targetOverwriteRefusal(journal, ctx);
+        if (overwriteRefusal !== null) return overwriteRefusal;
+        // Never destroy the target without a verified copy of its original
+        // state on disk; otherwise rollback would be UNAVAILABLE after
+        // activation (the FM-02 failure mode).
+        const original = readTargetOriginal(txId);
+        if (
+          !original
+          || typeof journal.targetOriginalHash !== 'string'
+          || original.hash !== journal.targetOriginalHash
+          || transferSnapshotHash(original.snapshot) !== journal.targetOriginalHash
+          || contentHashForSnapshot(original.snapshot) !== journal.targetOriginalContentHash
+        ) {
+          return failure('UNAVAILABLE', 'target original snapshot is missing or corrupt; activation blocked');
+        }
+      }
       const snapshot = readStage(txId);
       if (!snapshot) return failure('UNAVAILABLE', 'staged transfer snapshot is missing');
       const invalid = validateSnapshot(snapshot, { allowGeneric: journal.role === 'target' });
@@ -1478,6 +1612,28 @@ export function createTransferService(options = {}) {
         return { ok: true, phase: 'rolled-back', transactionId: txId, restored: false, replayed: false };
       }
       // source-removed / activated / complete: restore the verified backup.
+      if (journal.role === 'target') {
+        // A target's own pre-transfer state is the only meaningful rollback
+        // after activation; restoring the incoming snapshot would just
+        // re-apply the migration. This copy is persisted separately before
+        // activation and survives restart (transfer.* is kept by activate).
+        const original = readTargetOriginal(txId);
+        if (!original) {
+          return failure('UNAVAILABLE', 'target original snapshot is missing; rollback blocked');
+        }
+        if (
+          (typeof journal.targetOriginalHash === 'string' && original.hash !== journal.targetOriginalHash)
+          || transferSnapshotHash(original.snapshot) !== original.hash
+          || contentHashForSnapshot(original.snapshot) !== original.contentHash
+        ) {
+          return failure('STALE', 'target original snapshot hash does not match the transfer journal');
+        }
+        const restored = restoreFromSnapshot(original.snapshot, journal, now, {
+          complete: false,
+          expectedContentHash: original.contentHash,
+        });
+        return { ok: true, phase: 'rolled-back', transactionId: txId, restored, replayed: false };
+      }
       let snapshot = readStage(txId);
       if (!snapshot && journal.backupFile) {
         try {

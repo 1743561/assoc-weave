@@ -79,8 +79,13 @@
  * sessions); the provider never switches backends on its own. A successful
  * removeSource / activate / rollback runs a synchronous index catch-up.
  *
- * Not wired yet (gate-checked skeletons, never write): update, project,
- * ingest. See the M1-03 provider report.
+ * FM-03: project / ingest write an event-ID-addressed ledger row plus one
+ * provisional episodic record in the same SQLite transaction. A repeat of the
+ * same event ID is a replay (never a rewrite); a persistence failure throws so
+ * fish's replay loop never writes its memory-sync.json cursor. See
+ * src/services/event-ledger.mjs.
+ *
+ * Not wired yet (gate-checked skeleton, never writes): update.
  */
 
 import {
@@ -101,6 +106,7 @@ import { createContradictionService } from '../services/contradiction-service.mj
 import { createEvidenceLifecycleService } from '../services/evidence-lifecycle.mjs';
 import { createConsolidateService } from '../services/consolidate-service.mjs';
 import { createTransferService } from '../services/transfer-service.mjs';
+import { createEventLedgerService } from '../services/event-ledger.mjs';
 import { createIndexer } from '../indexer/indexer.mjs';
 import { Repository } from '../storage/repository.mjs';
 import { createHandle } from './handle.mjs';
@@ -277,6 +283,68 @@ export function createFishMemoryProvider(options = {}) {
     associationService,
   });
 
+  // FM-03: event-ID-addressed project()/ingest() ledger. Small Repository
+  // fakes without the ledger methods still construct; the handle then fails
+  // project/ingest closed (and THROWS, so fish cannot advance a cursor).
+  let eventLedgerService = null;
+  if (
+    typeof repository.transaction === 'function'
+    && typeof repository.getMeta === 'function'
+    && typeof repository.setMeta === 'function'
+    && typeof repository.listMeta === 'function'
+    && typeof repository.insertRecord === 'function'
+  ) {
+    try {
+      eventLedgerService = createEventLedgerService({
+        repository,
+        ...(writeService && writeService.sensitiveCards
+          ? { sensitiveCards: writeService.sensitiveCards }
+          : {}),
+        ...(opts.now === undefined ? {} : { now: opts.now }),
+        ...(opts.newId === undefined ? {} : { newId: opts.newId }),
+        ...(opts.policyVersion === undefined ? {} : { policyVersion: opts.policyVersion }),
+      });
+    } catch {
+      eventLedgerService = null;
+    }
+  }
+
+  // FM-05: startup sweep of expired sensitive-card drafts. A pending card
+  // whose TTL elapsed while the process was down is transitioned
+  // pending→expired and its writeRequest/preview/categories are scrubbed as
+  // soon as the provider opens its database again — no settings page read is
+  // involved. The same sweep also runs in every gated low-frequency
+  // maintenance round.
+  let startupSensitiveCardSweep = null;
+  if (transferPhaseBlocksSweep(repository)) {
+    // A transfer journal in any non-terminal phase freezes canonical state;
+    // mutating fm_meta (cards/audit) here would invalidate the frozen snapshot
+    // content digest / hash verification.
+    startupSensitiveCardSweep = {
+      ok: true,
+      skipped: true,
+      reason: 'transfer-frozen',
+      expired: [],
+      scanned: 0,
+    };
+  } else {
+    try {
+      const cards = writeService && writeService.sensitiveCards;
+      if (cards && typeof cards.sweepExpired === 'function') {
+        startupSensitiveCardSweep = cards.sweepExpired();
+      }
+    } catch (error) {
+      startupSensitiveCardSweep = {
+        ok: false,
+        code: 'UNAVAILABLE',
+        detail: error && typeof error.message === 'string' ? error.message : String(error),
+        expired: [],
+        scanned: 0,
+      };
+    }
+  }
+  let lastSensitiveCardSweep = startupSensitiveCardSweep;
+
   // M15-06: one shared Encounter inbox/TTL service over the same repository.
   // It needs the same write service (spark delegates to open_question with
   // origin='encounter'); the provider passes the same opts.now to both so
@@ -409,10 +477,11 @@ export function createFishMemoryProvider(options = {}) {
 
   // M15-03: derived-index maintenance over the same repository/connection.
   // Only the real M1-02 Repository exposes getRawConnection(); small
-  // Repository-shaped fakes still construct and simply have no indexer. The
-  // indexer performs no DB write at construction (FTS DDL is lazy), so it is
-  // never a startup dependency. opts.indexer injects a test double; null
-  // explicitly disables it.
+  // Repository-shaped fakes still construct and simply have no indexer. FTS
+  // DDL is lazy; construction only installs the small derived FM-11 dirty
+  // queue (best effort, failure falls back to the full diff), so it is never
+  // a startup dependency. opts.indexer injects a test double; null explicitly
+  // disables it.
   if (
     opts.indexer !== undefined
     && opts.indexer !== null
@@ -443,6 +512,8 @@ export function createFishMemoryProvider(options = {}) {
   /** @type {Set<object>} */
   const recallBridges = new Set();
   let registrations = 0;
+  let disposedHandles = 0;
+  let disposedRecallBridges = 0;
   let closed = false;
 
   /**
@@ -688,12 +759,31 @@ export function createFishMemoryProvider(options = {}) {
       contradictionService,
       evidenceLifecycleService,
       maintenanceScheduler,
+      eventLedgerService,
       consolidateService,
       consolidateGeneration: consolidateGenerationFor,
       transferService,
       telemetry,
       ...(opts.now === undefined ? {} : { now: opts.now }),
     });
+    // FM-10: a disposed handle must stop being retained by this provider.
+    // Keep cumulative counters for diagnostics, but drop the live object
+    // references (handle + its recall bridge) so a long-lived provider does
+    // not accumulate every consumer ever registered.
+    let released = false;
+    const disposeHandle = handle.dispose;
+    handle.dispose = function disposeRegisteredHandle() {
+      try {
+        disposeHandle();
+      } finally {
+        if (!released) {
+          released = true;
+          handles.delete(handle);
+          if (recallBridges.delete(recallBridge)) disposedRecallBridges += 1;
+          disposedHandles += 1;
+        }
+      }
+    };
     handles.add(handle);
     return handle;
   }
@@ -722,14 +812,6 @@ export function createFishMemoryProvider(options = {}) {
   }
 
   function __debug() {
-    let disposedHandles = 0;
-    for (const handle of handles) {
-      try {
-        if (handle.__debug().disposed) disposedHandles += 1;
-      } catch {
-        // ignore debug read failures
-      }
-    }
     const bridges = [...recallBridges];
     const lastBridge = bridges.at(-1);
     return {
@@ -739,6 +821,7 @@ export function createFishMemoryProvider(options = {}) {
       registrations,
       handles: handles.size,
       disposedHandles,
+      disposedRecallBridges,
       repositoryOpen: typeof repository.isOpen === 'boolean' ? repository.isOpen : null,
       // `recall` = most recently created handle's bridge (single-handle debug
       // shape); all bridges are listed in recallBridges.
@@ -747,6 +830,9 @@ export function createFishMemoryProvider(options = {}) {
       indexerConfigured: Boolean(indexer),
       ownerDeskChannel: OWNER_DESK_CHANNEL,
       sharedPolicy: typeof sharedPolicy.__debug === 'function' ? sharedPolicy.__debug() : null,
+      // FM-05: the immediate startup expiry sweep result (ok/expired/scanned).
+      startupSensitiveCardSweep,
+      lastSensitiveCardSweep,
     };
   }
 
@@ -778,6 +864,7 @@ export function createFishMemoryProvider(options = {}) {
         decay: null,
         encounter: null,
         contradiction: null,
+        sensitiveCards: null,
         cooled: [],
         dormant: [],
         expired: [],
@@ -804,6 +891,7 @@ export function createFishMemoryProvider(options = {}) {
       decay: null,
       encounter: null,
       contradiction: null,
+      sensitiveCards: null,
       cooled: [],
       dormant: [],
       expired: [],
@@ -922,6 +1010,83 @@ export function createFishMemoryProvider(options = {}) {
     };
   }
 
+  /**
+   * FM-05 provider-level sensitive-card expiry sweep convenience. Same gated
+   * path as the other maintenance entries (explicit owner:desk Session-Gate
+   * context, or any currently bound owner:desk session), owner global pause
+   * honoured, no timer. It only transitions TTL-due pending cards to expired
+   * and scrubs their drafts; the TTL semantics are unchanged.
+   */
+  function runSensitiveCardMaintenance(input = {}) {
+    if (closed) {
+      return {
+        ok: false,
+        code: 'UNAVAILABLE',
+        detail: 'fishMemory provider is closed',
+        expired: [],
+        scanned: 0,
+      };
+    }
+    let firstRefusal = null;
+    for (const handle of handles) {
+      const result = handle.internal.maintenance.runSensitiveCardSweep(input);
+      if (result && result.ok === true) return result;
+      if (firstRefusal === null) firstRefusal = result;
+      if (result?.code !== 'NOT_OWNER') return result;
+    }
+    return firstRefusal ?? {
+      ok: false,
+      code: 'NOT_OWNER',
+      reason: 'not-bound',
+      expired: [],
+      scanned: 0,
+    };
+  }
+
+  /**
+   * FM-05 explicit host-callable safety entry (no timer is created anywhere):
+   * it returns only counts/ids of TTL-due draft cards and never exposes card
+   * text, so a host may call it when it has its own scheduling. Startup and
+   * the gated low-frequency maintenance round remain the automatic paths.
+   * Transfers in a non-terminal journal phase skip it (hash safety);
+   * unknown/failed card service state fails closed (no write, ok:false).
+   */
+  function sweepExpiredSensitiveCards() {
+    let out;
+    if (transferPhaseBlocksSweep(repository)) {
+      out = {
+        ok: true,
+        skipped: true,
+        reason: 'transfer-frozen',
+        expired: [],
+        scanned: 0,
+      };
+      lastSensitiveCardSweep = out;
+      return out;
+    }
+    try {
+      const cards = writeService && writeService.sensitiveCards;
+      if (!cards || typeof cards.sweepExpired !== 'function') {
+        out = { ok: false, code: 'UNAVAILABLE', detail: 'sensitive card service is not configured', expired: [], scanned: 0 };
+      } else {
+        const value = cards.sweepExpired();
+        out = value && typeof value === 'object'
+          ? value
+          : { ok: false, code: 'UNAVAILABLE', detail: 'sensitive card sweep returned no result', expired: [], scanned: 0 };
+      }
+    } catch (error) {
+      out = {
+        ok: false,
+        code: 'UNAVAILABLE',
+        detail: error && typeof error.message === 'string' ? error.message : String(error),
+        expired: [],
+        scanned: 0,
+      };
+    }
+    lastSensitiveCardSweep = out;
+    return out;
+  }
+
   return {
     manifest,
     registerConsumer,
@@ -929,6 +1094,8 @@ export function createFishMemoryProvider(options = {}) {
     runIndexMaintenance,
     runEncounterMaintenance,
     runContradictionMaintenance,
+    runSensitiveCardMaintenance,
+    sweepExpiredSensitiveCards,
     associationService,
     encounterService,
     contradictionService,
@@ -939,6 +1106,38 @@ export function createFishMemoryProvider(options = {}) {
     close,
     __debug,
   };
+}
+
+/**
+ * FM-05 / transfer-freeze guard: a fish transfer journal in any non-terminal
+ * phase (prepared/backed-up/staged/source-removed/activated) freezes the
+ * canonical state. Sensitive-card sweep mutates fm_meta (card JSON + audit),
+ * which would break the transfer snapshot content hash; skip it until the
+ * journal reaches complete/rolled-back.
+ */
+function transferPhaseBlocksSweep(repository) {
+  try {
+    if (!repository || typeof repository.listMeta !== 'function') return false;
+    const meta = repository.listMeta() ?? {};
+    for (const [key, value] of Object.entries(meta)) {
+      if (key !== 'transfer.current' && !key.startsWith('transfer.current.')) continue;
+      try {
+        const journal = JSON.parse(value);
+        if (
+          journal
+          && typeof journal === 'object'
+          && typeof journal.phase === 'string'
+          && journal.phase !== 'complete'
+          && journal.phase !== 'rolled-back'
+        ) return true;
+      } catch {
+        return true; // unreadable journal: fail safe by skipping the sweep
+      }
+    }
+    return false;
+  } catch {
+    return true; // cannot read transfer state: skip rather than risk a write
+  }
 }
 
 /**

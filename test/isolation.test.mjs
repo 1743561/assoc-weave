@@ -240,6 +240,21 @@ test('isolation: rule tests use fixed times and never write; only schema/reposit
     path.join(TESTS, 'evidence-lifecycle.test.mjs'),
     path.join(TESTS, 'consolidate-service.test.mjs'),
     path.join(TESTS, 'transfer-service.test.mjs'),
+    // FM-01/02 regression: temp packaged plugin entry + real fish coordinator
+    // + temp SQLite targets.
+    path.join(TESTS, 'fm-01-02-transfer-safety.test.mjs'),
+    // FM-09/10/11 regression: FM-09 copies the packaged plugin entry into a
+    // temp dir and opens a temp SQLite DB to prove unload closes it.
+    path.join(TESTS, 'fm-09-11-regression.test.mjs'),
+    // FM-06/07/08 regression: FM-08 reopens a temporary SQLite DB to prove the
+    // residual disposition state survives a process restart.
+    path.join(TESTS, 'fm-06-08-regression.test.mjs'),
+    // FM-03/05 regression: file-DB restart for event persistence and the
+    // sensitive-card startup/maintenance TTL sweep.
+    path.join(TESTS, 'fm-03-05-regression.test.mjs'),
+    // FM-04 follow-up: temp fish config root for the real fish shared.js
+    // audience-verdict adapter.
+    path.join(TESTS, 'fm-04-fish-host-policy.test.mjs'),
     // X-08 owner-review CLI test builds real packet/label files under os.tmpdir().
     path.join(TESTS, 'x08-review.test.mjs'),
   ];

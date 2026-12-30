@@ -307,7 +307,12 @@ test('M2-03: repeat forget (same or new opKey) is idempotent; receipts and audit
   assert.equal(again.ok, true);
   assert.equal(again.changed, false);
   assert.equal(again.state, 'forgotten');
-  assert.equal(again.deletion_residual, 0);
+  // FM-08: after the first forget scrubbed the body, this new-opKey retry has
+  // no body text to rescan. A structural-only check must not be reported as a
+  // verified zero: it is explicitly unverified (null), not 0.
+  assert.equal(again.deletion_residual, null);
+  assert.equal(again.deletion_residual_status, 'unverified_no_body_basis');
+  assert.equal(again.completeScan, false);
   assert.equal(h.repo.findAudits({ action: CONTROL_AUDIT.RECORD_FORGOTTEN }).length, 1);
   assert.equal(h.repo.findTouches({}).length, 0);
 

@@ -428,6 +428,7 @@ test('G1 provider.runMaintenance is the combined, watermark-aware round: it runs
     decay: 'g1-provider-opkey:decay',
     encounter: 'g1-provider-opkey:encounter',
     contradiction: 'g1-provider-opkey:contradiction',
+    sensitiveCards: 'g1-provider-opkey:sensitive-cards',
   });
   const auditsAfterKey = w.repo.findAudits({}).length;
   const replay = w.provider.runMaintenance({ force: true, opKey: 'g1-provider-opkey' });

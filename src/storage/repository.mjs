@@ -88,6 +88,9 @@ const SAFE_SUMMARY_STRING_KEYS = new Set([
   'replayed',
   'state',
   'status',
+  // FM-08: enum that says whether deletion_residual came from a complete
+  // body-text scan or is only structural/previous-scan evidence (never prose).
+  'deletion_residual_status',
   'decision',
   'kind',
   'domain',
@@ -1035,6 +1038,55 @@ export class Repository {
   getRecord(id) { return this.#get('record', id); }
   updateRecord(id, patch) { return this.#update('record', id, patch); }
   findRecords(filter) { return this.#find('record', filter); }
+
+  /**
+   * FM-11: minimal read for the per-projection touch-side-effect telemetry.
+   * Returns only id + the four compared touch fields (never gist/herWords),
+   * optionally a bounded rowid window or an explicit id set. Callers pass the
+   * same ids to the after-read so a rotating sample stays comparable.
+   */
+  findRecordTouchFields({ limit, offset, ids } = {}) {
+    const db = this.#requireDb();
+    const columns = 'id, last_touched_at AS lastTouchedAt, touch_count AS touchCount, '
+      + 'curiosity_state AS curiosityState, touch_kinds AS touchKinds';
+    let rows;
+    if (Array.isArray(ids)) {
+      if (ids.length === 0) return [];
+      const placeholders = ids.map(() => '?').join(', ');
+      rows = db
+        .prepare(`SELECT ${columns} FROM fm_record WHERE id IN (${placeholders})`)
+        .all(...ids);
+    } else {
+      let sql = `SELECT ${columns} FROM fm_record ORDER BY rowid ASC`;
+      const params = [];
+      if (Number.isInteger(limit) && limit >= 0) {
+        sql += ' LIMIT ?';
+        params.push(limit);
+      }
+      if (Number.isInteger(offset) && offset > 0) {
+        sql += ' OFFSET ?';
+        params.push(offset);
+      }
+      rows = db.prepare(sql).all(...params);
+    }
+    return rows.map((row) => {
+      let touchKinds = row.touchKinds;
+      if (typeof touchKinds === 'string') {
+        try {
+          touchKinds = JSON.parse(touchKinds);
+        } catch {
+          touchKinds = null;
+        }
+      }
+      return {
+        id: row.id,
+        lastTouchedAt: row.lastTouchedAt,
+        touchCount: row.touchCount,
+        curiosityState: row.curiosityState,
+        touchKinds,
+      };
+    });
+  }
 
   getRecordWithEvidence(id) {
     const record = this.#get('record', id);

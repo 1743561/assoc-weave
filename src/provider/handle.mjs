@@ -112,6 +112,7 @@ import { toIsoTime } from '../core/time.mjs';
 import { emitTelemetry } from '../telemetry/collector.mjs';
 import { anchorStats, provenanceCoverage, touchSideEffects } from '../telemetry/metrics.mjs';
 import { validateDependencyAutonomyResponse } from '../services/x08-sampling.mjs';
+import { MemoryRuleError } from '../core/errors.mjs';
 
 export const NOT_OWNER = 'NOT_OWNER';
 const DEFAULT_TOP_K = 5;
@@ -278,9 +279,15 @@ export function createHandle(deps) {
     consolidateGeneration = null,
     transferService = null,
     maintenanceScheduler = null,
+    eventLedgerService = null,
+    sensitiveCardService = null,
     telemetry = null,
     now,
   } = deps;
+  // FM-05: the card store is created by the shared write service; allow an
+  // explicit injection too. It is only ever swept, never exposed here.
+  const cardSweepService = sensitiveCardService
+    ?? (writeService && writeService.sensitiveCards) ?? null;
   // Monotonic authorization epoch. Binding changes and dispose advance it, so
   // an async read that started earlier cannot write state or return data after
   // the lifecycle changed. Re-check both the epoch and the live Session Gate
@@ -292,27 +299,68 @@ export function createHandle(deps) {
   }
 
   /**
-   * X-07 touch_side_effects production check: snapshot only the four touch
-   * lifecycle fields for every record. Only taken when a telemetry sink is
-   * configured; the diff is computed by the pure touchSideEffects() helper.
+   * FM-11: the per-projection touch side-effect guard used to read every
+   * record (SELECT *) before and after each projection. It now reads only
+   * the five compared fields and a bounded, rotating sample of records via
+   * Repository.findRecordTouchFields(). The after-read passes the sampled
+   * ids back so both sides compare the same window even if rows are added.
+   * This is sampled telemetry: it is bounded work, not a full-database proof.
    */
-  function touchFieldSnapshot() {
+  const TOUCH_SAMPLE_SIZE = 24;
+  let touchSampleOffset = 0;
+
+  function touchFieldRows(rows) {
+    const out = [];
+    for (const record of Array.isArray(rows) ? rows : []) {
+      if (!record || typeof record.id !== 'string' || record.id.length === 0) continue;
+      out.push({
+        recordId: record.id,
+        lastTouchedAt: record.lastTouchedAt,
+        touchCount: record.touchCount,
+        curiosityState: record.curiosityState,
+        touchKinds: record.touchKinds,
+      });
+    }
+    return out;
+  }
+
+  function touchFieldSnapshot(options = null) {
     try {
-      const rows = repository && typeof repository.findRecords === 'function'
-        ? (repository.findRecords({}) ?? [])
-        : [];
-      const out = [];
-      for (const record of rows) {
-        if (!record || typeof record.id !== 'string' || record.id.length === 0) continue;
-        out.push({
-          recordId: record.id,
-          lastTouchedAt: record.lastTouchedAt,
-          touchCount: record.touchCount,
-          curiosityState: record.curiosityState,
-          touchKinds: record.touchKinds,
-        });
+      if (!repository) return [];
+      const fixedIds = options && Array.isArray(options.ids) ? options.ids : null;
+      if (fixedIds !== null) {
+        if (fixedIds.length === 0) return [];
+        if (typeof repository.findRecordTouchFields === 'function') {
+          return touchFieldRows(repository.findRecordTouchFields({ ids: fixedIds }));
+        }
+        if (typeof repository.findRecords !== 'function') return [];
+        const wanted = new Set(fixedIds);
+        const rows = repository.findRecords({}) ?? [];
+        return touchFieldRows(rows.filter((record) => wanted.has(record?.id)));
       }
-      return out;
+      if (typeof repository.findRecordTouchFields === 'function') {
+        let rows = repository.findRecordTouchFields({
+          limit: TOUCH_SAMPLE_SIZE,
+          offset: touchSampleOffset,
+        });
+        if ((!Array.isArray(rows) || rows.length === 0) && touchSampleOffset > 0) {
+          touchSampleOffset = 0;
+          rows = repository.findRecordTouchFields({ limit: TOUCH_SAMPLE_SIZE, offset: 0 });
+        }
+        touchSampleOffset += TOUCH_SAMPLE_SIZE;
+        return touchFieldRows(rows);
+      }
+      // Repository-shaped fakes without the narrow reader: fall back to the
+      // domain API, but still bound the sample locally.
+      if (typeof repository.findRecords !== 'function') return [];
+      const offset = touchSampleOffset;
+      touchSampleOffset += TOUCH_SAMPLE_SIZE;
+      let rows = repository.findRecords({ limit: TOUCH_SAMPLE_SIZE, offset });
+      if ((!Array.isArray(rows) || rows.length === 0) && offset > 0) {
+        touchSampleOffset = TOUCH_SAMPLE_SIZE;
+        rows = repository.findRecords({ limit: TOUCH_SAMPLE_SIZE, offset: 0 });
+      }
+      return touchFieldRows((Array.isArray(rows) ? rows : []).slice(0, TOUCH_SAMPLE_SIZE));
     } catch {
       return [];
     }
@@ -327,7 +375,11 @@ export function createHandle(deps) {
   function noteProjectionSideEffects(before, sessionId, turnId) {
     if (!Array.isArray(before)) return;
     try {
-      const diff = touchSideEffects(before, touchFieldSnapshot());
+      const beforeIds = before
+        .map((record) => record?.recordId)
+        .filter((recordId) => typeof recordId === 'string' && recordId.length > 0);
+      const after = beforeIds.length === 0 ? [] : touchFieldSnapshot({ ids: beforeIds });
+      const diff = touchSideEffects(before, after);
       const changed = diff.touch_side_effects
         + diff.addedRecordIds.length + diff.removedRecordIds.length;
       const joinTurnId = typeof turnId === 'string' && turnId.length > 0 ? turnId : null;
@@ -1386,6 +1438,7 @@ export function createHandle(deps) {
       decay: null,
       encounter: null,
       contradiction: null,
+      sensitiveCards: null,
       // Legacy top-level projection of the decay result (provider.runMaintenance
       // and the M15-01 tests read cooled/dormant here).
       cooled: [],
@@ -1508,9 +1561,11 @@ export function createHandle(deps) {
     const decayResult = runDecay(subFor('decay'));
     const encounterResult = runEncounterSweep(subFor('encounter'));
     const contradictionResult = runContradictionExpire(subFor('contradiction'));
+    const sensitiveCardResult = runSensitiveCardSweep(subFor('sensitive-cards'));
     out.decay = decayResult;
     out.encounter = encounterResult;
     out.contradiction = contradictionResult;
+    out.sensitiveCards = sensitiveCardResult;
     // Backwards-compatible flat decay fields.
     out.cooled = Array.isArray(decayResult?.cooled) ? [...decayResult.cooled] : [];
     out.dormant = Array.isArray(decayResult?.dormant) ? [...decayResult.dormant] : [];
@@ -1519,13 +1574,14 @@ export function createHandle(deps) {
     out.errors = Array.isArray(decayResult?.errors) ? [...decayResult.errors] : [];
     out.scanned = Number.isFinite(decayResult?.scanned) ? decayResult.scanned : 0;
 
-    const results = [decayResult, encounterResult, contradictionResult];
+    const results = [decayResult, encounterResult, contradictionResult, sensitiveCardResult];
     out.replayed = results.some((result) => result?.replayed === true);
     if (callerOpKey !== null) {
       out.opKeys = {
         decay: `${callerOpKey}:decay`,
         encounter: `${callerOpKey}:encounter`,
         contradiction: `${callerOpKey}:contradiction`,
+        sensitiveCards: `${callerOpKey}:sensitive-cards`,
       };
     }
     const failed = results.find((result) => !result || result.ok !== true);
@@ -1535,7 +1591,7 @@ export function createHandle(deps) {
       if (failed?.detail !== undefined) out.detail = failed.detail;
       out.failed = results.map((result) => result?.ok === true).map((ok, index) => (ok ? null : index))
         .filter((index) => index !== null)
-        .map((index) => ['decay', 'encounter', 'contradiction'][index]);
+        .map((index) => ['decay', 'encounter', 'contradiction', 'sensitiveCards'][index]);
       return out;
     }
     try {
@@ -1848,6 +1904,46 @@ export function createHandle(deps) {
     } catch (error) {
       noteError(state, 'maintenance.runEncounterSweep', error);
       return encounterSweepUnavailable(error?.message ?? String(error));
+    }
+  }
+
+  // ---------------------------------------------------------------------
+  // FM-05 sensitive-card TTL sweeper — same gate as the other maintenance
+  // sub-runs. A pending card whose TTL elapsed is moved to expired and its
+  // full draft (writeRequest/preview/reason/categories) is scrubbed by the
+  // card service. TTL semantics are unchanged. No timer is created here.
+  // ---------------------------------------------------------------------
+  function cardSweepDenied(reason) {
+    return { ok: false, code: NOT_OWNER, reason, expired: [], scanned: 0 };
+  }
+
+  function cardSweepUnavailable(detail) {
+    return { ok: false, code: 'UNAVAILABLE', detail, expired: [], scanned: 0 };
+  }
+
+  function runSensitiveCardSweep(input = {}) {
+    if (state.disposed) return cardSweepDenied('disposed');
+    const args = input instanceof Date
+      ? { now: input }
+      : isPlainObject(input)
+        ? { ...input }
+        : { now: input };
+    const auth = maintenanceAuthorized(args);
+    if (!auth.allowed) return cardSweepDenied(auth.reason);
+    if (
+      !cardSweepService
+      || typeof cardSweepService.sweepExpired !== 'function'
+    ) {
+      return cardSweepUnavailable('sensitive card service is not configured');
+    }
+    try {
+      const out = cardSweepService.sweepExpired();
+      if (isThenable(out)) return cardSweepUnavailable('sensitive card sweep must be synchronous');
+      if (!isPlainObject(out)) return cardSweepUnavailable('sensitive card sweep returned no result');
+      return out;
+    } catch (error) {
+      noteError(state, 'maintenance.runSensitiveCardSweep', error);
+      return cardSweepUnavailable(error?.message ?? String(error));
     }
   }
 
@@ -2186,6 +2282,58 @@ export function createHandle(deps) {
     if (indexScheduler === null) return;
     if (!isPlainObject(out) || out.ok !== true || out.replayed === true) return;
     indexScheduler.schedule();
+  }
+
+  /**
+   * FM-11 BH4: control-plane forget/retract change index-relevant canonical
+   * fields without going through handle.write(), so they must reconcile the
+   * derived index themselves. The owner action is synchronous and the very
+   * next status/recall should already see pending=0 with the steady-state
+   * fast path available, so run the (synchronous) catchUp now instead of
+   * waiting for a later write to schedule one. Any index failure is recorded
+   * on the handle/index meta but never turns the already-committed control
+   * result into a failure.
+   */
+  function indexAfterControlStateChange(out) {
+    if (indexScheduler === null) return out;
+    if (!isPlainObject(out) || out.ok !== true) return out;
+    if (typeof indexer?.catchUp !== 'function') return out;
+    try {
+      const caught = indexer.catchUp();
+      if (isThenable(caught)) {
+        Promise.resolve(caught).then(
+          (result) => {
+            if (result && result.ok === false) {
+              noteError(state, 'index.autoCatchUp',
+                new Error(result.detail ?? 'index catch-up failed'));
+            }
+          },
+          (error) => noteError(state, 'index.autoCatchUp', error),
+        );
+      } else if (caught && caught.ok === false) {
+        noteError(state, 'index.autoCatchUp',
+          new Error(caught.detail ?? 'index catch-up failed'));
+        indexScheduler.schedule();
+      }
+    } catch (error) {
+      noteError(state, 'index.autoCatchUp', error);
+      indexScheduler.schedule();
+    }
+    return out;
+  }
+
+  // These control-service methods can change fm_record.state/gist (and
+  // therefore index eligibility). Wrap the shared service object in place so
+  // every caller holding it (handle.internal.control and settings.reviewAnchor
+  // -> control.retractRecord/deleteRecord) schedules the reconciliation.
+  if (controlService !== null && controlService !== undefined) {
+    for (const name of ['deleteRecord', 'forget', 'delete', 'retractRecord', 'retract']) {
+      const original = controlService[name];
+      if (typeof original !== 'function') continue;
+      try {
+        controlService[name] = (...args) => indexAfterControlStateChange(original(...args));
+      } catch { /* frozen control object: keep the original method */ }
+    }
   }
 
   // ---------------------------------------------------------------------
@@ -2670,27 +2818,99 @@ export function createHandle(deps) {
     }
   }
 
+  // ---------------------------------------------------------------------
+  // FM-03 — project()/ingest() durable event ledger.
+  //
+  // fish 1.3.5 advances memory-sync.json after `await handle.project()` and
+  // ignores its return value, so a plain {ok:true, stored:false} loses the
+  // event. The ledger commit happens INSIDE this call (synchronous SQLite
+  // transaction) and the call resolves only afterwards. A persistence error
+  // is thrown — never swallowed into an ok:false return — so replay aborts
+  // before writing the cursor and retries the same event ID on restart.
+  //
+  // Outcomes: status 'persisted' (new ledger row + record committed),
+  // 'replayed' (same event ID + same payload already committed; no rewrite),
+  // 'skipped' (missing event ID / empty text: deterministic no-op), and a
+  // thrown error with retry=true for a retryable persistence failure.
+  // ---------------------------------------------------------------------
+  function eventLedgerScopeOf(args) {
+    const context = isPlainObject(args.context) ? args.context : {};
+    const binding = gate.getBinding(args.sessionId);
+    const channelId = typeof binding?.channelId === 'string'
+      ? binding.channelId
+      : (typeof context.channelId === 'string' ? context.channelId : '');
+    return {
+      sessionId: typeof args.sessionId === 'string' ? args.sessionId : '',
+      channelId,
+      ownerId: typeof descriptor.ownerId === 'string' ? descriptor.ownerId : '',
+    };
+  }
+
+  function retryableLedgerError(detail, cause) {
+    const error = new MemoryRuleError('UNAVAILABLE', detail, cause === undefined ? undefined : { cause });
+    error.retry = true;
+    return error;
+  }
+
+  function ledgerGateDenied(method, verdict) {
+    const reason = typeof verdict?.reason === 'string' && verdict.reason.length > 0
+      ? verdict.reason
+      : 'not-bound';
+    const error = new MemoryRuleError('NOT_OWNER', `${method} denied: ${reason}`);
+    error.reason = reason;
+    error.retry = true;
+    throw error;
+  }
+
   function project(args = {}) {
     const verdict = authorize(isPlainObject(args) ? args : {});
-    if (!verdict.allowed) return deniedWrite(verdict);
-    return {
-      ok: true,
-      accepted: true,
-      stored: false,
-      detail: 'project accepted (gate passed); Evidence Ledger is not wired in M1-03',
-    };
+    // BH1: fish's replay does NOT inspect the return value. Any denial must
+    // throw, otherwise fish advances memory-sync.json past an unrecorded
+    // event. The error is retryable (same event ID is replayed after rebind).
+    if (!verdict.allowed) ledgerGateDenied('project', verdict);
+    if (!isPlainObject(args)) throw retryableLedgerError('project expects an object argument');
+    // BH5: automatic event writes obey the persisted owner global pause just
+    // like write() and every other automatic write path.
+    if (isGlobalAutoPaused(repository)) {
+      ledgerGateDenied('project', { reason: 'global-paused' });
+    }
+    if (!eventLedgerService) {
+      throw retryableLedgerError('project event ledger is not configured; refusing to let the upstream cursor advance');
+    }
+    let out;
+    try {
+      out = eventLedgerService.acceptProject(args, eventLedgerScopeOf(args));
+    } catch (error) {
+      noteError(state, 'project', error);
+      if (error && typeof error === 'object' && error.retry === undefined) error.retry = true;
+      throw error;
+    }
+    if (out && out.ok === true && out.status === 'persisted') indexAfterWrite(out);
+    return { accepted: true, ...out };
   }
 
   function ingest(args = {}) {
     const verdict = authorize(isPlainObject(args) ? args : {});
-    if (!verdict.allowed) return deniedWrite(verdict);
-    const messages = Array.isArray(args.messages) ? args.messages : [];
-    return {
-      ok: true,
-      accepted: messages.filter((message) => message && message.role === 'user').length,
-      stored: false,
-      detail: 'ingest accepted (gate passed); Evidence Ledger is not wired in M1-03',
-    };
+    if (!verdict.allowed) ledgerGateDenied('ingest', verdict);
+    if (!isPlainObject(args)) throw retryableLedgerError('ingest expects an object argument');
+    if (isGlobalAutoPaused(repository)) {
+      ledgerGateDenied('ingest', { reason: 'global-paused' });
+    }
+    if (!eventLedgerService) {
+      throw retryableLedgerError('ingest event ledger is not configured; refusing to accept messages silently');
+    }
+    let out;
+    try {
+      out = eventLedgerService.acceptIngest(args, eventLedgerScopeOf(args));
+    } catch (error) {
+      noteError(state, 'ingest', error);
+      if (error && typeof error === 'object' && error.retry === undefined) error.retry = true;
+      throw error;
+    }
+    if (out && out.ok === true && out.persistedCount > 0) {
+      indexAfterWrite({ ok: true, replayed: false });
+    }
+    return out;
   }
 
   // ---------------------------------------------------------------------
@@ -2933,6 +3153,31 @@ export function createHandle(deps) {
     }
   }
 
+  /**
+   * fish 1.3.5 `transferMemory` only inspects the return value of `stage`
+   * (hash/count); it ignores `{ ok: false }` from backup / removeSource /
+   * activate and would still call commit() and mark the journal `complete`.
+   * At the fish contract boundary a failed step must therefore THROW so the
+   * coordinator's try/catch preserves the journal phase and skips commit().
+   */
+  function contractTransferCall(method, args) {
+    const out = transferCall(method, args);
+    if (isPlainObject(out) && out.ok === false) {
+      const code = typeof out.code === 'string' ? out.code : 'UNAVAILABLE';
+      const detail = typeof out.detail === 'string'
+        ? out.detail
+        : (typeof out.reason === 'string' ? out.reason : 'transfer step failed');
+      const error = new Error(`${code}: ${detail}`);
+      error.name = 'FishMemoryTransferError';
+      error.code = code;
+      error.detail = detail;
+      error.method = `transfer.${method}`;
+      error.result = out;
+      throw error;
+    }
+    return out;
+  }
+
   function transferStatus(args = {}) {
     if (state.disposed) return { ok: false, code: NOT_OWNER, reason: 'disposed' };
     if (!transferService || typeof transferService.status !== 'function') {
@@ -2949,12 +3194,12 @@ export function createHandle(deps) {
   }
 
   const transfer = Object.freeze({
-    freeze: (input) => transferCall('freeze', [input]),
-    exportSnapshot: (input) => transferCall('exportSnapshot', [input]),
-    backup: (snapshot, transactionId, input) => transferCall('backup', [snapshot, transactionId, input]),
-    stage: (snapshot, transactionId, input) => transferCall('stage', [snapshot, transactionId, input]),
-    removeSource: (snapshot, transactionId, input) => transferCall('removeSource', [snapshot, transactionId, input]),
-    activate: (transactionId, input) => transferCall('activate', [transactionId, input]),
+    freeze: (input) => contractTransferCall('freeze', [input]),
+    exportSnapshot: (input) => contractTransferCall('exportSnapshot', [input]),
+    backup: (snapshot, transactionId, input) => contractTransferCall('backup', [snapshot, transactionId, input]),
+    stage: (snapshot, transactionId, input) => contractTransferCall('stage', [snapshot, transactionId, input]),
+    removeSource: (snapshot, transactionId, input) => contractTransferCall('removeSource', [snapshot, transactionId, input]),
+    activate: (transactionId, input) => contractTransferCall('activate', [transactionId, input]),
   });
 
   function dispose() {
@@ -3129,6 +3374,10 @@ export function createHandle(deps) {
         runContradictionExpire,
         expireContradictions: runContradictionExpire,
         expireDue: runContradictionExpire,
+        // FM-05 sensitive-card TTL sweep (same gate/no timer).
+        runSensitiveCardSweep,
+        sweepSensitiveCards: runSensitiveCardSweep,
+        sweepSensitiveCardDrafts: runSensitiveCardSweep,
         // M15-03 derived-index maintenance (same gate/no timer). runIndex is
         // catchUp; rebuildIndex recreates the FTS table from canonical.
         runIndex,
@@ -3143,6 +3392,7 @@ export function createHandle(deps) {
       runAllMaintenance,
       runEncounterSweep,
       runContradictionExpire,
+      runSensitiveCardSweep,
       // M15-10 contradiction service views (gated; the write path already
       // opens conflicts in-transaction via conflictsWith).
       contradiction: Object.freeze({
@@ -3303,6 +3553,12 @@ export function createHandle(deps) {
             : null,
           lastAuto: state.lastMaintenance,
         }),
+        // FM-09: lets the plugin entry skip the await when the deferred
+        // index scheduler is provably idle (pending=false, scheduled=false)
+        // so an idle unload still closes SQLite synchronously.
+        indexScheduler: indexScheduler && typeof indexScheduler.stats === 'function'
+          ? indexScheduler.stats()
+          : null,
         recall: recallBridge && typeof recallBridge.__debug === 'function'
           ? recallBridge.__debug()
           : null,

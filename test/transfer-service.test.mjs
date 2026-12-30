@@ -41,6 +41,17 @@ function scope(extra = {}) {
   return { sessionId: SESSION, context: { channelId: OWNER_DESK }, ...extra };
 }
 
+/** The fish contract surface throws on a failed step (fish ignores ok:false). */
+function transferFailure(fn) {
+  try {
+    fn();
+  } catch (error) {
+    assert.equal(error.name, 'FishMemoryTransferError');
+    return error;
+  }
+  assert.fail('expected the fish transfer contract step to throw');
+}
+
 function makeDescriptor(flags, receiptRef, spies) {
   const ledger = [
     { id: SESSION, channelId: OWNER_DESK, context: { channelId: OWNER_DESK } },
@@ -505,8 +516,7 @@ test('M2-02 transfer: wrong state/hash/version at each step leaves the journal p
   const rec = addRecord(w.repo, { gist: 'gist one' });
   const ctx = scope();
 
-  const beforeFreeze = await w.handle.transfer.exportSnapshot(ctx);
-  assert.equal(beforeFreeze.ok, false);
+  const beforeFreeze = transferFailure(() => w.handle.transfer.exportSnapshot(ctx));
   assert.equal(beforeFreeze.code, 'STALE');
 
   assert.equal((await w.handle.transfer.freeze({ ...ctx, transactionId: TX })).ok, true);
@@ -518,19 +528,16 @@ test('M2-02 transfer: wrong state/hash/version at each step leaves the journal p
   assert.equal(w.handle.read({ ...ctx, id: rec }), null);
 
   // exportSnapshot cannot run twice after the phase advanced past prepared
-  const earlyRemove = await w.handle.transfer.removeSource(snapshot, TX, ctx);
-  assert.equal(earlyRemove.ok, false);
+  const earlyRemove = transferFailure(() => w.handle.transfer.removeSource(snapshot, TX, ctx));
   assert.equal(earlyRemove.code, 'STALE');
-  const stageBeforeBackup = await w.handle.transfer.stage(snapshot, TX, ctx);
-  assert.equal(stageBeforeBackup.ok, false);
+  const stageBeforeBackup = transferFailure(() => w.handle.transfer.stage(snapshot, TX, ctx));
   assert.equal(stageBeforeBackup.code, 'STALE');
   assert.equal(w.handle.internal.transfer.status(ctx).phase, 'prepared');
 
   // tampered snapshot → backup STALE, no phase move
   const tampered = JSON.parse(JSON.stringify(snapshot));
   tampered.entries[0].entry.gist = 'tampered';
-  const badBackup = await w.handle.transfer.backup(tampered, TX, ctx);
-  assert.equal(badBackup.ok, false);
+  const badBackup = transferFailure(() => w.handle.transfer.backup(tampered, TX, ctx));
   assert.equal(badBackup.code, 'STALE');
   assert.equal(w.handle.internal.transfer.status(ctx).phase, 'prepared');
 
@@ -541,16 +548,16 @@ test('M2-02 transfer: wrong state/hash/version at each step leaves the journal p
   // version / owner / missing-extension validation → INVALID, phase stays
   const wrongVersion = JSON.parse(JSON.stringify(snapshot));
   wrongVersion.version = 2;
-  assert.equal((await w.handle.transfer.stage(wrongVersion, TX, ctx)).code, 'INVALID');
+  assert.equal(transferFailure(() => w.handle.transfer.stage(wrongVersion, TX, ctx)).code, 'INVALID');
   const wrongOwner = JSON.parse(JSON.stringify(snapshot));
   wrongOwner.ownerId = 'someone-else';
-  assert.equal((await w.handle.transfer.stage(wrongOwner, TX, ctx)).code, 'INVALID');
+  assert.equal(transferFailure(() => w.handle.transfer.stage(wrongOwner, TX, ctx)).code, 'INVALID');
   const noExt = JSON.parse(JSON.stringify(snapshot));
   delete noExt.extensions.fishMemory;
-  assert.equal((await w.handle.transfer.stage(noExt, TX, ctx)).code, 'INVALID');
+  assert.equal(transferFailure(() => w.handle.transfer.stage(noExt, TX, ctx)).code, 'INVALID');
   const noSchema = JSON.parse(JSON.stringify(snapshot));
   noSchema.schema = 'other';
-  assert.equal((await w.handle.transfer.stage(noSchema, TX, ctx)).code, 'INVALID');
+  assert.equal(transferFailure(() => w.handle.transfer.stage(noSchema, TX, ctx)).code, 'INVALID');
   assert.equal(w.handle.internal.transfer.status(ctx).phase, 'backed-up');
 
   const staged = await w.handle.transfer.stage(snapshot, TX, ctx);
@@ -564,8 +571,7 @@ test('M2-02 transfer: wrong state/hash/version at each step leaves the journal p
   // the source changing during transfer blocks removeSource (source retained)
   const original = w.repo.getRecord(rec).gist;
   w.repo.updateRecord(rec, { gist: 'changed during transfer', updatedAt: T0 });
-  const changed = await w.handle.transfer.removeSource(snapshot, TX, ctx);
-  assert.equal(changed.ok, false);
+  const changed = transferFailure(() => w.handle.transfer.removeSource(snapshot, TX, ctx));
   assert.equal(changed.code, 'STALE');
   assert.equal(w.repo.getRecord(rec).gist, 'changed during transfer');
   assert.equal(w.handle.internal.transfer.status(ctx).phase, 'staged');
@@ -649,12 +655,11 @@ test('M2-02 transfer: owner boundary — Session Gate context works, missing own
   addRecord(w.repo);
   const ctx = scope();
 
-  const anon = await w.handle.transfer.freeze();
-  assert.equal(anon.ok, false);
+  const anon = transferFailure(() => w.handle.transfer.freeze());
   assert.equal(anon.code, 'NOT_OWNER');
-  const badSession = await w.handle.transfer.freeze({ ...ctx, sessionId: 'nobody' });
+  const badSession = transferFailure(() => w.handle.transfer.freeze({ ...ctx, sessionId: 'nobody' }));
   assert.equal(badSession.code, 'NOT_OWNER');
-  const badChannel = await w.handle.transfer.freeze({ ...ctx, context: { channelId: 'group:g1' } });
+  const badChannel = transferFailure(() => w.handle.transfer.freeze({ ...ctx, context: { channelId: 'group:g1' } }));
   assert.equal(badChannel.code, 'NOT_OWNER');
   const statusAnonymous = w.handle.internal.transfer.status({});
   assert.equal(statusAnonymous.ok, false, 'an unauthenticated empty status must still fail closed');
@@ -672,11 +677,9 @@ test('M2-02 transfer: owner boundary — Session Gate context works, missing own
   const snapshot = await w.handle.transfer.exportSnapshot();
   assert.equal(snapshot.ownerId, OWNER_ID);
   assert.equal((await w.handle.transfer.backup(snapshot, 'tx-receipt')).ok, true);
-  const sourceCannotStage = await w.handle.transfer.stage(snapshot, 'tx-receipt');
-  assert.equal(sourceCannotStage.ok, false);
+  const sourceCannotStage = transferFailure(() => w.handle.transfer.stage(snapshot, 'tx-receipt'));
   assert.equal(sourceCannotStage.code, 'NOT_OWNER');
-  const sourceCannotActivate = await w.handle.transfer.activate('tx-receipt');
-  assert.equal(sourceCannotActivate.ok, false);
+  const sourceCannotActivate = transferFailure(() => w.handle.transfer.activate('tx-receipt'));
   assert.equal(sourceCannotActivate.code, 'NOT_OWNER');
   assert.equal((await w.handle.transfer.removeSource(snapshot, 'tx-receipt')).ok, true);
   // fish then commits the target and writes phase complete on the receipt.
@@ -687,21 +690,19 @@ test('M2-02 transfer: owner boundary — Session Gate context works, missing own
 
   // A receipt for another provider cannot authorise a new transfer.
   w.receiptRef.current = { id: 'tx-other', from: 'other-provider', to: 'another', phase: 'prepared' };
-  const otherReceipt = await w.handle.transfer.freeze();
-  assert.equal(otherReceipt.ok, false);
+  const otherReceipt = transferFailure(() => w.handle.transfer.freeze());
   assert.equal(otherReceipt.code, 'NOT_OWNER');
   // A transaction id that does not match the receipt is STALE.
   w.receiptRef.current = { id: 'tx-receipt-2', from: PROVIDER_ID, to: 'native', phase: 'prepared' };
-  const mismatch = await w.handle.transfer.freeze({ transactionId: 'tx-something-else' });
-  assert.equal(mismatch.ok, false);
+  const mismatch = transferFailure(() => w.handle.transfer.freeze({ transactionId: 'tx-something-else' }));
   assert.equal(mismatch.code, 'STALE');
   // A completed receipt is not a pending confirmation.
   w.receiptRef.current = { id: 'tx-done', from: PROVIDER_ID, to: 'native', phase: 'complete' };
-  const completeReceipt = await w.handle.transfer.freeze();
+  const completeReceipt = transferFailure(() => w.handle.transfer.freeze());
   assert.equal(completeReceipt.code, 'NOT_OWNER');
 
   w.handle.dispose();
-  const afterDispose = await w.handle.transfer.freeze({ ...ctx, transactionId: 'tx-after-dispose' });
+  const afterDispose = transferFailure(() => w.handle.transfer.freeze({ ...ctx, transactionId: 'tx-after-dispose' }));
   assert.equal(afterDispose.code, 'NOT_OWNER');
 });
 
@@ -714,7 +715,7 @@ test('M2-02 transfer: backup needs a configured directory and a snapshot owner m
 
   const wrongOwner = JSON.parse(JSON.stringify(snapshot));
   wrongOwner.ownerId = 'other-owner';
-  assert.equal((await w.handle.transfer.backup(wrongOwner, TX, ctx)).code, 'INVALID');
+  assert.equal(transferFailure(() => w.handle.transfer.backup(wrongOwner, TX, ctx)).code, 'INVALID');
   assert.equal(w.handle.internal.transfer.status(ctx).phase, 'prepared');
 
   // Same-repository transfer service without backupDirectory: backup fails
@@ -888,11 +889,9 @@ test('M2-02 fish dual: fish→native source-only flow finishes; source journal s
   receiptRef.current = { ...receiptRef.current, phase: 'staged' };
 
   // A source-only receipt does not authorise target-side steps.
-  const stageDenied = await w.handle.transfer.stage(snapshot, tx);
-  assert.equal(stageDenied.ok, false);
+  const stageDenied = transferFailure(() => w.handle.transfer.stage(snapshot, tx));
   assert.equal(stageDenied.code, 'NOT_OWNER');
-  const activateDenied = await w.handle.transfer.activate(tx);
-  assert.equal(activateDenied.ok, false);
+  const activateDenied = transferFailure(() => w.handle.transfer.activate(tx));
   assert.equal(activateDenied.code, 'NOT_OWNER');
 
   const removed = await w.handle.transfer.removeSource(snapshot, tx);
@@ -1012,7 +1011,9 @@ test('M2-02 fish dual: a target endpoint with a complete journal admits the next
     const sb = await src.handle.transfer.backup(snapshot, tx);
     assert.equal(sb.ok, true, JSON.stringify(sb));
     receiptRef.current = { ...receiptRef.current, phase: 'backed-up', hash, count: snapshot.entries.length };
-    const tb = await dst.handle.transfer.backup(snapshot, tx);
+    // FM-02: the second round targets a non-empty database, so explicit
+    // confirmation is required (the first round's target is empty).
+    const tb = await dst.handle.transfer.backup(snapshot, tx, { confirmOverwrite: true });
     assert.equal(tb.ok, true, JSON.stringify(tb));
     const st = await dst.handle.transfer.stage(snapshot, tx);
     assert.equal(st.ok, true, JSON.stringify(st));

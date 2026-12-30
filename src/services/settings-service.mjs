@@ -48,6 +48,10 @@
  *        → 平铺 view-model: {ok:true, schema, generatedAt, now, connection, data,
  *          shared, counts, memory, anchorReview, doNotMention, audit,
  *          capabilities, limitations, navigation}
+ *          memory 传 offset / recordLimit（或 limit）/ query，默认 50、上限 500；
+ *          返回 limit/offset/query/hasMore/hasPrevious，供 owner UI 分页定位。
+ *          sensitiveCards 是 owner 待确认卡队列（public card，无 writeRequest），
+ *          最多 200，可用 cardLimit/cardOffset 分页。
  *   getOverview(req) / overview         → 连接 + 数据路径 + shared + counts
  *   connectionStatus(req)               → {ok, connection, data, shared}
  *   list(req) / search(req) / get(req)  → 委托 control-service（同一 owner 鉴权）
@@ -155,6 +159,8 @@ export const SETTINGS_CAPABILITIES = Object.freeze([
   'globalPause.resume',
   'anchorReview.list',
   'anchorReview.review',
+  'sensitiveCards.list',
+  'sensitiveCards.resolve',
   'safetyNotices.list',
   'safetyNotices.acknowledge',
   'safetyNotices.revoke',
@@ -170,6 +176,7 @@ export const SETTINGS_NAVIGATION = Object.freeze([
   Object.freeze({ id: 'memory', label: '记忆清单／暂停／删除撤回／why' }),
   Object.freeze({ id: 'doNotMention', label: 'DoNotMention' }),
   Object.freeze({ id: 'anchorReview', label: 'anchor 复核队列' }),
+  Object.freeze({ id: 'sensitiveCards', label: '敏感卡待确认' }),
   Object.freeze({ id: 'safetyNotices', label: '安全告知（safety anchor）' }),
   Object.freeze({ id: 'audit', label: '审计记录' }),
   Object.freeze({ id: 'export', label: '导出' }),
@@ -1115,9 +1122,48 @@ export function createSettingsService(options = {}) {
       const queue = anchorQueue({ ...req, includeUpcoming: true }, nowMs);
 
       const recordLimit = normalizeLimit(req.recordLimit ?? req.limit, DEFAULT_VIEW_RECORD_LIMIT, 500);
-      const memory = control.list({ ...req, limit: recordLimit });
+      const recordOffset = normalizeLimit(req.offset, 0, 1_000_000);
+      const memory = control.list({ ...req, limit: recordLimit, offset: recordOffset });
       if (!memory || memory.ok !== true) {
         return { ...(memory && typeof memory === 'object' ? memory : fail(SETTINGS_CODES.UNAVAILABLE, 'memory list failed')) };
+      }
+      const memoryQuery = typeof req.query === 'string' ? req.query.trim() : '';
+      const cardLimit = normalizeLimit(req.cardLimit, 50, 200);
+      const cardOffset = normalizeLimit(req.cardOffset, 0, 100_000);
+      let sensitiveCardsView = {
+        cards: [],
+        total: 0,
+        count: 0,
+        limit: cardLimit,
+        offset: cardOffset,
+        available: false,
+      };
+      if (typeof control.listSensitiveCards === 'function') {
+        const listedCards = control.listSensitiveCards({
+          ...req,
+          pending: true,
+          limit: cardLimit,
+          offset: cardOffset,
+        });
+        if (listedCards && listedCards.ok === true) {
+          sensitiveCardsView = {
+            cards: listedCards.cards ?? [],
+            total: listedCards.total ?? 0,
+            count: listedCards.count ?? (listedCards.cards?.length ?? 0),
+            limit: cardLimit,
+            offset: cardOffset,
+            available: true,
+          };
+        } else if (listedCards && listedCards.code === SETTINGS_CODES.NOT_OWNER) {
+          return { ...listedCards, view: null };
+        } else {
+          sensitiveCardsView = {
+            ...sensitiveCardsView,
+            available: true,
+            errorCode: listedCards?.code ?? SETTINGS_CODES.UNAVAILABLE,
+            detail: listedCards?.detail ?? 'sensitive card queue failed',
+          };
+        }
       }
       const dnm = control.listDoNotMentions(req);
       if (!dnm || dnm.ok !== true) {
@@ -1153,7 +1199,12 @@ export function createSettingsService(options = {}) {
           total: memory.total,
           count: memory.count,
           limit: recordLimit,
+          offset: recordOffset,
+          query: memoryQuery,
+          hasPrevious: recordOffset > 0,
+          hasMore: recordOffset + (memory.count ?? 0) < (memory.total ?? 0),
         },
+        sensitiveCards: sensitiveCardsView,
         anchorReview: {
           items: queue.items.slice(0, anchorLimit),
           total: queue.total,

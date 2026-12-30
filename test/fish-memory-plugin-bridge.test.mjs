@@ -63,7 +63,7 @@ function makeDescriptor(world) {
   return descriptor;
 }
 
-function makeWorld(t) {
+function makeWorld(t, options = {}) {
   const clock = { now: T0 };
   const db = openDb(':memory:');
   const repo = new Repository(db, { now: () => clock.now });
@@ -83,6 +83,11 @@ function makeWorld(t) {
     effects: [],
     registered: false,
     contextChannel: (sessionId) => (sessionId === GROUP_SESSION ? 'group:g1' : OWNER_DESK),
+    // FM-04: host-owned per-turn prefetch switch + audience verdict.
+    hostPolicy: {
+      prefetchEnabled: true,
+      audienceVerdict: () => ({ ownerOnly: true }),
+    },
   };
   const descriptor = makeDescriptor(world);
 
@@ -126,7 +131,12 @@ function makeWorld(t) {
     effect(fn) { world.effects.push(fn); },
   };
 
-  const bridge = installHostBridge(ctx, provider);
+  const bridge = installHostBridge(ctx, provider, options.bridgeOptions ?? (options.omitHostPolicy ? {} : {
+    hostPolicy: {
+      prefetchEnabled: () => world.hostPolicy.prefetchEnabled,
+      audienceVerdict: (payload, info) => world.hostPolicy.audienceVerdict(payload, info),
+    },
+  }));
   // Simulate fish's fishMemory service calling registerProvider(provider):
   // that is what invokes our wrapped provider.registerConsumer(descriptor).
   directory.registerProvider(provider);
@@ -358,4 +368,130 @@ test('host bridge helpers: sessionIdOf/latestHumanText accept host shapes and ig
   assert.equal(latestHumanText(messages), '最新的人类消息');
   assert.equal(latestHumanText([]), '');
   assert.equal(latestHumanText('not-an-array'), '');
+});
+
+// ---------------------------------------------------------------------------
+// FM-04 — automatic projection must reuse the host prefetch switch and the
+// per-turn audience verdict; no valid verdict => no injection (fail closed).
+// ---------------------------------------------------------------------------
+
+test('FM-04: host bridge gates automatic projection on prefetch + audience verdict (pure owner / prefetch off / shared guest / unavailable)', async (t) => {
+  const { world, seedRecord, bridge } = makeWorld(t);
+  world.handle.bindSession(SESSION, { channelId: OWNER_DESK });
+  seedRecord();
+  const handler = world.hooks.get('agent/pre-step')[0];
+
+  const verdictCalls = [];
+  world.hostPolicy.audienceVerdict = (payload, info) => {
+    verdictCalls.push({ sessionId: info?.sessionId, tool: info?.tool });
+    return { ownerOnly: true };
+  };
+
+  const call = async (step, text = HER_WORDS) => handler(
+    { agent: { session: { header: { id: SESSION } } }, step },
+    async () => decisionWithHuman(text),
+  );
+
+  // 1. Pure owner turn: explicit prefetch=true + ownerOnly=true → inject.
+  world.turnId = 'turn-fm04-owner';
+  const owner = await call(1);
+  assert.equal(owner.messages.length, 2, 'pure owner should receive the projection');
+  assert.equal(owner.messages[1].source.kind, 'plugin:dsh-fish-memory');
+  assert.deepEqual(verdictCalls.at(-1), { sessionId: SESSION, tool: 'her_recall' });
+  let stats = bridge.__debug().stats;
+  assert.equal(stats.injected >= 1, true);
+  const beforeCallsAfterOwner = world.beforeCalls.length;
+
+  // 2. Host prefetch switch off: no projection, but beforeMemoryStep still ran.
+  world.hostPolicy.prefetchEnabled = false;
+  world.turnId = 'turn-fm04-prefetch-off';
+  const prefetchOff = await call(1);
+  assert.equal(prefetchOff.messages.length, 1, 'prefetch=false must skip automatic injection');
+  assert.equal(world.beforeCalls.length, beforeCallsAfterOwner + 1,
+    'session binding / ingest still runs when prefetch is off');
+  stats = bridge.__debug().stats;
+  assert.equal(stats.prefetchBlocked, 1);
+  assert.equal(stats.lastBlockedReason, 'prefetch-off');
+  world.hostPolicy.prefetchEnabled = true;
+
+  // 3. Shared/guest turn: host verdict ownerOnly=false → no projection.
+  world.hostPolicy.audienceVerdict = () => ({ ownerOnly: false, room: 'group:g1' });
+  world.turnId = 'turn-fm04-shared';
+  const shared = await call(1);
+  assert.equal(shared.messages.length, 1, 'ownerOnly=false must skip automatic injection');
+  stats = bridge.__debug().stats;
+  assert.equal(stats.audienceBlocked, 1);
+  assert.equal(stats.lastBlockedReason, 'audience-not-owner-only');
+
+  // 4. Audience verdict unavailable (throws, or no verdict object) → skip.
+  world.hostPolicy.audienceVerdict = () => { throw new Error('audience service down'); };
+  world.turnId = 'turn-fm04-unavailable';
+  const unavailable = await call(1);
+  assert.equal(unavailable.messages.length, 1, 'a thrown verdict must skip automatic injection');
+  stats = bridge.__debug().stats;
+  assert.equal(stats.audienceUnavailable, 1);
+  assert.equal(stats.lastBlockedReason, 'audience-unavailable');
+  world.hostPolicy.audienceVerdict = () => null;
+  world.turnId = 'turn-fm04-null-verdict';
+  const nullVerdict = await call(1);
+  assert.equal(nullVerdict.messages.length, 1, 'a missing verdict object must skip injection');
+  assert.equal(bridge.__debug().stats.audienceBlocked, 2);
+});
+
+test('FM-04: without a host policy the automatic bridge never injects (fail closed)', async (t) => {
+  const { world, bridge } = makeWorld(t, { omitHostPolicy: true });
+  world.handle.bindSession(SESSION, { channelId: OWNER_DESK });
+  const handler = world.hooks.get('agent/pre-step')[0];
+  const decision = decisionWithHuman();
+  const out = await handler(
+    { agent: { session: { header: { id: SESSION } } }, step: 1 },
+    async () => decision,
+  );
+  assert.equal(out.messages.length, 1);
+  assert.equal(out.messages[0].id, 'human-1');
+  assert.equal(world.beforeCalls.length, 1, 'beforeMemoryStep still runs without a host policy');
+  const stats = bridge.__debug().stats;
+  assert.equal(stats.injectionBlocked, 1);
+  assert.equal(stats.hostPolicyMissing, 1);
+  assert.equal(stats.lastBlockedReason, 'host-policy-missing');
+});
+
+test('FM-04: an explicit prefetch=false wins over the default fish policy; a missing audience verdict never injects', async (t) => {
+  // This is the plugin-index composition shape: explicit top-level
+  // prefetchEnabled=false + a default fish policy providing prefetch=true and
+  // a valid ownerOnly verdict. The explicit false must still block injection.
+  const explicitOff = makeWorld(t, {
+    bridgeOptions: {
+      prefetchEnabled: false,
+      hostPolicy: {
+        prefetchEnabled: true,
+        audienceVerdict: () => ({ ownerOnly: true }),
+      },
+    },
+  });
+  explicitOff.world.handle.bindSession(SESSION, { channelId: OWNER_DESK });
+  explicitOff.seedRecord();
+  const offOut = await explicitOff.world.hooks.get('agent/pre-step')[0](
+    { agent: { session: { header: { id: SESSION } } }, step: 1 },
+    async () => decisionWithHuman(),
+  );
+  assert.equal(offOut.messages.length, 1, 'explicit prefetch=false must not be overridden by default fish prefetch');
+  const offStats = explicitOff.bridge.__debug().stats;
+  assert.equal(offStats.prefetchBlocked, 1);
+  assert.equal(offStats.lastBlockedReason, 'prefetch-off');
+
+  // A host prefetch switch without any audience verdict also fails closed.
+  const noVerdict = makeWorld(t, {
+    bridgeOptions: { hostPolicy: { prefetchEnabled: true } },
+  });
+  noVerdict.world.handle.bindSession(SESSION, { channelId: OWNER_DESK });
+  noVerdict.seedRecord();
+  const noVerdictOut = await noVerdict.world.hooks.get('agent/pre-step')[0](
+    { agent: { session: { header: { id: SESSION } } }, step: 1 },
+    async () => decisionWithHuman(),
+  );
+  assert.equal(noVerdictOut.messages.length, 1, 'missing audience verdict must skip automatic injection');
+  const verdictStats = noVerdict.bridge.__debug().stats;
+  assert.equal(verdictStats.audienceUnavailable, 1);
+  assert.equal(verdictStats.lastBlockedReason, 'audience-unavailable');
 });

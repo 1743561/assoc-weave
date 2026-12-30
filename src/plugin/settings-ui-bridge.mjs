@@ -16,6 +16,7 @@
 
 import { randomUUID } from 'node:crypto';
 import { renderSettingsPage } from '../ui/settings-page.mjs';
+import { settingsViewParams } from '../ui/settings-view-params.mjs';
 
 export const SETTINGS_UI_PREFIX = '/fish-memory-ui';
 const BODY_LIMIT = 256 * 1024;
@@ -256,6 +257,25 @@ export function performSettingsAction(target, body) {
         noticeId: stringField(input.noticeId) ?? stringField(input.recordId),
         ...(stringField(input.reason) === undefined ? {} : { reason: input.reason }),
       }));
+    case 'sensitive.accept':
+    case 'sensitive.doNotMention':
+    case 'sensitive.doNotRemember':
+    case 'sensitive.delete': {
+      const cardAction = {
+        'sensitive.accept': 'accept',
+        'sensitive.doNotMention': 'doNotMention',
+        'sensitive.doNotRemember': 'doNotRemember',
+        'sensitive.delete': 'delete',
+      }[action];
+      const clientOpKey = stringField(input.opKey);
+      return settings.resolveSensitiveCard(ownerRequest({
+        opKey: clientOpKey !== undefined && clientOpKey.trim().length > 0
+          ? clientOpKey
+          : nextOpKey(`sensitive-${cardAction}`),
+        cardId: stringField(input.cardId) ?? stringField(input.id),
+        action: cardAction,
+      }));
+    }
     case 'audit': {
       const allowed = [
         'action', 'actions', 'actor', 'actors', 'objectType', 'objectTypes',
@@ -353,7 +373,11 @@ export function createSettingsUiHandler({ listConsumers, logger = null } = {}) {
             return;
           }
           try {
-            const result = target.settings.getViewModel({ sessionId: target.sessionId, context: target.context });
+            const result = target.settings.getViewModel({
+              sessionId: target.sessionId,
+              context: target.context,
+              ...settingsViewParams(url.searchParams),
+            });
             sendJson(res, statusForResult(result), result);
           } catch (error) {
             sendJson(res, 500, { ok: false, code: 'UNAVAILABLE', detail: String(error?.message ?? error) });

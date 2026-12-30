@@ -15,6 +15,12 @@
  *     as a user message sourced `plugin:dsh-fish-memory` (fish skips that
  *     prefix when ingesting, so it is never fed back). Any failure returns the
  *     original decision unchanged;
+ *   - FM-04: BEFORE calling projectForStep it re-asks the HOST for the current
+ *     turn's effective prefetch switch and audience verdict. Only an explicit
+ *     prefetch=true plus an audience object with ownerOnly===true allows the
+ *     automatic projection. A missing/throwing/invalid policy or verdict
+ *     skips the injection (fail closed); the host's beforeMemoryStep (session
+ *     binding + ingest) still runs.
  *   - registers the `fishcurio_touch` DSH tool (fish's own approvedTools
  *     whitelist still decides whether the model sees it), forwarding to the
  *     gated `handle.internal.fishcurio_touch` with the execution's session id
@@ -178,7 +184,14 @@ export function buildTouchTool(getConsumer) {
  *
  * @param {object} ctx Cordis plugin context (on/inject/tools/logger optional)
  * @param {object} provider createFishMemoryProvider() result
- * @param {{ logger?: { warn?: Function, info?: Function } }} [options]
+ * @param {{
+ *   logger?: { warn?: Function, info?: Function },
+ *   hostPolicy?: {
+ *     prefetchEnabled?: boolean | ((payload: object, info: { sessionId: string }) => boolean|Promise<boolean>),
+ *     audienceVerdict?: (payload: object, info: { sessionId: string, tool: string }) =>
+ *       ({ ownerOnly?: boolean, room?: string } | Promise<{ ownerOnly?: boolean, room?: string }>),
+ *   },
+ * }} [options]
  */
 export function installHostBridge(ctx, provider, options = {}) {
   const logger = options.logger ?? ctx?.logger;
@@ -188,13 +201,61 @@ export function installHostBridge(ctx, provider, options = {}) {
   let closed = false;
   const disposers = [];
   const consumers = new Set();
+  // FM-04: host-owned injection policy. No policy => no automatic injection:
+  // the provider's owner:desk Session Gate is not an audience verdict.
+  const hostPolicy = isPlainObject(options?.hostPolicy) ? options.hostPolicy : null;
+  // An explicit top-level switch/verdict (e.g. plugin config prefetchEnabled
+  // or audienceVerdict) always wins over the default host policy. This matters
+  // for an explicit prefetch=false with no audience verdict: it must not be
+  // overridden by the default fish policy's (true) prefetch reading.
+  const prefetchSource = options?.prefetchEnabled !== undefined
+    ? options.prefetchEnabled
+    : (hostPolicy === null ? undefined : (hostPolicy.prefetchEnabled ?? hostPolicy.prefetch));
+  const audienceSource = typeof options?.audienceVerdict === 'function'
+    ? options.audienceVerdict
+    : (hostPolicy === null ? undefined : (hostPolicy.audienceVerdict ?? hostPolicy.audience));
   /** sessionId -> last injected `${turnId}\0${text}` key (bounded FIFO). */
   const lastProjection = new Map();
   const stats = {
     preSteps: 0, nonEnter: 0, missingSession: 0, noConsumer: 0,
     beforeErrors: 0, projectErrors: 0, projectNotOk: 0, emptyText: 0,
     deduped: 0, injected: 0, lastTurnId: null,
+    injectionBlocked: 0, prefetchBlocked: 0, audienceBlocked: 0,
+    audienceUnavailable: 0, hostPolicyMissing: 0, lastBlockedReason: null,
   };
+
+  /**
+   * Ask the host, per turn, whether automatic projection is allowed.
+   * Fail closed on anything that is not an explicit yes: the provider's
+   * owner:desk channel only proves the ledger channel, not the audience.
+   */
+  async function hostInjectionVerdict(payload, sessionId) {
+    if (hostPolicy === null && prefetchSource === undefined && audienceSource === undefined) {
+      return { allowed: false, reason: 'host-policy-missing' };
+    }
+    let prefetch;
+    try {
+      prefetch = typeof prefetchSource === 'function'
+        ? await prefetchSource(payload, { sessionId })
+        : prefetchSource;
+    } catch {
+      return { allowed: false, reason: 'prefetch-unavailable' };
+    }
+    if (prefetch !== true) return { allowed: false, reason: 'prefetch-off' };
+    if (typeof audienceSource !== 'function') {
+      return { allowed: false, reason: 'audience-unavailable' };
+    }
+    let verdict;
+    try {
+      verdict = await audienceSource(payload, { sessionId, tool: 'her_recall' });
+    } catch {
+      return { allowed: false, reason: 'audience-unavailable' };
+    }
+    if (!verdict || typeof verdict !== 'object' || verdict.ownerOnly !== true) {
+      return { allowed: false, reason: 'audience-not-owner-only' };
+    }
+    return { allowed: true, reason: null, ownerOnly: true };
+  }
 
   // Capture the real fish descriptor + handle while keeping registerConsumer
   // synchronous and returning the exact handle fish expects.
@@ -278,6 +339,19 @@ export function installHostBridge(ctx, provider, options = {}) {
       } catch (error) {
         stats.beforeErrors += 1;
         warn(`beforeMemoryStep failed: ${String(error?.message || error)}`);
+      }
+      // FM-04: reuse the host's per-turn prefetch switch + audience verdict
+      // before any provider projection runs (or marks records as shown).
+      const hostGate = await hostInjectionVerdict(payload, sessionId);
+      if (!hostGate.allowed) {
+        stats.injectionBlocked += 1;
+        stats.lastBlockedReason = hostGate.reason;
+        if (hostGate.reason === 'host-policy-missing') stats.hostPolicyMissing += 1;
+        else if (hostGate.reason === 'prefetch-off' || hostGate.reason === 'prefetch-unavailable') {
+          stats.prefetchBlocked += 1;
+        } else if (hostGate.reason === 'audience-not-owner-only') stats.audienceBlocked += 1;
+        else stats.audienceUnavailable += 1;
+        return decision;
       }
       let out = null;
       try {

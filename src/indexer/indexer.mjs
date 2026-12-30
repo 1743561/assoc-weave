@@ -65,8 +65,10 @@
  *   index_schema_version            1
  *
  *   `index_lag` is the last observed write-to-visible latency, not the age of
- *   the current backlog. getStatus() additionally computes `pending` from a
- *   read-only diff so an operator can see whether anything is waiting.
+ *   the current backlog. FM-11: getStatus() uses the transaction-maintained
+ *   record_index_dirty queue for a cheap pending=0 check and falls back to the
+ *   read-only full analyzeIndex() diff only when the queue/watermark
+ *   invariants look unexpected.
  *
  * search(cue, opts)
  *   Read-only. It never creates the FTS table and never writes fm_meta.
@@ -97,8 +99,65 @@ import { toEpochMs, toIsoTime } from '../core/time.mjs';
 import { activeDoNotMentions, makeDoNotMentionMatcher } from '../services/dnm.mjs';
 
 export const RECORD_INDEX_FTS_TABLE = 'record_index_fts';
+/**
+ * FM-11: transaction-maintained dirty-record queue. Triggers on the canonical
+ * write tables enqueue record ids in the same transaction as the write, so an
+ * empty queue is a cheap proof that no canonical text/state changed since the
+ * last successful index pass. It is derived state (never fm_*): getStatus()
+ * can check one small table instead of re-reading and re-tokenizing fm_record.
+ */
+export const RECORD_INDEX_DIRTY_TABLE = 'record_index_dirty';
 export const INDEX_SCHEMA_VERSION = 1;
 export const INDEX_AUDIT_ACTIONS = Object.freeze({ FAILED: 'index_failed' });
+
+const DIRTY_TRIGGER_NAMES = Object.freeze([
+  'record_index_dirty_record_ai',
+  'record_index_dirty_record_au',
+  'record_index_dirty_record_ad',
+  'record_index_dirty_tombstone_ai',
+  'record_index_dirty_tombstone_au',
+  'record_index_dirty_tombstone_ad',
+]);
+
+const DIRTY_TRACKING_DDL = Object.freeze([
+  `CREATE TABLE IF NOT EXISTS ${RECORD_INDEX_DIRTY_TABLE} (
+     record_id TEXT PRIMARY KEY
+   )`,
+  `CREATE TRIGGER IF NOT EXISTS record_index_dirty_record_ai
+   AFTER INSERT ON fm_record
+   BEGIN
+     INSERT OR IGNORE INTO ${RECORD_INDEX_DIRTY_TABLE}(record_id) VALUES (NEW.id);
+   END`,
+  // Only the columns analyzeIndex() actually diffs. Touch/importance-only
+  // updates (the common write path) must not enqueue a full reindex.
+  `CREATE TRIGGER IF NOT EXISTS record_index_dirty_record_au
+   AFTER UPDATE OF id, gist, her_words, state ON fm_record
+   BEGIN
+     INSERT OR IGNORE INTO ${RECORD_INDEX_DIRTY_TABLE}(record_id) VALUES (NEW.id);
+     INSERT OR IGNORE INTO ${RECORD_INDEX_DIRTY_TABLE}(record_id) VALUES (OLD.id);
+   END`,
+  `CREATE TRIGGER IF NOT EXISTS record_index_dirty_record_ad
+   AFTER DELETE ON fm_record
+   BEGIN
+     INSERT OR IGNORE INTO ${RECORD_INDEX_DIRTY_TABLE}(record_id) VALUES (OLD.id);
+   END`,
+  `CREATE TRIGGER IF NOT EXISTS record_index_dirty_tombstone_ai
+   AFTER INSERT ON fm_tombstone
+   BEGIN
+     INSERT OR IGNORE INTO ${RECORD_INDEX_DIRTY_TABLE}(record_id) VALUES (NEW.record_id);
+   END`,
+  `CREATE TRIGGER IF NOT EXISTS record_index_dirty_tombstone_au
+   AFTER UPDATE ON fm_tombstone
+   BEGIN
+     INSERT OR IGNORE INTO ${RECORD_INDEX_DIRTY_TABLE}(record_id) VALUES (NEW.record_id);
+     INSERT OR IGNORE INTO ${RECORD_INDEX_DIRTY_TABLE}(record_id) VALUES (OLD.record_id);
+   END`,
+  `CREATE TRIGGER IF NOT EXISTS record_index_dirty_tombstone_ad
+   AFTER DELETE ON fm_tombstone
+   BEGIN
+     INSERT OR IGNORE INTO ${RECORD_INDEX_DIRTY_TABLE}(record_id) VALUES (OLD.record_id);
+   END`,
+]);
 
 /** fm_meta keys owned by this module. */
 export const INDEX_META = Object.freeze({
@@ -267,7 +326,13 @@ function metaInt(meta, key, fallback = 0) {
 
 function readMeta(db) {
   const out = {};
-  for (const row of db.prepare('SELECT key, value FROM fm_meta').all()) {
+  // FM-11: getStatus() is on the recall hot path. Only the index_* counters
+  // belong to this module; fm_meta also holds full-body event ledger rows and
+  // whole-DB transfer snapshots. Read the index_* key range (a primary-key
+  // range seek) instead of materialising every meta value.
+  for (const row of db.prepare(
+    "SELECT key, value FROM fm_meta WHERE key >= 'index_' AND key < 'index`' ORDER BY key",
+  ).all()) {
     out[row.key] = row.value;
   }
   return out;
@@ -299,6 +364,47 @@ function tableExists(db, name) {
     );
   } catch {
     return false;
+  }
+}
+
+/**
+ * Install the dirty queue + canonical write triggers. Idempotent (IF NOT
+ * EXISTS). On a database that never had them, seed every existing canonical
+ * id so the next catchUp verifies a possibly older index; after the first
+ * successful pass the queue is empty and the hot path stays cheap.
+ */
+function ensureDirtyTracking(db) {
+  const existed = tableExists(db, RECORD_INDEX_DIRTY_TABLE);
+  for (const sql of DIRTY_TRACKING_DDL) db.exec(sql);
+  if (!existed) {
+    db.exec(`INSERT OR IGNORE INTO ${RECORD_INDEX_DIRTY_TABLE}(record_id) SELECT id FROM fm_record`);
+    db.exec(
+      `INSERT OR IGNORE INTO ${RECORD_INDEX_DIRTY_TABLE}(record_id) SELECT record_id FROM fm_tombstone`,
+    );
+  }
+  return !existed;
+}
+
+function dirtyTrackingReady(db) {
+  try {
+    if (!tableExists(db, RECORD_INDEX_DIRTY_TABLE)) return false;
+    const placeholders = DIRTY_TRIGGER_NAMES.map(() => '?').join(', ');
+    const row = db.prepare(
+      `SELECT COUNT(*) AS n FROM sqlite_master
+       WHERE type = 'trigger' AND name IN (${placeholders})`,
+    ).get(...DIRTY_TRIGGER_NAMES);
+    return Number(row?.n) === DIRTY_TRIGGER_NAMES.length;
+  } catch {
+    return false;
+  }
+}
+
+function countDirtyRecords(db) {
+  try {
+    const row = db.prepare(`SELECT COUNT(*) AS n FROM ${RECORD_INDEX_DIRTY_TABLE}`).get();
+    return Number.isFinite(row?.n) ? row.n : null;
+  } catch {
+    return null;
   }
 }
 
@@ -596,6 +702,17 @@ export function createIndexer(options = {}) {
 
   const nowOption = options.now;
 
+  // FM-11: cheap dirty tracking is schema-only (no canonical scan). It is
+  // installed once at construction so a pre-existing synced database also
+  // gets the hot path without waiting for a write to run catchUp. Any failure
+  // degrades getStatus() to the full analyzeIndex() path (never blocks opens).
+  try {
+    ensureDirtyTracking(db);
+  } catch {
+    // Lazy retry in catchUp()/rebuild(); getStatus() will detect the missing
+    // queue via dirtyTrackingReady() and use the full diff.
+  }
+
   function resolveNow(input) {
     let value;
     if (isPlainObject(input)) value = input.now;
@@ -628,6 +745,15 @@ export function createIndexer(options = {}) {
         retry = metaInt(previous, INDEX_META.retry) + 1;
         const detail = errorMessage(error);
         const detailHash = createHash('sha256').update(detail).digest('hex');
+        // policy_version is not an index_* key; read just that one row for
+        // the failure audit (the hot path above must stay index-only).
+        let policyVersion = 'v1.1';
+        try {
+          const policyRow = db.prepare('SELECT value FROM fm_meta WHERE key = ?').get('policy_version');
+          if (typeof policyRow?.value === 'string' && policyRow.value.length > 0) {
+            policyVersion = policyRow.value;
+          }
+        } catch { /* keep the default */ }
         const entries = {
           [INDEX_META.retry]: retry,
           [INDEX_META.lastAttemptAt]: nowIso,
@@ -650,9 +776,7 @@ export function createIndexer(options = {}) {
             nowIso,
             INDEX_AUDIT_ACTIONS.FAILED,
             detailHash,
-            typeof previous.policy_version === 'string' && previous.policy_version.length > 0
-              ? previous.policy_version
-              : 'v1.1',
+            policyVersion,
             `kind=${kind};retry=${retry};detailHash=${detailHash.slice(0, 16)}`,
           );
         } catch {
@@ -690,6 +814,7 @@ export function createIndexer(options = {}) {
   function catchUpInternal(nowIso) {
     return transaction(() => {
       ensureFtsTable(db);
+      ensureDirtyTracking(db);
       const analysis = analyzeIndex(db);
       const deleteRow = db.prepare(
         `DELETE FROM ${RECORD_INDEX_FTS_TABLE} WHERE record_id = ?`,
@@ -715,6 +840,9 @@ export function createIndexer(options = {}) {
         lagMs = lagMs === null ? lag : Math.max(lagMs, lag);
       }
 
+      // The diff above is the authoritative state now: an empty queue means
+      // the FTS rows, canonical rows and success meta committed together.
+      db.exec(`DELETE FROM ${RECORD_INDEX_DIRTY_TABLE}`);
       const previous = readMeta(db);
       const meta = writeSuccessMeta(db, {
         nowIso,
@@ -767,6 +895,7 @@ export function createIndexer(options = {}) {
         db.exec(`DROP TABLE "${RECORD_INDEX_FTS_TABLE}"`);
       }
       db.exec(FTS_DDL);
+      ensureDirtyTracking(db);
       const analysis = analyzeIndex(db);
       const insertRow = db.prepare(
         `INSERT INTO ${RECORD_INDEX_FTS_TABLE} (record_id, gist, her_words, grams)
@@ -779,6 +908,7 @@ export function createIndexer(options = {}) {
         insertRow.run(entry.recordId, entry.gist, entry.herWords, entry.grams);
         indexed.push(entry.recordId);
       }
+      db.exec(`DELETE FROM ${RECORD_INDEX_DIRTY_TABLE}`);
       const previous = readMeta(db);
       const meta = writeSuccessMeta(db, {
         nowIso,
@@ -1038,23 +1168,75 @@ export function createIndexer(options = {}) {
       meta = {};
     }
     const hasFts = isFtsTable(db);
-    let analysis = null;
-    let analysisError = null;
-    try {
-      analysis = analyzeIndex(db);
-    } catch (error) {
-      analysisError = errorMessage(error);
-    }
-    const vector = detectVectorSupport(db);
     const stalePending = metaInt(meta, INDEX_META.pending);
     const staleIndexed = metaInt(meta, INDEX_META.indexed);
-    const pending = analysis === null ? stalePending : analysis.pending;
-    const indexed = analysis === null ? staleIndexed : (analysis.hasFts ? analysis.ftsCount : 0);
+    const watermarkAtRaw = meta[INDEX_META.watermark] ?? null;
+    let analysis = null;
+    let analysisError = null;
+    let pending;
+    let pendingToIndex = null;
+    let pendingToRemove = null;
+    let indexed;
+    let eligible = null;
+    let canonical = null;
+    let cheap = false;
+
+    // FM-11 hot path: the dirty queue is maintained by canonical-write
+    // triggers in the same transaction as the write. An empty queue plus a
+    // clean last-success watermark means the FTS rows already match the
+    // canonical rows, so skip the O(records) text/tokenize diff entirely.
+    // Anything unexpected (missing FTS/queue/triggers, non-zero meta pending,
+    // count mismatch) falls back to the authoritative analyzeIndex() pass.
+    if (hasFts && watermarkAtRaw !== null && stalePending === 0 && dirtyTrackingReady(db)) {
+      const dirty = countDirtyRecords(db);
+      if (dirty === 0) {
+        try {
+          const countRow = db
+            .prepare(`SELECT COUNT(*) AS n FROM ${RECORD_INDEX_FTS_TABLE}`)
+            .get();
+          const ftsCount = Number(countRow?.n);
+          if (Number.isFinite(ftsCount) && ftsCount === staleIndexed) {
+            cheap = true;
+            pending = 0;
+            pendingToIndex = 0;
+            pendingToRemove = 0;
+            indexed = ftsCount;
+            eligible = ftsCount;
+            canonical = metaInt(meta, INDEX_META.watermarkRecords);
+          }
+        } catch {
+          cheap = false;
+        }
+      } else if (dirty !== null) {
+        // Dirty ids are pending work. The queue is exact; the index/remove
+        // split (and current canonical/eligible counts) only appear after the
+        // next reconciliation, so report them as unknown rather than lying.
+        cheap = true;
+        pending = dirty;
+        indexed = staleIndexed;
+        eligible = staleIndexed;
+        canonical = metaInt(meta, INDEX_META.watermarkRecords);
+      }
+    }
+
+    if (!cheap) {
+      try {
+        analysis = analyzeIndex(db);
+      } catch (error) {
+        analysisError = errorMessage(error);
+      }
+      pending = analysis === null ? stalePending : analysis.pending;
+      indexed = analysis === null ? staleIndexed : (analysis.hasFts ? analysis.ftsCount : 0);
+      eligible = analysis === null ? null : analysis.desired.size;
+      canonical = analysis === null ? null : analysis.canonicalCount;
+      pendingToIndex = analysis === null ? null : analysis.toIndex.length;
+      pendingToRemove = analysis === null ? null : analysis.toRemove.length;
+    }
+    const vector = detectVectorSupport(db);
     const indexLag = metaInt(meta, INDEX_META.lag);
     const indexRetry = metaInt(meta, INDEX_META.retry);
     const indexLagMax = metaInt(meta, INDEX_META.lagMax);
     const rebuildCount = metaInt(meta, INDEX_META.rebuildCount);
-    const watermarkAtRaw = meta[INDEX_META.watermark] ?? null;
     const watermark = watermarkAtRaw === null
       ? null
       : {
@@ -1071,11 +1253,11 @@ export function createIndexer(options = {}) {
       index_retry: indexRetry,
       index_lag_max: indexLagMax,
       pending,
-      pending_to_index: analysis === null ? null : analysis.toIndex.length,
-      pending_to_remove: analysis === null ? null : analysis.toRemove.length,
+      pending_to_index: pendingToIndex,
+      pending_to_remove: pendingToRemove,
       indexed,
-      eligible: analysis === null ? null : analysis.desired.size,
-      canonical: analysis === null ? null : analysis.canonicalCount,
+      eligible,
+      canonical,
       rebuild_count: rebuildCount,
       last_success_at: lastSuccessAt,
       last_attempt_at: lastAttemptAt,
@@ -1096,12 +1278,12 @@ export function createIndexer(options = {}) {
       vector,
       watermark,
       watermarkAt: watermarkAtRaw,
-      canonical: analysis === null ? null : analysis.canonicalCount,
-      eligible: analysis === null ? null : analysis.desired.size,
+      canonical,
+      eligible,
       indexed,
       pending,
-      pendingToIndex: analysis === null ? null : analysis.toIndex.length,
-      pendingToRemove: analysis === null ? null : analysis.toRemove.length,
+      pendingToIndex,
+      pendingToRemove,
       index_lag: indexLag,
       index_retry: indexRetry,
       index_lag_max: indexLagMax,

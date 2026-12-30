@@ -1,0 +1,21 @@
+{
+  "measuredAt": "2026-12-30T16:25:32.034Z",
+  "results": [
+    {
+      "size": 1000,
+      "statusPending": 0,
+      "search_ms": 0.165,
+      "getStatus_ms": 8.322,
+      "recall_ms": 8.905,
+      "telemetryOldRead_ms": 9.042
+    },
+    {
+      "size": 5000,
+      "statusPending": 0,
+      "search_ms": 0.134,
+      "getStatus_ms": 41.444,
+      "recall_ms": 42.953,
+      "telemetryOldRead_ms": 45.445
+    }
+  ]
+}

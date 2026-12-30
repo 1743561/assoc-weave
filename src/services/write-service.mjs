@@ -210,6 +210,8 @@ import {
   isSafetyAnchorRecord,
   readAnchorSafetyNotice,
 } from './anchor-safety-notice.mjs';
+import { newCuriosityRecord } from '../core/lifecycle.mjs';
+import { EVENT_LEDGER_META_PREFIX } from './event-ledger.mjs';
 
 /** Codes this service can return in addition to the core gate codes. */
 export const WRITE_SERVICE_CODES = Object.freeze({
@@ -1744,6 +1746,11 @@ export function createWriteService(options = {}) {
     if (!isPlainObject(request)) {
       return fail(WRITE_SERVICE_CODES.INVALID, 'request must be a plain object');
     }
+    // FM-03/BH2: a sensitive event held as a pending card is materialized only
+    // after the owner's accept/doNotMention. It has no questionId (projected
+    // events are not appraisals), so it takes this explicit event-projection
+    // branch instead of appraiseAndCommitUngated.
+    if (request.eventProjection === true) return commitStagedEvent(request);
     const entry = request.entry === undefined ? CURIOSITY : request.entry;
     if (entry !== CURIOSITY && entry !== ANCHOR) {
       return {
@@ -1763,6 +1770,68 @@ export function createWriteService(options = {}) {
     return entry === ANCHOR
       ? recordAnchorUngated(committed)
       : appraiseAndCommitUngated(committed);
+  }
+
+  /** Materialize one owner-accepted event card into a provisional episodic record. */
+  function commitStagedEvent(request) {
+    const eventId = typeof request.eventId === 'string' && request.eventId.length > 0
+      ? request.eventId
+      : null;
+    const text = typeof request.herWords === 'string' && request.herWords.trim().length > 0
+      ? request.herWords
+      : null;
+    if (eventId === null || text === null) {
+      return fail(WRITE_SERVICE_CODES.INVALID, 'event projection requires eventId and herWords');
+    }
+    const at = nowIso();
+    const recordId = nextId('record');
+    const record = newCuriosityRecord({
+      id: recordId,
+      now: at,
+      gist: text,
+      herWords: text,
+      domain: request.domain === undefined ? 'world' : request.domain,
+      ...(typeof request.sensitivity === 'string' ? { sensitivity: request.sensitivity } : {}),
+      policyVersion,
+    });
+    delete record.evidenceIds;
+    store.insertRecord(record);
+    if (typeof store.insertAudit === 'function') {
+      store.insertAudit({
+        id: nextId('audit'),
+        at,
+        actor: 'owner',
+        action: 'event_projection_accepted',
+        objectType: 'fm_record',
+        objectId: recordId,
+        beforeHash: null,
+        afterHash: null,
+        policyVersion,
+        note: `eventId=${eventId};card=accepted`,
+      });
+    }
+    // Update the event ledger's record link (never re-add raw text).
+    try {
+      if (typeof store.getMeta === 'function' && typeof store.setMeta === 'function') {
+        const raw = store.getMeta(EVENT_LEDGER_META_PREFIX + eventId);
+        if (typeof raw === 'string') {
+          const entry = JSON.parse(raw);
+          if (entry && typeof entry === 'object' && !entry.recordId) {
+            store.setMeta(EVENT_LEDGER_META_PREFIX + eventId, JSON.stringify({
+              ...entry,
+              recordId,
+              status: 'accepted',
+              acceptedAt: at,
+              text: null,
+              title: null,
+            }));
+          }
+        }
+      }
+    } catch {
+      // The record is the durable result; a ledger-link failure is recoverable.
+    }
+    return { ok: true, entry: CURIOSITY, recordId, record };
   }
 
   /**

@@ -95,8 +95,15 @@ import {
   GLOBAL_RUNNING_VALUE,
   isGlobalAutoPaused,
 } from './control-flags.mjs';
-import { measureDeletionResidual, removeRecordFromFts } from './cleanup-service.mjs';
+import {
+  DELETION_RESIDUAL_STATE_VERSION,
+  deletionResidualStateKey,
+  measureDeletionResidual,
+  readDeletionResidualState,
+  removeRecordFromFts,
+} from './cleanup-service.mjs';
 import { createWriteService } from './write-service.mjs';
+import { scrubEventLedgerTextForRecord } from './event-ledger.mjs';
 import { emitTelemetry } from '../telemetry/collector.mjs';
 import {
   anchorSafetyNoticeKey,
@@ -873,6 +880,30 @@ export function createControlService(options = {}) {
   // -----------------------------------------------------------------------
   // delete (forget) -> state=forgotten + tombstone; retract -> retracted
   // -----------------------------------------------------------------------
+  /**
+   * FM-08: persist a body-free disposition record for the last complete scan.
+   * A later new-opKey forget has no body to rescan, so it reads this to avoid
+   * turning an unresolved residual into a false zero. Incomplete scans never
+   * overwrite a complete one.
+   */
+  function rememberDeletionResidual(tx, recordId, at, residual) {
+    const completeScan = residual?.bodyScanned === true;
+    if (!completeScan && readDeletionResidualState(tx, recordId) !== null) return;
+    const state = {
+      version: DELETION_RESIDUAL_STATE_VERSION,
+      recordId,
+      at,
+      completeScan,
+      bodyScanned: completeScan,
+      residual: Number.isFinite(residual?.residual) ? residual.residual : null,
+      status: typeof residual?.deletion_residual_status === 'string'
+        ? residual.deletion_residual_status
+        : null,
+      checks: isPlainObject(residual?.checks) ? residual.checks : null,
+    };
+    tx.setMeta(deletionResidualStateKey(recordId), JSON.stringify(state));
+  }
+
   function deleteInner(tx, request) {
     const recordId = recordIdOf(request);
     if (!isNonEmptyString(recordId)) return fail(CONTROL_CODES.INVALID, 'recordId must be a non-empty string');
@@ -898,13 +929,19 @@ export function createControlService(options = {}) {
       }
       const fts = removeRecordFromFts(tx, recordId);
       if (fts.removed > 0 || fts.dropped) changed = true;
+      // BH3 (FM-03): a previous forget may have left the event-ledger text
+      // copy behind; a retry repairs it in the same transaction.
+      if (scrubEventLedgerTextForRecord(tx, recordId) > 0) changed = true;
       const residual = measureDeletionResidual(tx, recordId, { bodyTexts });
+      rememberDeletionResidual(tx, recordId, at, residual);
       return {
         ok: true,
         recordId,
         changed,
         state: 'forgotten',
         deletion_residual: residual.residual,
+        deletion_residual_status: residual.deletion_residual_status,
+        completeScan: residual.bodyScanned === true,
       };
     }
     // Same transaction: mark forgotten + erase the canonical body. Migration
@@ -938,13 +975,20 @@ export function createControlService(options = {}) {
     // canonical scrub. If the delete fails the derived table is dropped
     // (rebuildable) and a second failure rolls the forget back.
     const fts = removeRecordFromFts(tx, recordId);
+    // BH3 (FM-03): scrub the event ledger's raw text copy (project/ingest)
+    // in the SAME transaction as the record/tombstone scrub, before the
+    // residual scan measures what is left in fm_meta.
+    scrubEventLedgerTextForRecord(tx, recordId);
     const residual = measureDeletionResidual(tx, recordId, { bodyTexts });
+    rememberDeletionResidual(tx, recordId, at, residual);
     return {
       ok: true,
       recordId,
       changed: true,
       state: 'forgotten',
       deletion_residual: residual.residual,
+      deletion_residual_status: residual.deletion_residual_status,
+      completeScan: residual.bodyScanned === true,
       ftsRemoved: fts.removed,
       ftsDropped: fts.dropped,
     };
@@ -958,6 +1002,7 @@ export function createControlService(options = {}) {
     // X-07: count-based deletion residual from the real forget result only
     // (never record prose); replay does not double-count a logical forget.
     if (hydrated && hydrated.ok === true && hydrated.replayed !== true
+        && hydrated.completeScan === true
         && Number.isFinite(hydrated.deletion_residual)
         && typeof hydrated.recordId === 'string' && hydrated.recordId.length > 0) {
       emitTelemetry(telemetry, {
