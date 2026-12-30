@@ -1,0 +1,20 @@
+{
+  "name": "fish-memory-m0-sandbox",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Isolated M0 pure-rule sandbox for the fish memory design v1.1. No dependencies, no I/O.",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "test": "node --test --test-concurrency=1 --test-isolation=none",
+    "test:isolated": "node --test --test-concurrency=1",
+    "test:core": "node --test --test-concurrency=1 --test-isolation=none test/write-gates.test.mjs test/lifecycle.test.mjs test/encounter.test.mjs test/idempotency.test.mjs",
+    "test:contract": "node --test --test-concurrency=1 --test-isolation=none test/contract.test.mjs",
+    "test:schema": "node --test --test-concurrency=1 --test-isolation=none test/schema.test.mjs",
+    "probe:contract": "node scripts/probe-contract.mjs",
+    "ui:settings": "node scripts/m2-04-settings-server.mjs",
+    "ui:settings:confirm": "node scripts/m2-04-settings-confirm.mjs"
+  }
+}

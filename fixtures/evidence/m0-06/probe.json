@@ -1,0 +1,70 @@
+{
+  "probedAt": "2026-12-29",
+  "fishRoot": "<HOME>\\.dsh\\profiles\\desktop\\node_modules\\@ssamurias\\dsh-fish",
+  "fishVersion": "1.3.5",
+  "packageExports": [
+    ".",
+    "./adapters",
+    "./client",
+    "./memory",
+    "./package.json"
+  ],
+  "memoryExport": "./lib/memory-contract.js",
+  "contractExports": [
+    "MEMORY_PROTOCOL",
+    "MEMORY_VERSION",
+    "MEMORY_DIRECTORY",
+    "MEMORY_CAPABILITIES",
+    "providerId",
+    "compatibleProvider",
+    "DAILY_VIEW_VERSION",
+    "dailyEventView"
+  ],
+  "fishMemoryServiceKeys": [
+    "manifest",
+    "registerProvider",
+    "list"
+  ],
+  "fishMemoryServiceLine": 508,
+  "descriptorKeys": [
+    "protocol",
+    "versionRange",
+    "id",
+    "label",
+    "version",
+    "ownerId",
+    "requires",
+    "isEnabled",
+    "isPaused",
+    "setEnabled",
+    "ownsSession",
+    "requestConnection",
+    "transferStatus",
+    "sessionContext",
+    "beforeMemoryStep",
+    "contextForStep",
+    "sanitizeMemory",
+    "acceptHuman",
+    "sessions"
+  ],
+  "descriptorBlockHasSharedOrGeneration": false,
+  "descriptorLine": 454,
+  "sharedInternals": {
+    "isSharedSessionDefined": true,
+    "isSharedSessionSyncDefined": true,
+    "sharedExportedByPackage": false,
+    "sharedReferencedByPublicContract": false,
+    "generationInProviderOrContractOrShared": false,
+    "internalSharedUsage": 2,
+    "ownerDeskGate": "function ownerDesk(sessionId) {\n    return own(sessionId) && memoryContextFor(root, sessionId).channelId === 'owner:desk' && !isSharedSessionSync(root)\n  }"
+  },
+  "channels": {
+    "memoryContextForReturns": [
+      "owner:desk",
+      "group:*",
+      "private:*",
+      "session:*"
+    ],
+    "note": "ownerDesk() internally ANDs !isSharedSessionSync(root); this is internal policy, not a provider-readable field."
+  }
+}

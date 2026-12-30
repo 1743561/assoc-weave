@@ -1,0 +1,253 @@
+{
+  "probedAt": "2026-12-29",
+  "fishRoot": "<HOME>\\.dsh\\profiles\\desktop\\node_modules\\@ssamurias\\dsh-fish",
+  "fishVersion": "1.3.5",
+  "packageExports": [
+    ".",
+    "./adapters",
+    "./client",
+    "./memory",
+    "./package.json"
+  ],
+  "declaredHandleMethods": [
+    "status",
+    "bindSession",
+    "releaseSession",
+    "recall",
+    "read",
+    "write",
+    "update",
+    "project",
+    "ingest",
+    "consolidate",
+    "dispose"
+  ],
+  "declaredTransferMethods": [
+    "exportSnapshot",
+    "backup",
+    "stage",
+    "removeSource",
+    "activate",
+    "freeze"
+  ],
+  "declaredCheckLine": 478,
+  "transferCheckLine": 479,
+  "manifestReads": [
+    {
+      "line": 190,
+      "text": "provider: activeHandle()?.manifest?.provider || null, capabilities: activeHandle()?.manifest?.capabilities || [],"
+    }
+  ],
+  "calledMethods": [
+    "bindSession",
+    "dispose",
+    "ingest",
+    "project",
+    "read",
+    "recall",
+    "releaseSession",
+    "status"
+  ],
+  "declaredButNeverCalledInFish": [
+    "write",
+    "update",
+    "consolidate"
+  ],
+  "calls": [
+    {
+      "method": "status",
+      "file": "memory-provider.js",
+      "line": 189,
+      "code": "connected: !paused && Boolean(activeHandle()?.status().connected),",
+      "continuation": null
+    },
+    {
+      "method": "status",
+      "file": "memory-provider.js",
+      "line": 192,
+      "code": "connected: Boolean(peer.handle?.status().connected), tools: memoryToolNames(peer.service.manifest.tools || [], TOOL_RESERVED),",
+      "continuation": null
+    },
+    {
+      "method": "status",
+      "file": "memory-provider.js",
+      "line": 194,
+      "code": "transfer: receipt, lastError: error || receipt?.error || activeHandle()?.status().lastError || null,",
+      "continuation": null
+    },
+    {
+      "method": "status",
+      "file": "memory-provider.js",
+      "line": 336,
+      "code": "if (!handle?.status().connected) return null",
+      "continuation": null
+    },
+    {
+      "method": "read",
+      "file": "memory-provider.js",
+      "line": 340,
+      "code": "const read = args?.id ? await handle.read({ ...scope, id: args.id }) : null",
+      "continuation": null
+    },
+    {
+      "method": "recall",
+      "file": "memory-provider.js",
+      "line": 342,
+      "code": ": await handle.recall({ ...scope, query: String(args?.query || ''), topK: args?.brief ? 8 : 5 })",
+      "continuation": null
+    },
+    {
+      "method": "status",
+      "file": "memory-provider.js",
+      "line": 411,
+      "code": "if (paused || !handle?.status().connected) return",
+      "continuation": null
+    },
+    {
+      "method": "project",
+      "file": "memory-provider.js",
+      "line": 420,
+      "code": "await handle.project({ sessionId: sid, context: { ...context }, eventId, refs: [...refs],",
+      "continuation": null
+    },
+    {
+      "method": "status",
+      "file": "memory-provider.js",
+      "line": 426,
+      "code": "if (paused || !handle?.status().connected || backend === 'native') return",
+      "continuation": null
+    },
+    {
+      "method": "status",
+      "file": "memory-provider.js",
+      "line": 438,
+      "code": "if (!handle?.status().connected || stopped) return",
+      "continuation": null
+    },
+    {
+      "method": "status",
+      "file": "memory-provider.js",
+      "line": 493,
+      "code": "for (const session of sessions.values()) if (!paused && handle.status().connected) void handle.bindSession(session.id, session.context).catch(warn)",
+      "continuation": null
+    },
+    {
+      "method": "bindSession",
+      "file": "memory-provider.js",
+      "line": 493,
+      "code": "for (const session of sessions.values()) if (!paused && handle.status().connected) void handle.bindSession(session.id, session.context).catch(warn)",
+      "continuation": null
+    },
+    {
+      "method": "status",
+      "file": "memory-provider.js",
+      "line": 494,
+      "code": "if (handle.status().connected) void queue(replay).catch(() => {})",
+      "continuation": null
+    },
+    {
+      "method": "dispose",
+      "file": "memory-provider.js",
+      "line": 500,
+      "code": "return handle.dispose()",
+      "continuation": null
+    },
+    {
+      "method": "status",
+      "file": "memory-provider.js",
+      "line": 527,
+      "code": "if (!paused && handle?.status().connected) void handle.bindSession(event.sessionId, memoryContextFor(root, event.sessionId)).catch(warn)",
+      "continuation": null
+    },
+    {
+      "method": "bindSession",
+      "file": "memory-provider.js",
+      "line": 527,
+      "code": "if (!paused && handle?.status().connected) void handle.bindSession(event.sessionId, memoryContextFor(root, event.sessionId)).catch(warn)",
+      "continuation": null
+    },
+    {
+      "method": "releaseSession",
+      "file": "memory-provider.js",
+      "line": 529,
+      "code": "if (event.type === 'released' && event.herDir === paths(root).herDir) { sessions.delete(event.sessionId); contexts.delete(event.sessionId); activeHandle()?.releaseSession(event.sessionId) }",
+      "continuation": null
+    },
+    {
+      "method": "status",
+      "file": "memory-provider.js",
+      "line": 534,
+      "code": "if (!own(sessionId) || paused || !handle?.status().connected) return",
+      "continuation": null
+    },
+    {
+      "method": "bindSession",
+      "file": "memory-provider.js",
+      "line": 540,
+      "code": "await handle.bindSession(sessionId, context)",
+      "continuation": null
+    },
+    {
+      "method": "ingest",
+      "file": "memory-provider.js",
+      "line": 558,
+      "code": "try { await handle.ingest({ sessionId, context: messageContext, batchId: message.id,",
+      "continuation": "messages: [{ id: message.id, role: 'user', context: messageContext, content: [{ type: 'text', text }] }] }) } catch (cause) { warn(cause) }"
+    }
+  ],
+  "transferCalls": [
+    {
+      "side": "source",
+      "method": "freeze",
+      "file": "memory-transaction.js",
+      "line": 19,
+      "code": "await source.freeze?.()"
+    },
+    {
+      "side": "source",
+      "method": "exportSnapshot",
+      "file": "memory-transaction.js",
+      "line": 26,
+      "code": "snapshot = await source.exportSnapshot()"
+    },
+    {
+      "side": "source",
+      "method": "backup",
+      "file": "memory-transaction.js",
+      "line": 27,
+      "code": "const backup = await source.backup(snapshot, journal.id)"
+    },
+    {
+      "side": "target",
+      "method": "backup",
+      "file": "memory-transaction.js",
+      "line": 29,
+      "code": "const local = await target.backup(snapshot, journal.id)"
+    },
+    {
+      "side": "target",
+      "method": "stage",
+      "file": "memory-transaction.js",
+      "line": 34,
+      "code": "const staged = await target.stage(snapshot, journal.id)"
+    },
+    {
+      "side": "source",
+      "method": "removeSource",
+      "file": "memory-transaction.js",
+      "line": 39,
+      "code": "await source.removeSource(snapshot, journal.id)"
+    },
+    {
+      "side": "target",
+      "method": "activate",
+      "file": "memory-transaction.js",
+      "line": 43,
+      "code": "await target.activate(journal.id)"
+    }
+  ],
+  "wrapperCallLines": {
+    "read": 340,
+    "recall": 342
+  }
+}

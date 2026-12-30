@@ -1,0 +1,18 @@
+{
+  "isolatedHome": "fixtures/evidence/ui-probe/dsh-home",
+  "profile": "web",
+  "bundlePackage": "@local/dsh-m2-04-settings-slot-probe",
+  "bundleDir": "fixtures/evidence/m2-04-settings-bundle",
+  "installedInProfileBundles": true,
+  "dependencyRecorded": true,
+  "composedConfigIncludesPlugin": true,
+  "isolatedWebBaseUrl": "http://127.0.0.1:63111/",
+  "isolatedWebServesPage": true,
+  "clientModuleListedInHtml": true,
+  "noTokenRequestStatus": 401,
+  "clientSlotMockCheck": "pass (verify-client-slot.mjs)",
+  "browserRenderCheck": "not verified: cua_run_code disabled in workspace; Edge headless crashes with mojo platform_channel access-denied",
+  "serverStoppedAfterEvidence": true,
+  "startupLogsContainingTokenDeleted": true,
+  "verifiedDate": "2026-12-28"
+}

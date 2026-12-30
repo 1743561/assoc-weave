@@ -1,0 +1,402 @@
+{
+  "ok": true,
+  "stage": "done",
+  "sessionId": "session-ac1a676b-2dd7-4008-bb38-dab679f7431e",
+  "error": null,
+  "manifest": {
+    "protocol": "dsh.memory-integration",
+    "version": 1,
+    "provider": "fish-memory-m1",
+    "backend": "fish-memory-m1",
+    "label": "fish-memory m1 owner:desk",
+    "capabilities": [
+      "managed-library",
+      "session-binding",
+      "factual-policy",
+      "recall",
+      "read",
+      "write",
+      "update",
+      "projection",
+      "human-inbound",
+      "consolidation",
+      "disconnect",
+      "portable-transfer"
+    ],
+    "tools": [
+      "fishcurio_touch"
+    ]
+  },
+  "compatibleProvider": true,
+  "registration": {
+    "unregisterIsFunction": true,
+    "handleBeforeConfirm": {
+      "connected": false
+    },
+    "ownerBeforeConfirm": {
+      "backend": "native",
+      "paused": false,
+      "connected": false,
+      "detected": true,
+      "compatible": true,
+      "provider": null,
+      "capabilitiesCount": 0,
+      "providers": [
+        {
+          "id": "fish-memory-m1",
+          "label": "fish-memory m1 owner:desk",
+          "compatible": true,
+          "connected": false,
+          "tools": [
+            "fishcurio_touch"
+          ],
+          "approved": []
+        }
+      ],
+      "requestsCount": 0
+    }
+  },
+  "request": {
+    "ok": true,
+    "pending": true
+  },
+  "enabledAfterRequest": false,
+  "ownerAfterConfirmRaw": {
+    "backend": "fish-memory-m1",
+    "paused": false,
+    "connected": true,
+    "detected": true,
+    "compatible": true,
+    "provider": "fish-memory-m1",
+    "capabilitiesCount": 12,
+    "providers": [
+      {
+        "id": "fish-memory-m1",
+        "label": "fish-memory m1 owner:desk",
+        "compatible": true,
+        "connected": true,
+        "tools": [
+          "fishcurio_touch"
+        ],
+        "approved": [
+          "fishcurio_touch"
+        ]
+      }
+    ],
+    "requestsCount": 0
+  },
+  "ownerAfterConfirm": {
+    "backend": "fish-memory-m1",
+    "paused": false,
+    "connected": true,
+    "detected": true,
+    "compatible": true,
+    "provider": "fish-memory-m1",
+    "capabilitiesCount": 12,
+    "providers": [
+      {
+        "id": "fish-memory-m1",
+        "label": "fish-memory m1 owner:desk",
+        "compatible": true,
+        "connected": true,
+        "tools": [
+          "fishcurio_touch"
+        ],
+        "approved": [
+          "fishcurio_touch"
+        ]
+      }
+    ],
+    "requestsCount": 0
+  },
+  "handleAfterConfirm": {
+    "connected": true
+  },
+  "handleManifestAfterConfirm": {
+    "protocol": "dsh.memory-integration",
+    "version": 1,
+    "provider": "fish-memory-m1",
+    "backend": "fish-memory-m1",
+    "label": "fish-memory m1 owner:desk",
+    "capabilities": [
+      "managed-library",
+      "session-binding",
+      "factual-policy",
+      "recall",
+      "read",
+      "write",
+      "update",
+      "projection",
+      "human-inbound",
+      "consolidation",
+      "disconnect",
+      "portable-transfer"
+    ],
+    "tools": [
+      "fishcurio_touch"
+    ]
+  },
+  "steps": [
+    {
+      "turn": 7,
+      "step": 1,
+      "contextForStep": {
+        "projectionVersion": 1,
+        "sessionId": "session-ac1a676b-2dd7-4008-bb38-dab679f7431e",
+        "turnId": "session-ac1a676b-2dd7-4008-bb38-dab679f7431e:1",
+        "sectionNames": [
+          "fish:identity",
+          "fish:tools",
+          "fish:wake",
+          "fish:catalog",
+          "fish:rules",
+          "fish:beliefs"
+        ],
+        "contextNames": [
+          "fish:handoff",
+          "fish:wake-now",
+          "fish:time",
+          "fish:cue"
+        ],
+        "wakeNow": {
+          "name": "fish:wake-now",
+          "order": 9251,
+          "text": ""
+        }
+      },
+      "sessionContext": {
+        "projectionVersion": 1,
+        "sessionId": "session-ac1a676b-2dd7-4008-bb38-dab679f7431e",
+        "turnId": "session-ac1a676b-2dd7-4008-bb38-dab679f7431e:1",
+        "sectionNames": [
+          "fish:identity",
+          "fish:tools",
+          "fish:wake",
+          "fish:catalog",
+          "fish:rules",
+          "fish:beliefs"
+        ],
+        "contextNames": [
+          "fish:handoff",
+          "fish:wake-now",
+          "fish:time",
+          "fish:cue"
+        ],
+        "wakeNow": {
+          "name": "fish:wake-now",
+          "order": 9251,
+          "text": ""
+        }
+      },
+      "contextForKey": [
+        "channelId",
+        "projection"
+      ],
+      "bindDebug": [
+        {
+          "sessionId": "session-ac1a676b-2dd7-4008-bb38-dab679f7431e",
+          "channelId": "owner:desk",
+          "hasProjection": true,
+          "projectionTurnId": "session-ac1a676b-2dd7-4008-bb38-dab679f7431e:1"
+        }
+      ],
+      "handleStatusAfterBind": {
+        "connected": true
+      }
+    }
+  ],
+  "evaluate": {
+    "released": null,
+    "disposed": {
+      "handleStatus": {
+        "connected": false
+      },
+      "bind": {
+        "ok": false,
+        "code": "NOT_OWNER",
+        "bound": false,
+        "reason": "disposed"
+      },
+      "recall": {
+        "ok": false,
+        "code": null,
+        "reason": "disposed",
+        "errors": [
+          "NOT_OWNER"
+        ],
+        "hits": 0,
+        "files": 0,
+        "gaps": 0
+      },
+      "read": null,
+      "projectForStep": {
+        "ok": false,
+        "code": "NOT_OWNER",
+        "reason": "disposed",
+        "errors": [
+          "NOT_OWNER"
+        ],
+        "turnId": null,
+        "clues": 0,
+        "shownRecordIds": 0
+      },
+      "debug": {
+        "disposed": true,
+        "gateDisposed": true,
+        "bound": 0,
+        "projection": {
+          "sessions": 0,
+          "turns": [],
+          "looseStates": []
+        }
+      },
+      "descriptorStillOwns": true,
+      "descriptorSessions": [
+        "session-ac1a676b-2dd7-4008-bb38-dab679f7431e"
+      ]
+    },
+    "allowedReads": {
+      "recall": {
+        "ok": true,
+        "code": null,
+        "reason": null,
+        "errors": [],
+        "hits": 0,
+        "files": 0,
+        "gaps": 0
+      },
+      "read": null,
+      "projectForStep": {
+        "ok": true,
+        "code": null,
+        "reason": null,
+        "errors": [],
+        "turnId": "session-ac1a676b-2dd7-4008-bb38-dab679f7431e:1",
+        "clues": 0,
+        "shownRecordIds": 0
+      }
+    },
+    "postReleaseHelpers": {
+      "descriptorOwnsSession": true,
+      "descriptorSessions": [
+        "session-ac1a676b-2dd7-4008-bb38-dab679f7431e"
+      ],
+      "contextForStepChannel": "owner:desk",
+      "contextForStepTurnId": "session-ac1a676b-2dd7-4008-bb38-dab679f7431e:1",
+      "sessionContextChannel": "owner:desk",
+      "sessionContextTurnId": "session-ac1a676b-2dd7-4008-bb38-dab679f7431e:1"
+    },
+    "postReleaseGate": {
+      "releaseReturn": {
+        "released": true
+      },
+      "recall": {
+        "ok": false,
+        "code": null,
+        "reason": "not-bound",
+        "errors": [
+          "NOT_OWNER"
+        ],
+        "hits": 0,
+        "files": 0,
+        "gaps": 0
+      },
+      "read": null,
+      "projectForStep": {
+        "ok": false,
+        "code": "NOT_OWNER",
+        "reason": "not-bound",
+        "errors": [
+          "NOT_OWNER"
+        ],
+        "turnId": null,
+        "clues": 0,
+        "shownRecordIds": 0
+      },
+      "handleStatusAfterRelease": {
+        "connected": true
+      },
+      "handleStatus": {
+        "connected": true
+      },
+      "ownerStatus": {
+        "backend": "fish-memory-m1",
+        "paused": false,
+        "connected": true,
+        "detected": true,
+        "compatible": true,
+        "provider": "fish-memory-m1",
+        "capabilitiesCount": 12,
+        "providers": [
+          {
+            "id": "fish-memory-m1",
+            "label": "fish-memory m1 owner:desk",
+            "compatible": true,
+            "connected": true,
+            "tools": [
+              "fishcurio_touch"
+            ],
+            "approved": [
+              "fishcurio_touch"
+            ]
+          }
+        ],
+        "requestsCount": 0
+      },
+      "descriptorOwnsSession": true,
+      "descriptorSessions": [
+        "session-ac1a676b-2dd7-4008-bb38-dab679f7431e"
+      ],
+      "descriptorContextForStepChannel": "owner:desk",
+      "gateDebug": {
+        "disposed": false,
+        "enabled": true,
+        "paused": false,
+        "bound": [],
+        "blocked": [],
+        "released": [
+          "session-ac1a676b-2dd7-4008-bb38-dab679f7431e"
+        ],
+        "shared": {
+          "mode": "owner-desk-only-fallback",
+          "sharedKnown": false,
+          "hasReader": false,
+          "sharedAccessEnabled": false,
+          "policy": {
+            "mode": "owner-desk-only-fallback",
+            "hasReader": false,
+            "sharedKnown": false,
+            "sharedAccessEnabled": false,
+            "timeoutMs": 250,
+            "checks": 15,
+            "allowed": 15,
+            "denied": 0,
+            "readerCalls": 0,
+            "lastReason": "owner-desk-only-fallback"
+          },
+          "states": []
+        }
+      },
+      "projectionDebug": {
+        "sessions": 0,
+        "turns": [],
+        "looseStates": []
+      }
+    },
+    "postDisposeGate": null,
+    "rebind": {
+      "ok": true,
+      "bound": true,
+      "sessionId": "session-ac1a676b-2dd7-4008-bb38-dab679f7431e",
+      "channelId": "owner:desk"
+    },
+    "afterRebind": {
+      "gateBound": [
+        "session-ac1a676b-2dd7-4008-bb38-dab679f7431e"
+      ],
+      "status": {
+        "connected": true
+      }
+    }
+  }
+}

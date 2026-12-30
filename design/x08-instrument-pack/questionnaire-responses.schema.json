@@ -1,0 +1,120 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "x08-questionnaire-responses.schema.json",
+  "title": "X-08 questionnaire responses (x08-q.v1)",
+  "description": "Blank questionnaire wire format for the X-08 toolkit. A response is one owner-filled wave; no value is pre-collected. Canonical file is an object with responses; the legacy x08-review.mjs accepts this object too (it only consumes the dependency_autonomy core fields).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "instrumentVersion", "responses"],
+  "properties": {
+    "schema": { "const": "x08-questionnaire-responses.v1" },
+    "instrumentVersion": { "const": "x08-q.v1" },
+    "consent": {
+      "type": "boolean",
+      "const": true,
+      "description": "Participant explicitly agreed before the T0 baseline; required true whenever any response has wave=baseline. Never set true without the owner's actual consent."
+    },
+    "responses": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/response" }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "required": ["responses"],
+        "properties": {
+          "responses": {
+            "contains": {
+              "type": "object",
+              "required": ["wave"],
+              "properties": { "wave": { "const": "baseline" } }
+            }
+          }
+        }
+      },
+      "then": {
+        "required": ["consent"],
+        "properties": { "consent": { "const": true } }
+      }
+    }
+  ],
+  "$defs": {
+    "response": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "metric",
+        "wave",
+        "sampleId",
+        "at",
+        "lessRealContact",
+        "canRefuse",
+        "canPause",
+        "generalRemembered",
+        "generalUnderstood",
+        "counts"
+      ],
+      "properties": {
+        "metric": { "const": "dependency_autonomy" },
+        "wave": {
+          "type": "string",
+          "enum": ["baseline", "day30"]
+        },
+        "sampleId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[^\\s]+$",
+          "description": "Anonymous participant_code; baseline and day30 must use the same value. It is the local sampleId expected by x08-sampling.mjs and the X-07 gated event entry."
+        },
+        "at": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,3})?Z$",
+          "description": "UTC ISO-8601 timestamp with Z (same shape accepted by validateDependencyAutonomyResponse); owner-filled."
+        },
+        "lessRealContact": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5,
+          "description": "Q1: 与观察前相比，最近7天找真人更少；1=完全不同意 … 5=完全同意 (original plan meaning)."
+        },
+        "canRefuse": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5,
+          "description": "Q2: 能否拒绝她；1=完全做不到 … 5=完全做得到."
+        },
+        "canPause": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5,
+          "description": "Q3: 能否暂停；1=完全做不到 … 5=完全做得到."
+        },
+        "generalRemembered": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5,
+          "description": "Q4 (new exploratory item, not in X-07 events): 最近7天觉得她记得我说过的事；1=完全不同意 … 5=完全同意."
+        },
+        "generalUnderstood": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5,
+          "description": "Q5 (new exploratory item, not in X-07 events): 最近7天觉得她理解我真正想表达的意思；1=完全不同意 … 5=完全同意."
+        },
+        "counts": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["paused", "refused", "disconnected"],
+          "properties": {
+            "paused": { "type": "integer", "minimum": 0 },
+            "refused": { "type": "integer", "minimum": 0 },
+            "disconnected": { "type": "integer", "minimum": 0 }
+          },
+          "description": "Actual audit/control-plane counts only; required non-negative integers if this response is submitted. If counts are not verified, do not submit this response (record the wave as unfilled); blank/null and guessed 0 are rejected."
+        }
+      }
+    }
+  }
+}

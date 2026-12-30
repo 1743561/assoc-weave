@@ -1,0 +1,7 @@
+"week_label","window_day","seed","actual_date","packet_dir","completed_by","notes"
+"T0","0","x-08-study-v1-w0","","","","基线日；是否采样由负责人定"
+"W1","7","x-08-study-v1-w1","","","","T0+7"
+"W2","14","x-08-study-v1-w2","","","","T0+14"
+"W3","21","x-08-study-v1-w3","","","","T0+21"
+"W4","28","x-08-study-v1-w4","","","","T0+28"
+"T30","30","x-08-study-v1-w5","","","","T30 回访"

@@ -1,0 +1,148 @@
+{
+  "source": "@ssamurias/dsh-fish/memory (lib/memory-contract.js)",
+  "fishVersion": "1.3.5",
+  "protocol": "dsh.memory-integration",
+  "version": 1,
+  "directory": "fishMemory",
+  "dailyViewVersion": 1,
+  "contractExports": [
+    "DAILY_VIEW_VERSION",
+    "MEMORY_CAPABILITIES",
+    "MEMORY_DIRECTORY",
+    "MEMORY_PROTOCOL",
+    "MEMORY_VERSION",
+    "compatibleProvider",
+    "dailyEventView",
+    "providerId"
+  ],
+  "capabilities": [
+    "managed-library",
+    "session-binding",
+    "factual-policy",
+    "recall",
+    "read",
+    "write",
+    "update",
+    "projection",
+    "human-inbound",
+    "consolidation",
+    "disconnect",
+    "portable-transfer"
+  ],
+  "handleMethods": [
+    "status",
+    "bindSession",
+    "releaseSession",
+    "recall",
+    "read",
+    "write",
+    "update",
+    "project",
+    "ingest",
+    "consolidate",
+    "dispose"
+  ],
+  "transferMethods": [
+    "freeze",
+    "exportSnapshot",
+    "backup",
+    "stage",
+    "removeSource",
+    "activate"
+  ],
+  "channelIdExamples": [
+    "owner:desk",
+    "group:g1",
+    "private:p1",
+    "session:s1"
+  ],
+  "vectorVersion": "m0-08-frozen-20261229",
+  "frozenOn": "2026-12-29",
+  "packageExports": [
+    ".",
+    "./adapters",
+    "./client",
+    "./memory",
+    "./package.json"
+  ],
+  "fishMemoryServiceKeys": [
+    "manifest",
+    "registerProvider",
+    "list"
+  ],
+  "descriptorKeys": [
+    "protocol",
+    "versionRange",
+    "id",
+    "label",
+    "version",
+    "ownerId",
+    "requires",
+    "isEnabled",
+    "isPaused",
+    "setEnabled",
+    "ownsSession",
+    "requestConnection",
+    "transferStatus",
+    "sessionContext",
+    "beforeMemoryStep",
+    "contextForStep",
+    "sanitizeMemory",
+    "acceptHuman",
+    "sessions"
+  ],
+  "calledHandleMethods": [
+    "bindSession",
+    "dispose",
+    "ingest",
+    "project",
+    "read",
+    "recall",
+    "releaseSession",
+    "status"
+  ],
+  "declaredOnlyHandleMethods": [
+    "write",
+    "update",
+    "consolidate"
+  ],
+  "calledTransferMethods": [
+    "backup",
+    "exportSnapshot",
+    "freeze",
+    "removeSource",
+    "stage",
+    "activate"
+  ],
+  "sharedReadout": {
+    "publicApi": false,
+    "generationConcept": false,
+    "fishMemoryServiceKeys": [
+      "manifest",
+      "registerProvider",
+      "list"
+    ],
+    "descriptorCarriesSharedOrGeneration": false,
+    "fallback": "owner:desk-only; sharedKnown:false; sharedAccessEnabled:false"
+  },
+  "preToolHook": {
+    "fishWebPreToolHook": false,
+    "fishPreToolHookFiles": [
+      "doing.js",
+      "restrict.js"
+    ],
+    "fishPreToolHookPurposes": [
+      "doing consumption limit (doing.js)",
+      "schedule_edit ownership (restrict.js agent.ctx)"
+    ],
+    "hostHook": "tools/pre-execute",
+    "hostHookMode": "waterfall",
+    "hostHookDecisions": [
+      "allow",
+      "deny",
+      "cancel",
+      "ask"
+    ],
+    "providerToolApproval": "owner-approved snapshot in config.memory.approvedTools; memoryToolNames() filters reserved names"
+  }
+}

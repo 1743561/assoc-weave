@@ -1,0 +1,28 @@
+# Dependencies and runtime state
+node_modules/
+.isolated/
+
+# Databases and local data
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.db
+.env*
+
+# Backups, temporary files, extracted packs and build output
+backups/
+backup/
+_tmp/
+tmp/
+*-extracted/
+rust/**/target/
+coverage/
+*.log
+
+# Private research records / real samples — never commit
+design/x08-instrument-pack/records/
+fixtures/x08-real-sample.json
+
+# OS / editor
+.DS_Store
+Thumbs.db

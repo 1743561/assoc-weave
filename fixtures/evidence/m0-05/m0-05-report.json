@@ -1,0 +1,424 @@
+{
+  "ok": true,
+  "sessionId": "session-ac1a676b-2dd7-4008-bb38-dab679f7431e",
+  "providerId": "m0-05-fake",
+  "path": "real isolated DSH headless -> agent/pre-step after real systemPrompt.assemble; fish real registerTurns/registerIdentity+attachIdentity; real registerMemoryProvider descriptor",
+  "initialBind": {
+    "when": "before-agent",
+    "sessionId": "session-ac1a676b-2dd7-4008-bb38-dab679f7431e",
+    "contextKeys": [
+      "channelId"
+    ],
+    "hasProjection": false,
+    "channelId": "owner:desk"
+  },
+  "initialBindCount": 1,
+  "bindCountAfterConfirm": 1,
+  "bindCountFinal": 3,
+  "projectedBindCount": 2,
+  "statusAfterConfirm": {
+    "backend": "m0-05-fake",
+    "paused": false,
+    "connected": true,
+    "detected": true,
+    "compatible": true,
+    "provider": "m0-05-fake",
+    "capabilitiesCount": 12,
+    "providersCount": 1,
+    "requestsCount": 0
+  },
+  "manifestUsedByHost": {
+    "provider": "m0-05-fake",
+    "capabilities": [
+      "managed-library",
+      "session-binding",
+      "factual-policy",
+      "recall",
+      "read",
+      "write",
+      "update",
+      "projection",
+      "human-inbound",
+      "consolidation",
+      "disconnect",
+      "portable-transfer"
+    ]
+  },
+  "transfer": [
+    "backup",
+    "stage",
+    "activate"
+  ],
+  "snapshotCount": 0,
+  "steps": [
+    {
+      "turn": 3,
+      "step": 1,
+      "payloadKeys": [
+        "messages",
+        "turn",
+        "step",
+        "signal",
+        "modelSelection",
+        "agent"
+      ],
+      "contextForStep": {
+        "keys": [
+          "channelId",
+          "projection"
+        ],
+        "channelId": "owner:desk",
+        "hasProjection": true,
+        "projection": {
+          "projectionVersion": 1,
+          "sessionId": "session-ac1a676b-2dd7-4008-bb38-dab679f7431e",
+          "turnId": "session-ac1a676b-2dd7-4008-bb38-dab679f7431e:1",
+          "generatedAtType": "number",
+          "sectionCount": 6,
+          "sectionNames": [
+            "fish:identity",
+            "fish:tools",
+            "fish:wake",
+            "fish:catalog",
+            "fish:rules",
+            "fish:beliefs"
+          ],
+          "sectionTextLengths": [
+            4250,
+            457,
+            50,
+            0,
+            0,
+            141
+          ],
+          "contextCount": 4,
+          "contextNames": [
+            "fish:handoff",
+            "fish:wake-now",
+            "fish:time",
+            "fish:cue"
+          ],
+          "contextTextLengths": [
+            0,
+            0,
+            25,
+            0
+          ],
+          "wakeNow": {
+            "present": true,
+            "textLength": 0,
+            "text": ""
+          }
+        }
+      },
+      "sessionContext": {
+        "keys": [
+          "channelId",
+          "projection"
+        ],
+        "channelId": "owner:desk",
+        "hasProjection": true,
+        "projection": {
+          "projectionVersion": 1,
+          "sessionId": "session-ac1a676b-2dd7-4008-bb38-dab679f7431e",
+          "turnId": "session-ac1a676b-2dd7-4008-bb38-dab679f7431e:1",
+          "generatedAtType": "number",
+          "sectionCount": 6,
+          "sectionNames": [
+            "fish:identity",
+            "fish:tools",
+            "fish:wake",
+            "fish:catalog",
+            "fish:rules",
+            "fish:beliefs"
+          ],
+          "sectionTextLengths": [
+            4250,
+            457,
+            50,
+            0,
+            0,
+            141
+          ],
+          "contextCount": 4,
+          "contextNames": [
+            "fish:handoff",
+            "fish:wake-now",
+            "fish:time",
+            "fish:cue"
+          ],
+          "contextTextLengths": [
+            0,
+            0,
+            25,
+            0
+          ],
+          "wakeNow": {
+            "present": true,
+            "textLength": 0,
+            "text": ""
+          }
+        }
+      },
+      "beforeMemoryStepBindCount": 1,
+      "bindSummary": [
+        {
+          "when": "turn=3,step=1",
+          "sessionId": "session-ac1a676b-2dd7-4008-bb38-dab679f7431e",
+          "contextKeys": [
+            "channelId",
+            "projection"
+          ],
+          "channelId": "owner:desk",
+          "hasProjection": true,
+          "projection": {
+            "projectionVersion": 1,
+            "sessionId": "session-ac1a676b-2dd7-4008-bb38-dab679f7431e",
+            "turnId": "session-ac1a676b-2dd7-4008-bb38-dab679f7431e:1",
+            "generatedAtType": "number",
+            "sectionCount": 6,
+            "sectionNames": [
+              "fish:identity",
+              "fish:tools",
+              "fish:wake",
+              "fish:catalog",
+              "fish:rules",
+              "fish:beliefs"
+            ],
+            "sectionTextLengths": [
+              4250,
+              457,
+              50,
+              0,
+              0,
+              141
+            ],
+            "contextCount": 4,
+            "contextNames": [
+              "fish:handoff",
+              "fish:wake-now",
+              "fish:time",
+              "fish:cue"
+            ],
+            "contextTextLengths": [
+              0,
+              0,
+              25,
+              0
+            ],
+            "wakeNow": {
+              "present": true,
+              "textLength": 0,
+              "text": ""
+            }
+          }
+        }
+      ],
+      "error": null
+    },
+    {
+      "turn": 3,
+      "step": 2,
+      "payloadKeys": [
+        "messages",
+        "turn",
+        "step",
+        "signal",
+        "modelSelection",
+        "agent"
+      ],
+      "contextForStep": {
+        "keys": [
+          "channelId",
+          "projection"
+        ],
+        "channelId": "owner:desk",
+        "hasProjection": true,
+        "projection": {
+          "projectionVersion": 1,
+          "sessionId": "session-ac1a676b-2dd7-4008-bb38-dab679f7431e",
+          "turnId": "session-ac1a676b-2dd7-4008-bb38-dab679f7431e:1",
+          "generatedAtType": "number",
+          "sectionCount": 6,
+          "sectionNames": [
+            "fish:identity",
+            "fish:tools",
+            "fish:wake",
+            "fish:catalog",
+            "fish:rules",
+            "fish:beliefs"
+          ],
+          "sectionTextLengths": [
+            4250,
+            457,
+            50,
+            0,
+            0,
+            141
+          ],
+          "contextCount": 4,
+          "contextNames": [
+            "fish:handoff",
+            "fish:wake-now",
+            "fish:time",
+            "fish:cue"
+          ],
+          "contextTextLengths": [
+            0,
+            20,
+            25,
+            0
+          ],
+          "wakeNow": {
+            "present": true,
+            "textLength": 20,
+            "text": "M0_05_WAKE_NOW_TOKEN"
+          }
+        }
+      },
+      "sessionContext": {
+        "keys": [
+          "channelId",
+          "projection"
+        ],
+        "channelId": "owner:desk",
+        "hasProjection": true,
+        "projection": {
+          "projectionVersion": 1,
+          "sessionId": "session-ac1a676b-2dd7-4008-bb38-dab679f7431e",
+          "turnId": "session-ac1a676b-2dd7-4008-bb38-dab679f7431e:1",
+          "generatedAtType": "number",
+          "sectionCount": 6,
+          "sectionNames": [
+            "fish:identity",
+            "fish:tools",
+            "fish:wake",
+            "fish:catalog",
+            "fish:rules",
+            "fish:beliefs"
+          ],
+          "sectionTextLengths": [
+            4250,
+            457,
+            50,
+            0,
+            0,
+            141
+          ],
+          "contextCount": 4,
+          "contextNames": [
+            "fish:handoff",
+            "fish:wake-now",
+            "fish:time",
+            "fish:cue"
+          ],
+          "contextTextLengths": [
+            0,
+            20,
+            25,
+            0
+          ],
+          "wakeNow": {
+            "present": true,
+            "textLength": 20,
+            "text": "M0_05_WAKE_NOW_TOKEN"
+          }
+        }
+      },
+      "beforeMemoryStepBindCount": 1,
+      "bindSummary": [
+        {
+          "when": "turn=3,step=2",
+          "sessionId": "session-ac1a676b-2dd7-4008-bb38-dab679f7431e",
+          "contextKeys": [
+            "channelId",
+            "projection"
+          ],
+          "channelId": "owner:desk",
+          "hasProjection": true,
+          "projection": {
+            "projectionVersion": 1,
+            "sessionId": "session-ac1a676b-2dd7-4008-bb38-dab679f7431e",
+            "turnId": "session-ac1a676b-2dd7-4008-bb38-dab679f7431e:1",
+            "generatedAtType": "number",
+            "sectionCount": 6,
+            "sectionNames": [
+              "fish:identity",
+              "fish:tools",
+              "fish:wake",
+              "fish:catalog",
+              "fish:rules",
+              "fish:beliefs"
+            ],
+            "sectionTextLengths": [
+              4250,
+              457,
+              50,
+              0,
+              0,
+              141
+            ],
+            "contextCount": 4,
+            "contextNames": [
+              "fish:handoff",
+              "fish:wake-now",
+              "fish:time",
+              "fish:cue"
+            ],
+            "contextTextLengths": [
+              0,
+              20,
+              25,
+              0
+            ],
+            "wakeNow": {
+              "present": true,
+              "textLength": 20,
+              "text": "M0_05_WAKE_NOW_TOKEN"
+            }
+          }
+        }
+      ],
+      "error": null
+    }
+  ],
+  "wakeNowConclusion": [
+    {
+      "turn": 3,
+      "step": 1,
+      "present": true,
+      "textLength": 0,
+      "text": ""
+    },
+    {
+      "turn": 3,
+      "step": 2,
+      "present": true,
+      "textLength": 20,
+      "text": "M0_05_WAKE_NOW_TOKEN"
+    }
+  ],
+  "release": {
+    "forgotCall": true,
+    "sessionsBefore": 1,
+    "ownsBefore": true,
+    "sessionsAfter": 0,
+    "ownsAfter": false,
+    "handleReleaseSessionCalls": 1,
+    "additionalBindCallsAfterRelease": 0,
+    "error": null,
+    "readHelpersAfterRelease": {
+      "contextForStepChannel": "owner:desk",
+      "sessionContextChannel": "owner:desk",
+      "note": "pure read helpers do not authorize; gate on isEnabled/ownsSession/sessions/handle binding"
+    }
+  },
+  "counts": {
+    "bind": 3,
+    "release": 1,
+    "ingest": 0,
+    "project": 0,
+    "recall": 0
+  },
+  "errorLog": null
+}

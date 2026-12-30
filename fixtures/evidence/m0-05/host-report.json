@@ -1,0 +1,17 @@
+{
+  "ok": true,
+  "sessionId": "session-ac1a676b-2dd7-4008-bb38-dab679f7431e",
+  "root": "fixtures\\evidence\\m0-05\\fish-root",
+  "herDir": "fixtures\\evidence\\m0-05\\fish-root\\home",
+  "registered": {
+    "turns": true,
+    "identity": true
+  },
+  "servicePresent": true,
+  "logs": [
+    "[seeded] [dsh-fish] 会话台账：home=session-ac1a676b-2dd7-4008-bb38-dab679f7431e，channels=0，BOM=no",
+    "registerTurns registered on real DSH ctx",
+    "[dsh-fish] 身份守卫已挂上：home=session-ac1a676b-2dd7-4008-bb38-dab679f7431e",
+    "registerIdentity registered on real DSH ctx"
+  ]
+}

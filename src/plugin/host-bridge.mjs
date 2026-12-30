@@ -1,0 +1,396 @@
+/**
+ * DSH host bridge for the fish-memory provider shell (provider-private, 2026-12-30).
+ *
+ * fish 1.3.5 gives a provider a fishMemory service and a descriptor with
+ * read-only `sessionContext` / `beforeMemoryStep` / `contextForStep`, but the
+ * provider has no host injection or tool dispatch hook of its own. This module
+ * wires the DSH side without touching fish config or memory.backend:
+ *
+ *   - wraps `provider.registerConsumer(descriptor)` synchronously to remember
+ *     the real descriptor + handle (and removes it on handle.dispose);
+ *   - subscribes to `agent/pre-step`: after the host's decision is ready it
+ *     calls `descriptor.beforeMemoryStep` (fish binds the session and calls the
+ *     not-yet-wired handle.ingest placeholder), then
+ *     `handle.internal.projectForStep`, and injects the returned provider text
+ *     as a user message sourced `plugin:dsh-fish-memory` (fish skips that
+ *     prefix when ingesting, so it is never fed back). Any failure returns the
+ *     original decision unchanged;
+ *   - registers the `fishcurio_touch` DSH tool (fish's own approvedTools
+ *     whitelist still decides whether the model sees it), forwarding to the
+ *     gated `handle.internal.fishcurio_touch` with the execution's session id
+ *     and the descriptor's read-only sessionContext.
+ *
+ * No I/O, no timers, no dependencies; everything is in-memory host glue.
+ */
+
+import { randomUUID } from 'node:crypto';
+
+function isPlainObject(value) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+/** Normalize a Cordis tool/on/inject registration return into a disposer. */
+function toDisposer(handle) {
+  return () => {
+    try {
+      const result = typeof handle === 'function' ? handle() : handle?.dispose?.();
+      if (result && typeof result.then === 'function') Promise.resolve(result).catch(() => {});
+    } catch { /* best effort */ }
+  };
+}
+
+/** Session id from a host pre-step payload or a tool execution context. */
+export function sessionIdOf(value) {
+  const candidates = [
+    value?.agent?.session?.header?.id,
+    value?.agent?.session?.id,
+    value?.session?.header?.id,
+    value?.session?.id,
+    value?.sessionId,
+  ];
+  for (const candidate of candidates) {
+    if (typeof candidate === 'string' && candidate.length > 0) return candidate;
+  }
+  return null;
+}
+
+/** Latest human (non-plugin) text in the decision's messages, bounded. */
+export function latestHumanText(messages) {
+  if (!Array.isArray(messages)) return '';
+  for (let i = messages.length - 1; i >= 0; i -= 1) {
+    const message = messages[i];
+    if (!message || message.role !== 'user') continue;
+    const kind = String(message.source?.kind || '');
+    if (kind.startsWith('plugin:dsh-fish')) continue;
+    if (!Array.isArray(message.content)) continue;
+    const text = message.content
+      .filter((block) => block && block.type === 'text' && typeof block.text === 'string')
+      .map((block) => block.text)
+      .join('\n')
+      .trim();
+    if (text.length > 0) return text.slice(0, 4000);
+  }
+  return '';
+}
+
+function jsonSafe(value) {
+  try {
+    return JSON.parse(JSON.stringify(value ?? {}));
+  } catch {
+    return { ok: false, code: 'UNAVAILABLE', detail: 'non-serializable result' };
+  }
+}
+
+function touchResultSchema() {
+  return {
+    type: 'object',
+    properties: {
+      ok: { type: 'boolean' },
+      applied: { type: 'boolean' },
+      replayed: { type: 'boolean' },
+      code: { type: 'string' },
+      detail: { type: 'string' },
+      reason: { type: 'string' },
+      recordId: { type: 'string' },
+      touchId: { type: 'string' },
+      via: { type: 'string' },
+      attestation: { type: 'string' },
+      curiosityState: { type: 'string' },
+      errors: { type: 'array', items: { type: 'string' } },
+    },
+    required: ['ok'],
+  };
+}
+
+/**
+ * Build the DSH tool definition. `getConsumer(sessionId)` returns the
+ * registered `{descriptor, handle}` or null.
+ */
+export function buildTouchTool(getConsumer) {
+  return {
+    name: 'fishcurio_touch',
+    description:
+      '记一次对已经展示过的记忆的 curiosity touch（成功才续期；via=explore 需要本轮的 inquiry/evidence；'
+      + 'via=self_recall 只接受本轮凭线索想起的记录）。只由宿主按会话授权调用。',
+    parameters: {
+      type: 'object',
+      properties: {
+        recordId: { type: 'string', description: '被 touch 的记忆记录 id' },
+        via: { type: 'string', enum: ['explore', 'self_recall'], description: '线索探索或自己想起' },
+        success: { type: 'boolean', description: '是否确实使用了这条记忆' },
+        sourceRef: { type: 'string', description: '成功时必须给出来源引用' },
+        inquiryId: { type: 'string', description: '本轮 inquiry id（explore 时）' },
+        evidenceId: { type: 'string', description: '本轮 evidence id（explore 时）' },
+        associationId: { type: 'string', description: '本轮联想候选 id（可选）' },
+        attemptId: { type: 'string', description: '幂等尝试 id；省略时用宿主调用 id' },
+      },
+      required: ['recordId', 'via', 'success', 'sourceRef'],
+    },
+    output: {
+      schema: touchResultSchema(),
+      render(_args, value) {
+        return [{ type: 'text', text: JSON.stringify(value ?? { ok: false }) }];
+      },
+    },
+    async execute(args = {}, exec = {}) {
+      try {
+        const sessionId = sessionIdOf(exec);
+        if (!sessionId) {
+          return { ok: false, code: 'NOT_OWNER', reason: 'no session id', applied: false, replayed: false };
+        }
+        const consumer = getConsumer(sessionId);
+        if (!consumer) {
+          return { ok: false, code: 'NOT_OWNER', reason: 'no fish-memory consumer', applied: false, replayed: false };
+        }
+        let context = null;
+        try {
+          context = typeof consumer.descriptor.sessionContext === 'function'
+            ? consumer.descriptor.sessionContext(sessionId)
+            : { channelId: 'owner:desk' };
+        } catch {
+          context = null;
+        }
+        const input = {
+          ...(isPlainObject(args) ? args : {}),
+          sessionId,
+          ...(context === null ? {} : { context }),
+        };
+        if (typeof input.attemptId !== 'string' || input.attemptId.length === 0) {
+          input.attemptId = String(exec?.callId || randomUUID());
+        }
+        const out = await consumer.handle.internal.fishcurio_touch(input);
+        return jsonSafe(out);
+      } catch (error) {
+        return {
+          ok: false,
+          code: 'UNAVAILABLE',
+          detail: String(error?.message || error),
+          applied: false,
+          replayed: false,
+        };
+      }
+    },
+  };
+}
+
+/**
+ * Install the host bridge on a provider instance.
+ *
+ * @param {object} ctx Cordis plugin context (on/inject/tools/logger optional)
+ * @param {object} provider createFishMemoryProvider() result
+ * @param {{ logger?: { warn?: Function, info?: Function } }} [options]
+ */
+export function installHostBridge(ctx, provider, options = {}) {
+  const logger = options.logger ?? ctx?.logger;
+  const warn = (message) => {
+    try { logger?.warn?.(`fish-memory bridge: ${message}`); } catch { /* ignore */ }
+  };
+  let closed = false;
+  const disposers = [];
+  const consumers = new Set();
+  /** sessionId -> last injected `${turnId}\0${text}` key (bounded FIFO). */
+  const lastProjection = new Map();
+  const stats = {
+    preSteps: 0, nonEnter: 0, missingSession: 0, noConsumer: 0,
+    beforeErrors: 0, projectErrors: 0, projectNotOk: 0, emptyText: 0,
+    deduped: 0, injected: 0, lastTurnId: null,
+  };
+
+  // Capture the real fish descriptor + handle while keeping registerConsumer
+  // synchronous and returning the exact handle fish expects.
+  if (!provider.__hostBridgeWrapped) {
+    const registerConsumer = provider.registerConsumer.bind(provider);
+    provider.registerConsumer = (descriptor) => {
+      const handle = registerConsumer(descriptor);
+      const consumer = { descriptor, handle };
+      if (handle && typeof handle === 'object' && typeof handle.dispose === 'function') {
+        const dispose = handle.dispose.bind(handle);
+        try {
+          handle.dispose = (...args) => {
+            consumers.delete(consumer);
+            return dispose(...args);
+          };
+        } catch { /* frozen handle: fall back to status().connected checks */ }
+      }
+      consumers.add(consumer);
+      return handle;
+    };
+    try {
+      Object.defineProperty(provider, '__hostBridgeWrapped', {
+        enumerable: false, configurable: true, value: true,
+      });
+    } catch { /* ignore */ }
+  }
+
+  function getConsumer(sessionId) {
+    if (closed || typeof sessionId !== 'string' || sessionId.length === 0) return null;
+    for (const consumer of consumers) {
+      let owns = false;
+      try {
+        owns = typeof consumer.descriptor?.ownsSession === 'function'
+          && consumer.descriptor.ownsSession(sessionId) === true;
+      } catch {
+        owns = false;
+      }
+      if (!owns) continue;
+      let connected = false;
+      try {
+        connected = consumer.handle?.status?.().connected === true;
+      } catch {
+        connected = false;
+      }
+      if (!connected) continue;
+      return consumer;
+    }
+    return null;
+  }
+
+  async function onPreStep(payload, next) {
+    const decision = typeof next === 'function' ? await next() : payload?.decision;
+    if (closed) return decision;
+    stats.preSteps += 1;
+    try {
+      if (!decision || decision.kind !== 'enter' || !Array.isArray(decision.messages)) {
+        stats.nonEnter += 1;
+        return decision;
+      }
+      if (!payload || typeof payload !== 'object') return decision;
+      const sessionId = sessionIdOf(payload);
+      if (!sessionId) {
+        stats.missingSession += 1;
+        return decision;
+      }
+      const consumer = getConsumer(sessionId);
+      if (!consumer) {
+        stats.noConsumer += 1;
+        return decision;
+      }
+      const stepPayload = { ...payload, decision };
+      const query = latestHumanText(decision.messages);
+      if (query.length > 0) {
+        stepPayload.query = query;
+        stepPayload.cue = query;
+      }
+      try {
+        if (typeof consumer.descriptor.beforeMemoryStep === 'function') {
+          await consumer.descriptor.beforeMemoryStep(stepPayload);
+        }
+      } catch (error) {
+        stats.beforeErrors += 1;
+        warn(`beforeMemoryStep failed: ${String(error?.message || error)}`);
+      }
+      let out = null;
+      try {
+        if (typeof consumer.handle?.internal?.projectForStep === 'function') {
+          out = await consumer.handle.internal.projectForStep(stepPayload);
+        }
+      } catch (error) {
+        stats.projectErrors += 1;
+        warn(`projectForStep failed: ${String(error?.message || error)}`);
+      }
+      stats.lastTurnId = out?.turnId ?? null;
+      if (!out || out.ok !== true) {
+        stats.projectNotOk += 1;
+        return decision;
+      }
+      if (typeof out.text !== 'string' || out.text.length === 0) {
+        stats.emptyText += 1;
+        return decision;
+      }
+      const key = `${out.turnId ?? ''}\u0000${out.text}`;
+      if (lastProjection.get(sessionId) === key) {
+        stats.deduped += 1;
+        return decision;
+      }
+      lastProjection.delete(sessionId);
+      lastProjection.set(sessionId, key);
+      if (lastProjection.size > 128) {
+        lastProjection.delete(lastProjection.keys().next().value);
+      }
+      stats.injected += 1;
+      const injected = {
+        id: randomUUID(),
+        role: 'user',
+        source: {
+          kind: 'plugin:dsh-fish-memory',
+          form: 'memory-projection',
+          provider: typeof provider.manifest?.provider === 'string' ? provider.manifest.provider : 'fish-memory-m1',
+          ...(typeof out.turnId === 'string' && out.turnId.length > 0 ? { turnId: out.turnId } : {}),
+        },
+        content: [{ type: 'text', text: out.text }],
+      };
+      const messages = [...decision.messages];
+      let insertAt = messages.length;
+      for (let i = messages.length - 1; i >= 0; i -= 1) {
+        const message = messages[i];
+        if (message?.role === 'user' && !String(message.source?.kind || '').startsWith('plugin:dsh-fish')) {
+          insertAt = i + 1;
+          break;
+        }
+      }
+      messages.splice(insertAt, 0, injected);
+      return { ...decision, messages };
+    } catch (error) {
+      warn(`pre-step bridge failed: ${String(error?.message || error)}`);
+      return decision;
+    }
+  }
+
+  try {
+    const on = ctx?.on;
+    stats.onType = typeof on;
+    if (typeof on === 'function') {
+      const hookHandle = ctx.on('agent/pre-step', onPreStep);
+      stats.hookRegistered = true;
+      stats.hookDisposerType = typeof hookHandle;
+      disposers.push(toDisposer(hookHandle));
+    }
+  } catch (error) {
+    warn(`agent/pre-step hook failed: ${String(error?.message || error)}`);
+  }
+
+  try {
+    const registerTools = (scope) => {
+      try {
+        const tools = scope && typeof scope.get === 'function'
+          ? (scope.get('tools') ?? scope.tools)
+          : (scope ?? ctx?.tools);
+        if (!tools || typeof tools.register !== 'function') return;
+        disposers.push(toDisposer(tools.register(buildTouchTool(getConsumer))));
+      } catch (error) {
+        warn(`tool registration failed: ${String(error?.message || error)}`);
+      }
+    };
+    if (typeof ctx?.inject === 'function') {
+      ctx.inject(['tools'], registerTools);
+    } else if (ctx?.tools) {
+      registerTools({ get: (key) => (key === 'tools' ? ctx.tools : undefined) });
+    }
+  } catch (error) {
+    warn(`tools inject failed: ${String(error?.message || error)}`);
+  }
+
+  function close() {
+    if (closed) return;
+    closed = true;
+    consumers.clear();
+    lastProjection.clear();
+    for (const dispose of disposers.reverse()) {
+      try { dispose(); } catch { /* best effort */ }
+    }
+  }
+
+  return {
+    close,
+    getConsumer,
+    /** Provider-private: real consumers captured from registerConsumer (settings UI bridge only). */
+    listConsumers: () => [...consumers],
+    /** test-only observation; not part of the plugin surface */
+    __debug: () => ({
+      closed, consumers: consumers.size, lastProjection: lastProjection.size,
+      stats: { ...stats },
+    }),
+  };
+}
+
+export const __internals = { sessionIdOf, latestHumanText, buildTouchTool, installHostBridge };

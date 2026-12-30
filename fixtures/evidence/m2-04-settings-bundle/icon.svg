@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36" role="img" aria-label="Fish memory settings probe">
+  <rect x="3" y="3" width="30" height="30" rx="8" fill="#1463a5"/>
+  <path d="M8 18c4-6 12-6 16 0-4 6-12 6-16 0Z" fill="#ffffff" opacity="0.92"/>
+  <circle cx="18" cy="18" r="2.6" fill="#1463a5"/>
+  <path d="M26 18l3-2.6v5.2L26 18Z" fill="#ffffff" opacity="0.92"/>
+</svg>

@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "鱼记忆 M2-04 设置 slot 探针",
+    "description": "隔离探针：向 DSH Web UI 贡献一个最小的 settings.section 设置页。"
+  }
+}

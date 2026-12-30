@@ -1,0 +1,1470 @@
+{
+  "schema": "m15-gate-evidence/v1",
+  "task": "M15-11",
+  "project": "fish-memory-m0-sandbox",
+  "generatedAt": "2026-12-27T19:06:53.8429643+08:00",
+  "gate": {
+    "verdict": "PASS",
+    "priorVerdict": "CONDITIONAL PASS (18:26 round; G1/G3/G4-evidence/G5 then open)",
+    "scope": "M1.5 本地/隔离实现层（owner:desk；无真实 DSH/fish 数据、无真实 host）",
+    "allowM2_01": true,
+    "allowM2_01Scope": "允许继续 M2 隔离/本地实现（M2-01 consolidate gate+回滚，含树内 consolidate-service.test.mjs 24 条）。不得真实宿主/shared/backend/灰度；M0 gate 仍未过。本 gate 不对 M2-01 验收作独立背书。",
+    "blockingConditions": [],
+    "conditions": [],
+    "closedConditions": [
+      "上一轮 G1/G3/G4-evidence/G5 gap wave 已关闭并经独立 review 二轮复验：614/614，B1–B5 已修并转绿。"
+    ],
+    "residualNotes": [
+      "G2（未验，范围注记）：M0-06/07 真实 shared/generation、pre-tool hook、真实 web transport、真实 host 注册/tool dispatch/owner confirm、默认 native committed 断言仍未验证；M0 gate 仍未过。只能 owner:desk-only fallback（sharedAccessEnabled:false、sharedKnown:false），不得宣称 shared 判定或全部检索受控。",
+      "G4（残余未验）：sqlite-vec 可用路径/向量表/embedding 未实现（本机仅 FTS5+keyword fallback 已验；邻接表 fallback 也未找到）；anchor reviewAt 复核队列未实现（M2-04）；mode 的 tone/tool 白名单未接；M15-04 的 evidenceIds hydration 已修，跨 mode evidence link 已有新测。",
+      "B3 口径注记（非 gap）：普通 owner:desk recall 是 lazy 维护轮：cold-start/到期的第一次 recall 允许 time-derived curiosityState/水位变化，并写 lazy_at/sweep_day，但 lastTouchedAt/touchCount/touchKinds/fm_touch 不变。50 次 projectForStep 纯注入仍全等；已 warm 无 due 的 50 次 recall 全等。旧“50 次自动 recall 完全不改 curiosityState”的绝对口径不再适用。",
+      "继承注记：M1 old round1 repro 仍 exit1（旧行为），npm run test:isolated 45/45 spawn EPERM（沙箱环境，README 有记）。全量 npm test (isolation none) 614/614 为基线。"
+    ],
+    "rationale": "最终冻结 614/614 exit 0（45 test files）；独立 review 二轮复验 614/614，B1–B5 修并转绿；G1 自动维护、G3 接线、G4 evidence retract、G5 committed M1.5 e2e 已闭合。判 M15-11 PASS（本地/隔离实现层）。G2 M0-06/07 真 host/shared/vec 与 G4 reviewAt/tone-tool 为残余注记，不能宣称 M0 过或实机接入。允许 M2 仅隔离/本地继续。"
+  },
+  "environment": {
+    "node": "v24.22.2",
+    "npm": "11.19.1",
+    "cwd": "D:/Documents/deepseek-harness/default-workspace/fish-memory-m0-sandbox",
+    "platform": "win32",
+    "realProfileTouched": false
+  },
+  "freeze": {
+    "snapshotAt": "2026-12-27T19:06:53.8429643+08:00",
+    "keyFileCount": 97,
+    "manifestSha256": "474B6B2F792CD193BC6C01845665C69320DD9AE8BB9AAA63105B86394EBB342A",
+    "manifestAlgorithm": "sha256 over sorted (relative-path + \"=\" + sha256) LF-joined lines",
+    "note": "97 source/test/script/migration/fixture/package files; hashes rechecked equal after final npm test, 45 per-file runs, gap-review repros, isolated probes, test:isolated.",
+    "files": [
+      {
+        "path": "src/index.mjs",
+        "sha256": "9170569028A1EDDF4CAB8C63876FD89ED54FDC8B871D97B280DC19C1AF26761F",
+        "mtime": "2026-12-27T14:42:53.5875212+08:00",
+        "bytes": 295
+      },
+      {
+        "path": "src/contract/contract-shape.mjs",
+        "sha256": "3C11F0315E3ABD62A34B0F27053DCB0DB38BBE76F94DB1747085F5242A00E4BA",
+        "mtime": "2026-12-27T13:51:54.4548179+08:00",
+        "bytes": 2245
+      },
+      {
+        "path": "src/contract/fake-fish-memory-service.mjs",
+        "sha256": "728D1FFF76438BB7A85979EF731729CC66C5393611D0C199ED3E8CE921B31EBF",
+        "mtime": "2026-12-27T13:52:36.2348614+08:00",
+        "bytes": 14377
+      },
+      {
+        "path": "src/contract/fish-contract-loader.mjs",
+        "sha256": "C3998E7BC87F5485696EC83FF7C64B64140810A22A3EA140D5C3B9A27F9C1190",
+        "mtime": "2026-12-27T13:51:54.4588179+08:00",
+        "bytes": 3205
+      },
+      {
+        "path": "src/contract/provider-stub.mjs",
+        "sha256": "5F069C53CF023E89EF6F6DFC5795D184FCCE6AEA4D109CC8F6B8B90B18ED7F46",
+        "mtime": "2026-12-27T13:55:01.8674957+08:00",
+        "bytes": 13296
+      },
+      {
+        "path": "src/core/constants.mjs",
+        "sha256": "4E3978EC24936A66B32D1D8FC379BA7FF7BE586DA5331678BF6854EC2BB8D3AD",
+        "mtime": "2026-12-27T13:43:01.7352210+08:00",
+        "bytes": 2104
+      },
+      {
+        "path": "src/core/encounter.mjs",
+        "sha256": "2C333F671F510FEA2D3EC1808CE079B9CFDD39921ABE2A57C356FB116131BCFD",
+        "mtime": "2026-12-27T17:39:14.8053463+08:00",
+        "bytes": 9140
+      },
+      {
+        "path": "src/core/errors.mjs",
+        "sha256": "15D602C2A166D170721DD0E9613207232FC32BB6CA9F326B46BFC536BF503FF9",
+        "mtime": "2026-12-27T13:43:01.7397250+08:00",
+        "bytes": 562
+      },
+      {
+        "path": "src/core/idempotency.mjs",
+        "sha256": "A726A337DC143259574C1BBA8383058E350EA15957187C3EC7099D6550A4B9CA",
+        "mtime": "2026-12-27T14:46:55.3133308+08:00",
+        "bytes": 7403
+      },
+      {
+        "path": "src/core/lifecycle.mjs",
+        "sha256": "874CEAA75528707EFDBE107E428676DEF001B9AB01B37DA99A443856CDDB0B5B",
+        "mtime": "2026-12-27T14:43:21.7000912+08:00",
+        "bytes": 15033
+      },
+      {
+        "path": "src/core/text.mjs",
+        "sha256": "B7AED41220770C90F0C8D2A813F255E3515A0922CF963F34E3DE11EACFD8FCEC",
+        "mtime": "2026-12-27T14:42:53.5825212+08:00",
+        "bytes": 877
+      },
+      {
+        "path": "src/core/time.mjs",
+        "sha256": "0E894F81EC3110D0DB397C03DFC29A60974C7F76F36500DF2942BEF8D8FBFC43",
+        "mtime": "2026-12-27T14:43:47.2111218+08:00",
+        "bytes": 2818
+      },
+      {
+        "path": "src/core/types.mjs",
+        "sha256": "AA259D872121660BF7F4668D3F8173DAD1577C76A7C57A8C61CADEB2880D63B0",
+        "mtime": "2026-12-27T14:43:51.3168785+08:00",
+        "bytes": 2930
+      },
+      {
+        "path": "src/core/write-gates.mjs",
+        "sha256": "9B1046624714BF02DA9F68D25C15675E928CE0590614734F1B8BABE9D4D90705",
+        "mtime": "2026-12-27T14:42:58.5989124+08:00",
+        "bytes": 4443
+      },
+      {
+        "path": "src/indexer/indexer.mjs",
+        "sha256": "8F6BC133F7F76DC2E79AD7DECE2B7EC2DCAAE6AFFDAD99C5C73E13CA3FBE655C",
+        "mtime": "2026-12-27T17:22:48.3238621+08:00",
+        "bytes": 41808
+      },
+      {
+        "path": "src/indexer/scheduler.mjs",
+        "sha256": "E4A0B6D68CC1078DF3EF5F6534B96CADD49A8DFC102B14B762C7304BD636947D",
+        "mtime": "2026-12-27T16:40:20.8926417+08:00",
+        "bytes": 3810
+      },
+      {
+        "path": "src/provider/fish-memory-provider.mjs",
+        "sha256": "90264A5B54611B1815D431E0C1D3BF8DC9A7CFD770B6FE806F9DA58904A09E98",
+        "mtime": "2026-12-27T19:00:02.1771318+08:00",
+        "bytes": 31887
+      },
+      {
+        "path": "src/provider/handle.mjs",
+        "sha256": "C1212942B1C7CA23619544B054269F04E97F4A8B40BECBF773C0C8C784DE858B",
+        "mtime": "2026-12-27T19:00:48.4022959+08:00",
+        "bytes": 91121
+      },
+      {
+        "path": "src/provider/maintenance-scheduler.mjs",
+        "sha256": "CF48DEA0872FC07CC77325C2624EE916CD8D247982970E995DEF7C19371C52B9",
+        "mtime": "2026-12-27T19:00:25.1332361+08:00",
+        "bytes": 5740
+      },
+      {
+        "path": "src/provider/projection-runtime.mjs",
+        "sha256": "13181F9BB58ADA08013610EDB385EBFE340836597AB3B07FDF4AA185E45DF32E",
+        "mtime": "2026-12-27T17:22:38.1619087+08:00",
+        "bytes": 15456
+      },
+      {
+        "path": "src/provider/recall-bridge.mjs",
+        "sha256": "B875FD61BB648FA8EF05FE8E7B050CEA32D04E3CD123743ADC7CD5E1490637B6",
+        "mtime": "2026-12-27T15:07:22.3507212+08:00",
+        "bytes": 5256
+      },
+      {
+        "path": "src/provider/session-gate.mjs",
+        "sha256": "147C963E3EED0E6F717C40946645EB06473ADB9D7526ADD1FD0CB088DB5C7E13",
+        "mtime": "2026-12-27T17:55:18.2383608+08:00",
+        "bytes": 13050
+      },
+      {
+        "path": "src/services/association-service.mjs",
+        "sha256": "A6D5526F992EFD302DB31176D2E10DED7C494A38FBD5A898D71929835F841942",
+        "mtime": "2026-12-27T17:43:36.0859900+08:00",
+        "bytes": 43304
+      },
+      {
+        "path": "src/services/cleanup-service.mjs",
+        "sha256": "33F1E175698AC1A58869CACB60D3144AD9FA97A78F2E50A158BDC12FD5FBA074",
+        "mtime": "2026-12-27T17:41:03.2270789+08:00",
+        "bytes": 46495
+      },
+      {
+        "path": "src/services/confidence.mjs",
+        "sha256": "E50F4E1EF28DF69C337F34A4472F6FD83E1EDB651E7C70FAA0A308E521B2DC71",
+        "mtime": "2026-12-27T14:40:24.7537042+08:00",
+        "bytes": 19162
+      },
+      {
+        "path": "src/services/consolidate-service.mjs",
+        "sha256": "AECC5761F0A9F93EE34E168D2F00486961E578DFFEC920816B13B3B1FD596B7C",
+        "mtime": "2026-12-27T19:01:49.1607466+08:00",
+        "bytes": 68239
+      },
+      {
+        "path": "src/services/contradiction-service.mjs",
+        "sha256": "72D199C88A8906DBF24DAD49910772F8B33E4DB86414D5D5B6E5D8BCB334CA87",
+        "mtime": "2026-12-27T19:02:52.9446207+08:00",
+        "bytes": 66744
+      },
+      {
+        "path": "src/services/control-flags.mjs",
+        "sha256": "A17E55AF4E560502013128BDDBB7EA828E92151EDC499442DD53922E903169DD",
+        "mtime": "2026-12-27T15:12:52.3312501+08:00",
+        "bytes": 1561
+      },
+      {
+        "path": "src/services/control-service.mjs",
+        "sha256": "76BB0D61EC22083C2E39F185E4E194B9E02391E7854E15C7B6152D14998C1207",
+        "mtime": "2026-12-27T17:24:39.6869992+08:00",
+        "bytes": 56465
+      },
+      {
+        "path": "src/services/curiosity-decay.mjs",
+        "sha256": "9840166AEA69D9563E7C0DC00227FF2271F7F862579EAA73FF1338E6AD775960",
+        "mtime": "2026-12-27T16:17:46.3554912+08:00",
+        "bytes": 20376
+      },
+      {
+        "path": "src/services/dnm.mjs",
+        "sha256": "221C9F131DEBA86AF6D3CE2ED3F7E4E211A065999D27D594EF7597E7DA660DD9",
+        "mtime": "2026-12-27T17:38:55.4856088+08:00",
+        "bytes": 10823
+      },
+      {
+        "path": "src/services/encounter-limit.mjs",
+        "sha256": "E7D2C02B6FEDBD66941CE85BA614EAFBA4CE03E8C61C063195A3A2A256C131F6",
+        "mtime": "2026-12-27T17:39:48.6663618+08:00",
+        "bytes": 3589
+      },
+      {
+        "path": "src/services/encounter-service.mjs",
+        "sha256": "E508C9304D2F926F31DBAB995458EFB6775CCF06019FC4C4E186755223D564F2",
+        "mtime": "2026-12-27T17:46:54.4270188+08:00",
+        "bytes": 25908
+      },
+      {
+        "path": "src/services/evidence-lifecycle.mjs",
+        "sha256": "699B2F78D795E235229DE327064417D0BB876FAF1B0C8B891B53F824932CAE50",
+        "mtime": "2026-12-27T18:58:50.7232532+08:00",
+        "bytes": 30399
+      },
+      {
+        "path": "src/services/inquiry-service.mjs",
+        "sha256": "3DFA497CEC3899F795CC0410535C0B35DBF31D5EBEECAB0B6450F4CA9EABEDD5",
+        "mtime": "2026-12-27T18:13:26.1830907+08:00",
+        "bytes": 44161
+      },
+      {
+        "path": "src/services/mode-router.mjs",
+        "sha256": "4ADDC10A8C8BDE34D116D74878652ECCBDEA3E8F85230EFCAEAD50DC42B12666",
+        "mtime": "2026-12-27T16:49:37.3482206+08:00",
+        "bytes": 7052
+      },
+      {
+        "path": "src/services/projection.mjs",
+        "sha256": "C3C537150BBF700488F8837E4F608E1D119E132B45326FDB32FFD9ADC5282C27",
+        "mtime": "2026-12-27T17:22:28.9789981+08:00",
+        "bytes": 22479
+      },
+      {
+        "path": "src/services/recall-service.mjs",
+        "sha256": "4899A4C47E29F7F57D92DC134C216EE917BB1CB47C995276E9CB5836B9A0D53A",
+        "mtime": "2026-12-27T18:49:58.7732016+08:00",
+        "bytes": 33995
+      },
+      {
+        "path": "src/services/sensitive-card.mjs",
+        "sha256": "A4D0326B80EFF6D409AA847BDEBEB9FA84873E656857FF4E75C63CA22ACA2562",
+        "mtime": "2026-12-27T15:47:50.7549493+08:00",
+        "bytes": 55122
+      },
+      {
+        "path": "src/services/shared-policy.mjs",
+        "sha256": "39A864245CF2BBA7766597B236EF5224B67BC91B89525D1DD9DC8ACE8537B1ED",
+        "mtime": "2026-12-27T18:10:29.3272026+08:00",
+        "bytes": 11901
+      },
+      {
+        "path": "src/services/touch-service.mjs",
+        "sha256": "2447FA78A8271CCC94337026AC26E7D2ABD63CA39015EAFAFE76F491CB8BC657",
+        "mtime": "2026-12-27T16:39:33.3466068+08:00",
+        "bytes": 19801
+      },
+      {
+        "path": "src/services/write-service.mjs",
+        "sha256": "3C0CD3D67CBB86A50C794DE9C562B3060C8850ED274F4D1A8A149D690051B99B",
+        "mtime": "2026-12-27T18:01:15.6827679+08:00",
+        "bytes": 74818
+      },
+      {
+        "path": "src/storage/repository.mjs",
+        "sha256": "6110DB8C37009997F487E4A41DC0EDEEAD311B103046445179B540821E53A5AD",
+        "mtime": "2026-12-27T18:40:53.7557459+08:00",
+        "bytes": 41292
+      },
+      {
+        "path": "src/storage/sqlite.mjs",
+        "sha256": "458530E4128954A95446FD831AB7F72954DAFB1EEE2955C154DE7A611E0347AC",
+        "mtime": "2026-12-27T14:15:49.2350092+08:00",
+        "bytes": 4694
+      },
+      {
+        "path": "test/association-service.test.mjs",
+        "sha256": "0CB5F53B145252F0173CF8D438A38C6D5A19BE46F9D5388244734985D3717B12",
+        "mtime": "2026-12-27T17:12:15.3374404+08:00",
+        "bytes": 50723
+      },
+      {
+        "path": "test/bug-hunt-m15-01.test.mjs",
+        "sha256": "20D91B717A8645ED70A64AF8F1353F267C430C03E3249D3FC2CA35EA4D68939E",
+        "mtime": "2026-12-27T16:18:11.2139985+08:00",
+        "bytes": 8703
+      },
+      {
+        "path": "test/bug-hunt-m15-05.test.mjs",
+        "sha256": "6F38819807CE357A9DD245FC9A28DBACCB1A05AC7C9D88E90714E4FFDFCE02BD",
+        "mtime": "2026-12-27T17:07:00.3741658+08:00",
+        "bytes": 13068
+      },
+      {
+        "path": "test/bug-hunt-m15-round6.test.mjs",
+        "sha256": "6CF9D3AC16A0CB7170362969CA21B7853D0C811A89041D488A7CC0D21E31D159",
+        "mtime": "2026-12-27T17:47:09.5147407+08:00",
+        "bytes": 11586
+      },
+      {
+        "path": "test/bug-hunt-m15-round7.test.mjs",
+        "sha256": "71952E3C5F80DBB03A8DAEF7AB230436A5BD9829854DD273B8616ECBF26E12B0",
+        "mtime": "2026-12-27T18:08:10.1122997+08:00",
+        "bytes": 13779
+      },
+      {
+        "path": "test/bug-hunt-m15-round8.test.mjs",
+        "sha256": "F48041C961E22756C31F570E9040C2BDBDA30B92906D8CDE5A6FCF3FB52B7872",
+        "mtime": "2026-12-27T19:01:29.0728941+08:00",
+        "bytes": 9845
+      },
+      {
+        "path": "test/bug-hunt-round2.test.mjs",
+        "sha256": "98E64BF7351B35BC6A681B6A060FD1945F90B69FBA86ABBDD7E1B5E192429DBC",
+        "mtime": "2026-12-27T17:47:07.7508202+08:00",
+        "bytes": 6545
+      },
+      {
+        "path": "test/bug-hunt-round3.test.mjs",
+        "sha256": "73BC515023F5DF5A3350C54D8D36C1C852565526CD782DB84E8E1F71A75F41D4",
+        "mtime": "2026-12-27T15:14:42.1929203+08:00",
+        "bytes": 6337
+      },
+      {
+        "path": "test/bug-hunt-round4.test.mjs",
+        "sha256": "7482C79583282A9127620685CDC78ABD02F00A1D0CBBC54A1E397356F22D6948",
+        "mtime": "2026-12-27T15:51:46.9547445+08:00",
+        "bytes": 13455
+      },
+      {
+        "path": "test/bug-hunt-round5.test.mjs",
+        "sha256": "5A9084875A8BFE7C9CD8AEA591213E0ACF8CF8E958ED486E357D8ACD94884A83",
+        "mtime": "2026-12-27T16:36:50.0484240+08:00",
+        "bytes": 13706
+      },
+      {
+        "path": "test/cleanup-wiring.test.mjs",
+        "sha256": "9CD94A7B81CDADDB1819622ED049625F4A00A6A183DAD6DDA7C7961F42B03082",
+        "mtime": "2026-12-27T17:43:49.9794945+08:00",
+        "bytes": 14723
+      },
+      {
+        "path": "test/cleanup.test.mjs",
+        "sha256": "19157FF8E2215986359F798A824712B9C4DC86CCDAFF6EDE6D3A9258AE6AF021",
+        "mtime": "2026-12-27T17:42:52.4529267+08:00",
+        "bytes": 51657
+      },
+      {
+        "path": "test/confidence.test.mjs",
+        "sha256": "561960755E8931C961B730EFAE82326508E71B0284D1159284978DC82996B030",
+        "mtime": "2026-12-27T14:40:34.4542890+08:00",
+        "bytes": 33850
+      },
+      {
+        "path": "test/consolidate-service.test.mjs",
+        "sha256": "4D0DC106E4F3ABAD5E302F2AA47A42894C14AF93F0F42157EBAF48B2D85A874C",
+        "mtime": "2026-12-27T19:02:32.8313465+08:00",
+        "bytes": 47536
+      },
+      {
+        "path": "test/contract.test.mjs",
+        "sha256": "4B874047E1779C08B2E7DD953C0925A1761653E90108C724E44F499945B6CFD1",
+        "mtime": "2026-12-27T13:59:09.5869776+08:00",
+        "bytes": 29110
+      },
+      {
+        "path": "test/contradiction-service.test.mjs",
+        "sha256": "5FD296401986959D57BFE3ED810641333E8FBA90E43EB206AD695E662532CFBA",
+        "mtime": "2026-12-27T19:01:06.7931998+08:00",
+        "bytes": 58955
+      },
+      {
+        "path": "test/control-service.test.mjs",
+        "sha256": "D8104C254BFE131EF98931A634902F661D8168EE09E36D268A2AAA37559294F9",
+        "mtime": "2026-12-27T15:33:48.0646198+08:00",
+        "bytes": 47279
+      },
+      {
+        "path": "test/curiosity-decay.test.mjs",
+        "sha256": "84B10757CA347AE7772BB1E205C49CB6DF9D2983B53AC76E1CD2F464CFC66668",
+        "mtime": "2026-12-27T16:17:41.6427817+08:00",
+        "bytes": 34726
+      },
+      {
+        "path": "test/dnm-fullpath.test.mjs",
+        "sha256": "D1D7FF8893361ADC2C1DAF359D0306D869F49166F1548CE1F3A3147EC0DAC02E",
+        "mtime": "2026-12-27T17:39:45.8410018+08:00",
+        "bytes": 39552
+      },
+      {
+        "path": "test/encounter-service.test.mjs",
+        "sha256": "6BDE75AEA69DE0AAD954EC470121DD644286907233BEEF7946B1805E4326A33A",
+        "mtime": "2026-12-27T17:47:19.4183687+08:00",
+        "bytes": 56787
+      },
+      {
+        "path": "test/encounter.test.mjs",
+        "sha256": "B46607F8E259E2506D413A5F646AF59EFCFFEB3F2DEE74C4DD9685D05A7BAD56",
+        "mtime": "2026-12-27T14:45:17.2488309+08:00",
+        "bytes": 17566
+      },
+      {
+        "path": "test/evidence-lifecycle.test.mjs",
+        "sha256": "22844D9D21005591C5B2D96D04D8822DFF9EDA09C9D88466643ED0793093FEEE",
+        "mtime": "2026-12-27T18:59:39.3668727+08:00",
+        "bytes": 47325
+      },
+      {
+        "path": "test/idempotency.test.mjs",
+        "sha256": "F90968FF2704603957F2CC3AD9C934F594548A4DA48D0F71A64F1F904289A9CD",
+        "mtime": "2026-12-27T14:46:55.3308657+08:00",
+        "bytes": 14236
+      },
+      {
+        "path": "test/indexer.test.mjs",
+        "sha256": "0932F605E37A658CC8E6A9B962868C2A74AF21BE0B24904D9B97F872E35F6B67",
+        "mtime": "2026-12-27T17:23:24.8352335+08:00",
+        "bytes": 41668
+      },
+      {
+        "path": "test/inquiry-service.test.mjs",
+        "sha256": "71F6625C940C393B8CFAC342A491A743F969DA907A0E9AB4163BD9DFDAF8DC66",
+        "mtime": "2026-12-27T19:01:49.6658565+08:00",
+        "bytes": 44783
+      },
+      {
+        "path": "test/isolation.test.mjs",
+        "sha256": "A46BB9B49F43C7C45C745008C2C3C8B15A12670AD0F1F336B8096E1A6F5E1EE8",
+        "mtime": "2026-12-27T18:43:36.5869082+08:00",
+        "bytes": 12353
+      },
+      {
+        "path": "test/lifecycle.test.mjs",
+        "sha256": "C7A5A981F865EBB967AE34AF6DF7834AEAE34EB75869B3FA0C7E32FC9C870365",
+        "mtime": "2026-12-27T14:45:12.3258123+08:00",
+        "bytes": 33831
+      },
+      {
+        "path": "test/m1-exit.e2e.test.mjs",
+        "sha256": "76F51FF3AE8CD2FA75FDC1A4D256FA3BBFC71F265411B861BB98156722579807",
+        "mtime": "2026-12-27T16:06:41.3811490+08:00",
+        "bytes": 37068
+      },
+      {
+        "path": "test/m15-exit.e2e.test.mjs",
+        "sha256": "88AECB788ED27FDD75B089691CA37F4CEDE99B22B408B3B75A0EADEA468BAA92",
+        "mtime": "2026-12-27T19:01:53.9755555+08:00",
+        "bytes": 72595
+      },
+      {
+        "path": "test/m15-gaps-provider-wiring.test.mjs",
+        "sha256": "DAAA60BCF729919677DA8650C2B3E4903917F68181E42551D657E0E413DAB979",
+        "mtime": "2026-12-27T19:02:54.8934881+08:00",
+        "bytes": 48424
+      },
+      {
+        "path": "test/projection-wiring.test.mjs",
+        "sha256": "26D02BCEB40BF63175572559B35B2865EA282E245F12AB8BB7639822FB2C1D89",
+        "mtime": "2026-12-27T15:22:26.3273758+08:00",
+        "bytes": 10695
+      },
+      {
+        "path": "test/projection.test.mjs",
+        "sha256": "560A37DAF35BA04BB2D82F342B702FA24DBF14371261F61E10D560D5438689E9",
+        "mtime": "2026-12-27T15:21:30.5898716+08:00",
+        "bytes": 15618
+      },
+      {
+        "path": "test/provider-handle.test.mjs",
+        "sha256": "10AF85C724FD62FBF383E157C0C8543C6F06F6ED1937BB56B731C903CB65FC69",
+        "mtime": "2026-12-27T16:27:37.8519718+08:00",
+        "bytes": 32138
+      },
+      {
+        "path": "test/provider-recall-wiring.test.mjs",
+        "sha256": "55466B1A7A603891127F46DF01E11425D479E10119F699A33A518D4834B53450",
+        "mtime": "2026-12-27T15:06:52.0716462+08:00",
+        "bytes": 6134
+      },
+      {
+        "path": "test/provider-session-gate.test.mjs",
+        "sha256": "779DFF1C60A6A67103DB2CA666D87D3AD0A8CCDD488628CC42C76614E5EE0F70",
+        "mtime": "2026-12-27T15:05:08.8938459+08:00",
+        "bytes": 13405
+      },
+      {
+        "path": "test/recall-router.test.mjs",
+        "sha256": "215AC80F27D6C77B84DBD9D5208DDB634141EA330650BD479C6DE1254ADFC0C2",
+        "mtime": "2026-12-27T18:50:12.1483834+08:00",
+        "bytes": 33164
+      },
+      {
+        "path": "test/recall.test.mjs",
+        "sha256": "1F1A03A82B6E3E82A8A24600099DEE146CF1E3669EDFB27C1AEC4BF85D86FCBB",
+        "mtime": "2026-12-27T15:06:56.5532859+08:00",
+        "bytes": 28192
+      },
+      {
+        "path": "test/repository.test.mjs",
+        "sha256": "AF1F0C0241880D8BD4CA82E651F5222B99E9876AECA4CBA64A71A5B8CDCC1C8C",
+        "mtime": "2026-12-27T14:42:58.4096603+08:00",
+        "bytes": 41219
+      },
+      {
+        "path": "test/schema.test.mjs",
+        "sha256": "6C61CEA10C7C2E7191FE625EA22FA900FF14AC0F09BA9BDD97829A54662B7BB2",
+        "mtime": "2026-12-27T17:21:55.4401704+08:00",
+        "bytes": 38424
+      },
+      {
+        "path": "test/sensitive-card-integration.test.mjs",
+        "sha256": "E8430674E2F87239D4AB291BB7E8E189766BA279DF04FF4E8104CE5EF440AA07",
+        "mtime": "2026-12-27T15:50:43.5791345+08:00",
+        "bytes": 45145
+      },
+      {
+        "path": "test/sensitive-card.test.mjs",
+        "sha256": "837642DD0324B22CA5D33B2B435F67157A9D5F5FA8B42A8861C3BC20663FE5EB",
+        "mtime": "2026-12-27T15:43:29.2785380+08:00",
+        "bytes": 38468
+      },
+      {
+        "path": "test/shared-policy.test.mjs",
+        "sha256": "B180980875750D4C069F5E1E95951BCF3D79CA2A997F3C670E672F2300291931",
+        "mtime": "2026-12-27T18:10:35.4592443+08:00",
+        "bytes": 26673
+      },
+      {
+        "path": "test/touch-service.test.mjs",
+        "sha256": "5CEB24DF7FBC4CFF8917578245881680C348E86EC930EFDC85A4748C3A126D0C",
+        "mtime": "2026-12-27T16:44:59.4011012+08:00",
+        "bytes": 42631
+      },
+      {
+        "path": "test/write-gates.test.mjs",
+        "sha256": "C906269BAD6E8BF22C1E80B97599D1E8317E8F3A2A968795393D1D3A24409D0B",
+        "mtime": "2026-12-27T14:44:19.9761636+08:00",
+        "bytes": 8438
+      },
+      {
+        "path": "test/write-service.test.mjs",
+        "sha256": "15A1A788C536250459FF6E521BECCB74FB13300C27B447E067D02AA5E44F8C10",
+        "mtime": "2026-12-27T17:47:06.4429060+08:00",
+        "bytes": 56361
+      },
+      {
+        "path": "migrations/001_initial.sql",
+        "sha256": "FCEECBFCA3D331081A586E06DFBFDD22BFC7F1E566D7B1D0D90D1EDF7BBB98F5",
+        "mtime": "2026-12-27T14:16:56.0742087+08:00",
+        "bytes": 16637
+      },
+      {
+        "path": "migrations/002_cleanup_forget.sql",
+        "sha256": "D60E7B1087DB300BCEFA04E30C5CB464E8B90CECC51C6106CF2B35A7124DFF42",
+        "mtime": "2026-12-27T17:21:40.5493323+08:00",
+        "bytes": 5381
+      },
+      {
+        "path": "fixtures/contract-vector.json",
+        "sha256": "E1C09A9C5953A7CE34F46C142EFA1A03DDF9B40DE9BB8860BE2A5667BEF3BB7B",
+        "mtime": "2026-12-27T13:52:38.7419957+08:00",
+        "bytes": 1090
+      },
+      {
+        "path": "fixtures/provider-recall-fixture.mjs",
+        "sha256": "6E9669F633BBF6D9782173600C5FB81044D2F93C8C3C012287EDEACA2F13DA3D",
+        "mtime": "2026-12-27T15:05:11.7952907+08:00",
+        "bytes": 1014
+      },
+      {
+        "path": "scripts/m1-exit-harness.mjs",
+        "sha256": "7DFAE4D9E7124C5CE0D71FC35288F9A5061AD7CDF8831FD19E0A186AC2EE478E",
+        "mtime": "2026-12-27T16:05:44.6974131+08:00",
+        "bytes": 3575
+      },
+      {
+        "path": "scripts/m15-exit-harness.mjs",
+        "sha256": "81B1A7B8125EA82A82A9F07A7EF3C9CC74C5A629CE6785BFE6030CB7FF95B483",
+        "mtime": "2026-12-27T18:39:21.5351438+08:00",
+        "bytes": 987
+      },
+      {
+        "path": "scripts/probe-contract.mjs",
+        "sha256": "0945FE2ADA93CA266A905295C084631CA6AFD741F0933BD93B3A6D58621B635B",
+        "mtime": "2026-12-27T13:59:12.3542364+08:00",
+        "bytes": 2975
+      },
+      {
+        "path": "package.json",
+        "sha256": "8A61915DFB48BDCE6304DBAF8D0ED412D7AB3DDAF4DE5C758FC8DD7FAC7AC72A",
+        "mtime": "2026-12-27T14:15:49.2159848+08:00",
+        "bytes": 825
+      }
+    ]
+  },
+  "runs": {
+    "npmTest": {
+      "command": "npm test",
+      "exitCode": 0,
+      "wallMs": 10411,
+      "tests": 614,
+      "pass": 614,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0,
+      "durationMs": 9853.8214,
+      "note": "final post-gap closure; 45 test files, each individually exit 0."
+    },
+    "perFile": {
+      "files": 45,
+      "totalTests": 614,
+      "allExit0": true,
+      "wallMsByFile": [
+        {
+          "file": "test/association-service.test.mjs",
+          "tests": 18,
+          "wallMs": 256
+        },
+        {
+          "file": "test/bug-hunt-m15-01.test.mjs",
+          "tests": 4,
+          "wallMs": 131
+        },
+        {
+          "file": "test/bug-hunt-m15-05.test.mjs",
+          "tests": 5,
+          "wallMs": 132
+        },
+        {
+          "file": "test/bug-hunt-m15-round6.test.mjs",
+          "tests": 7,
+          "wallMs": 116
+        },
+        {
+          "file": "test/bug-hunt-m15-round7.test.mjs",
+          "tests": 7,
+          "wallMs": 154
+        },
+        {
+          "file": "test/bug-hunt-m15-round8.test.mjs",
+          "tests": 2,
+          "wallMs": 116
+        },
+        {
+          "file": "test/bug-hunt-round2.test.mjs",
+          "tests": 5,
+          "wallMs": 109
+        },
+        {
+          "file": "test/bug-hunt-round3.test.mjs",
+          "tests": 5,
+          "wallMs": 83
+        },
+        {
+          "file": "test/bug-hunt-round4.test.mjs",
+          "tests": 5,
+          "wallMs": 135
+        },
+        {
+          "file": "test/bug-hunt-round5.test.mjs",
+          "tests": 9,
+          "wallMs": 167
+        },
+        {
+          "file": "test/cleanup-wiring.test.mjs",
+          "tests": 2,
+          "wallMs": 166
+        },
+        {
+          "file": "test/cleanup.test.mjs",
+          "tests": 16,
+          "wallMs": 451
+        },
+        {
+          "file": "test/confidence.test.mjs",
+          "tests": 35,
+          "wallMs": 72
+        },
+        {
+          "file": "test/consolidate-service.test.mjs",
+          "tests": 24,
+          "wallMs": 1402
+        },
+        {
+          "file": "test/contract.test.mjs",
+          "tests": 15,
+          "wallMs": 68
+        },
+        {
+          "file": "test/contradiction-service.test.mjs",
+          "tests": 21,
+          "wallMs": 1690
+        },
+        {
+          "file": "test/control-service.test.mjs",
+          "tests": 10,
+          "wallMs": 219
+        },
+        {
+          "file": "test/curiosity-decay.test.mjs",
+          "tests": 21,
+          "wallMs": 1016
+        },
+        {
+          "file": "test/dnm-fullpath.test.mjs",
+          "tests": 11,
+          "wallMs": 199
+        },
+        {
+          "file": "test/encounter-service.test.mjs",
+          "tests": 26,
+          "wallMs": 232
+        },
+        {
+          "file": "test/encounter.test.mjs",
+          "tests": 25,
+          "wallMs": 69
+        },
+        {
+          "file": "test/evidence-lifecycle.test.mjs",
+          "tests": 12,
+          "wallMs": 1065
+        },
+        {
+          "file": "test/idempotency.test.mjs",
+          "tests": 18,
+          "wallMs": 70
+        },
+        {
+          "file": "test/indexer.test.mjs",
+          "tests": 10,
+          "wallMs": 1071
+        },
+        {
+          "file": "test/inquiry-service.test.mjs",
+          "tests": 15,
+          "wallMs": 209
+        },
+        {
+          "file": "test/isolation.test.mjs",
+          "tests": 6,
+          "wallMs": 70
+        },
+        {
+          "file": "test/lifecycle.test.mjs",
+          "tests": 52,
+          "wallMs": 77
+        },
+        {
+          "file": "test/m1-exit.e2e.test.mjs",
+          "tests": 1,
+          "wallMs": 332
+        },
+        {
+          "file": "test/m15-exit.e2e.test.mjs",
+          "tests": 4,
+          "wallMs": 540
+        },
+        {
+          "file": "test/m15-gaps-provider-wiring.test.mjs",
+          "tests": 14,
+          "wallMs": 267
+        },
+        {
+          "file": "test/projection-wiring.test.mjs",
+          "tests": 5,
+          "wallMs": 196
+        },
+        {
+          "file": "test/projection.test.mjs",
+          "tests": 10,
+          "wallMs": 80
+        },
+        {
+          "file": "test/provider-handle.test.mjs",
+          "tests": 14,
+          "wallMs": 196
+        },
+        {
+          "file": "test/provider-recall-wiring.test.mjs",
+          "tests": 2,
+          "wallMs": 145
+        },
+        {
+          "file": "test/provider-session-gate.test.mjs",
+          "tests": 9,
+          "wallMs": 63
+        },
+        {
+          "file": "test/recall-router.test.mjs",
+          "tests": 15,
+          "wallMs": 184
+        },
+        {
+          "file": "test/recall.test.mjs",
+          "tests": 14,
+          "wallMs": 211
+        },
+        {
+          "file": "test/repository.test.mjs",
+          "tests": 15,
+          "wallMs": 799
+        },
+        {
+          "file": "test/schema.test.mjs",
+          "tests": 17,
+          "wallMs": 716
+        },
+        {
+          "file": "test/sensitive-card-integration.test.mjs",
+          "tests": 13,
+          "wallMs": 305
+        },
+        {
+          "file": "test/sensitive-card.test.mjs",
+          "tests": 20,
+          "wallMs": 198
+        },
+        {
+          "file": "test/shared-policy.test.mjs",
+          "tests": 12,
+          "wallMs": 115
+        },
+        {
+          "file": "test/touch-service.test.mjs",
+          "tests": 16,
+          "wallMs": 219
+        },
+        {
+          "file": "test/write-gates.test.mjs",
+          "tests": 19,
+          "wallMs": 64
+        },
+        {
+          "file": "test/write-service.test.mjs",
+          "tests": 28,
+          "wallMs": 130
+        }
+      ]
+    },
+    "isolatedProviderProbe": {
+      "command": "node .isolated/probe-memory-provider.mjs",
+      "exitCode": 0,
+      "wallMs": 490
+    },
+    "isolatedDshE2e": {
+      "command": "pwsh .isolated/run-e2e.ps1",
+      "exitCode": 0,
+      "wallMs": 2318,
+      "finalText": "M0_FAKE_OK",
+      "reportOk": true,
+      "note": "M0-level fake-provider evidence, unchanged boundary; not M15 host evidence."
+    },
+    "round1Repro": {
+      "command": "node design/bug-hunt-m1-round1-repro.mjs",
+      "exitCode": 1,
+      "wallMs": 82,
+      "note": "old script drift; inherited known non-blocker."
+    },
+    "testIsolated": {
+      "command": "npm run test:isolated",
+      "exitCode": 1,
+      "wallMs": 516,
+      "tests": 45,
+      "pass": 0,
+      "fail": 45,
+      "error": "spawn EPERM per file (sandbox Node test-runner child-process limit, README documented)"
+    },
+    "vectorProbe": {
+      "command": "node --input-type=module -e \"SELECT vec_version()\"",
+      "result": "VEC_UNAVAILABLE: no such function: vec_version; sqlite-vec package ERR_MODULE_NOT_FOUND",
+      "note": "this runtime has no sqlite-vec; only FTS5+keyword fallback is exercisable"
+    },
+    "sharedDefaultProbe": {
+      "result": {
+        "mode": "owner-desk-only-fallback",
+        "sharedKnown": false,
+        "hasReader": false,
+        "sharedAccessEnabled": false,
+        "ownerDeskAllowed": true,
+        "groupAllowed": false
+      }
+    },
+    "gapReviewRepro": {
+      "command": "node design/m15-gap-review-repro.mjs",
+      "exitCode": 0,
+      "wallMs": 237,
+      "result": "after retract(evA1,evA2): state provisional, confidence 0.3, actualActiveEligible false, invariantViolated false (B1 closed)"
+    },
+    "gapReviewReplayRepro": {
+      "command": "node design/m15-gap-review-replay-repro.mjs",
+      "exitCode": 0,
+      "wallMs": 94,
+      "result": "replayed begin_inquiry does not write ctxB; explore applied:false INQUIRY_NOT_IN_CONTEXT; repo touchCount 0; provider.runMaintenance({force:true}) ran:true reason:forced (B4/B5 closed)"
+    },
+    "m15ExitE2e": {
+      "command": "node --test --test-concurrency=1 --test-isolation=none test/m15-exit.e2e.test.mjs",
+      "exitCode": 0,
+      "tests": 4,
+      "pass": 4,
+      "fail": 0,
+      "wallMs": 540,
+      "note": "4 committed e2e, 559 static assert calls; real file SQLite Repository + real createFishMemoryProvider; transport stub is M0-07 boundary."
+    },
+    "m15GapsProviderWiring": {
+      "command": "node --test ... test/m15-gaps-provider-wiring.test.mjs",
+      "exitCode": 0,
+      "tests": 14,
+      "pass": 14,
+      "fail": 0,
+      "wallMs": 267
+    }
+  },
+  "testCounts": {
+    "total": 614,
+    "pass": 614,
+    "fail": 0,
+    "skipped": 0
+  },
+  "testFiles": [
+    {
+      "file": "test/association-service.test.mjs",
+      "tests": 18,
+      "pass": 18,
+      "fail": 0,
+      "exitCode": 0,
+      "wallMs": 256
+    },
+    {
+      "file": "test/bug-hunt-m15-01.test.mjs",
+      "tests": 4,
+      "pass": 4,
+      "fail": 0,
+      "exitCode": 0,
+      "wallMs": 131
+    },
+    {
+      "file": "test/bug-hunt-m15-05.test.mjs",
+      "tests": 5,
+      "pass": 5,
+      "fail": 0,
+      "exitCode": 0,
+      "wallMs": 132
+    },
+    {
+      "file": "test/bug-hunt-m15-round6.test.mjs",
+      "tests": 7,
+      "pass": 7,
+      "fail": 0,
+      "exitCode": 0,
+      "wallMs": 116
+    },
+    {
+      "file": "test/bug-hunt-m15-round7.test.mjs",
+      "tests": 7,
+      "pass": 7,
+      "fail": 0,
+      "exitCode": 0,
+      "wallMs": 154
+    },
+    {
+      "file": "test/bug-hunt-m15-round8.test.mjs",
+      "tests": 2,
+      "pass": 2,
+      "fail": 0,
+      "exitCode": 0,
+      "wallMs": 116
+    },
+    {
+      "file": "test/bug-hunt-round2.test.mjs",
+      "tests": 5,
+      "pass": 5,
+      "fail": 0,
+      "exitCode": 0,
+      "wallMs": 109
+    },
+    {
+      "file": "test/bug-hunt-round3.test.mjs",
+      "tests": 5,
+      "pass": 5,
+      "fail": 0,
+      "exitCode": 0,
+      "wallMs": 83
+    },
+    {
+      "file": "test/bug-hunt-round4.test.mjs",
+      "tests": 5,
+      "pass": 5,
+      "fail": 0,
+      "exitCode": 0,
+      "wallMs": 135
+    },
+    {
+      "file": "test/bug-hunt-round5.test.mjs",
+      "tests": 9,
+      "pass": 9,
+      "fail": 0,
+      "exitCode": 0,
+      "wallMs": 167
+    },
+    {
+      "file": "test/cleanup-wiring.test.mjs",
+      "tests": 2,
+      "pass": 2,
+      "fail": 0,
+      "exitCode": 0,
+      "wallMs": 166
+    },
+    {
+      "file": "test/cleanup.test.mjs",
+      "tests": 16,
+      "pass": 16,
+      "fail": 0,
+      "exitCode": 0,
+      "wallMs": 451
+    },
+    {
+      "file": "test/confidence.test.mjs",
+      "tests": 35,
+      "pass": 35,
+      "fail": 0,
+      "exitCode": 0,
+      "wallMs": 72
+    },
+    {
+      "file": "test/consolidate-service.test.mjs",
+      "tests": 24,
+      "pass": 24,
+      "fail": 0,
+      "exitCode": 0,
+      "wallMs": 1402
+    },
+    {
+      "file": "test/contract.test.mjs",
+      "tests": 15,
+      "pass": 15,
+      "fail": 0,
+      "exitCode": 0,
+      "wallMs": 68
+    },
+    {
+      "file": "test/contradiction-service.test.mjs",
+      "tests": 21,
+      "pass": 21,
+      "fail": 0,
+      "exitCode": 0,
+      "wallMs": 1690
+    },
+    {
+      "file": "test/control-service.test.mjs",
+      "tests": 10,
+      "pass": 10,
+      "fail": 0,
+      "exitCode": 0,
+      "wallMs": 219
+    },
+    {
+      "file": "test/curiosity-decay.test.mjs",
+      "tests": 21,
+      "pass": 21,
+      "fail": 0,
+      "exitCode": 0,
+      "wallMs": 1016
+    },
+    {
+      "file": "test/dnm-fullpath.test.mjs",
+      "tests": 11,
+      "pass": 11,
+      "fail": 0,
+      "exitCode": 0,
+      "wallMs": 199
+    },
+    {
+      "file": "test/encounter-service.test.mjs",
+      "tests": 26,
+      "pass": 26,
+      "fail": 0,
+      "exitCode": 0,
+      "wallMs": 232
+    },
+    {
+      "file": "test/encounter.test.mjs",
+      "tests": 25,
+      "pass": 25,
+      "fail": 0,
+      "exitCode": 0,
+      "wallMs": 69
+    },
+    {
+      "file": "test/evidence-lifecycle.test.mjs",
+      "tests": 12,
+      "pass": 12,
+      "fail": 0,
+      "exitCode": 0,
+      "wallMs": 1065
+    },
+    {
+      "file": "test/idempotency.test.mjs",
+      "tests": 18,
+      "pass": 18,
+      "fail": 0,
+      "exitCode": 0,
+      "wallMs": 70
+    },
+    {
+      "file": "test/indexer.test.mjs",
+      "tests": 10,
+      "pass": 10,
+      "fail": 0,
+      "exitCode": 0,
+      "wallMs": 1071
+    },
+    {
+      "file": "test/inquiry-service.test.mjs",
+      "tests": 15,
+      "pass": 15,
+      "fail": 0,
+      "exitCode": 0,
+      "wallMs": 209
+    },
+    {
+      "file": "test/isolation.test.mjs",
+      "tests": 6,
+      "pass": 6,
+      "fail": 0,
+      "exitCode": 0,
+      "wallMs": 70
+    },
+    {
+      "file": "test/lifecycle.test.mjs",
+      "tests": 52,
+      "pass": 52,
+      "fail": 0,
+      "exitCode": 0,
+      "wallMs": 77
+    },
+    {
+      "file": "test/m1-exit.e2e.test.mjs",
+      "tests": 1,
+      "pass": 1,
+      "fail": 0,
+      "exitCode": 0,
+      "wallMs": 332
+    },
+    {
+      "file": "test/m15-exit.e2e.test.mjs",
+      "tests": 4,
+      "pass": 4,
+      "fail": 0,
+      "exitCode": 0,
+      "wallMs": 540
+    },
+    {
+      "file": "test/m15-gaps-provider-wiring.test.mjs",
+      "tests": 14,
+      "pass": 14,
+      "fail": 0,
+      "exitCode": 0,
+      "wallMs": 267
+    },
+    {
+      "file": "test/projection-wiring.test.mjs",
+      "tests": 5,
+      "pass": 5,
+      "fail": 0,
+      "exitCode": 0,
+      "wallMs": 196
+    },
+    {
+      "file": "test/projection.test.mjs",
+      "tests": 10,
+      "pass": 10,
+      "fail": 0,
+      "exitCode": 0,
+      "wallMs": 80
+    },
+    {
+      "file": "test/provider-handle.test.mjs",
+      "tests": 14,
+      "pass": 14,
+      "fail": 0,
+      "exitCode": 0,
+      "wallMs": 196
+    },
+    {
+      "file": "test/provider-recall-wiring.test.mjs",
+      "tests": 2,
+      "pass": 2,
+      "fail": 0,
+      "exitCode": 0,
+      "wallMs": 145
+    },
+    {
+      "file": "test/provider-session-gate.test.mjs",
+      "tests": 9,
+      "pass": 9,
+      "fail": 0,
+      "exitCode": 0,
+      "wallMs": 63
+    },
+    {
+      "file": "test/recall-router.test.mjs",
+      "tests": 15,
+      "pass": 15,
+      "fail": 0,
+      "exitCode": 0,
+      "wallMs": 184
+    },
+    {
+      "file": "test/recall.test.mjs",
+      "tests": 14,
+      "pass": 14,
+      "fail": 0,
+      "exitCode": 0,
+      "wallMs": 211
+    },
+    {
+      "file": "test/repository.test.mjs",
+      "tests": 15,
+      "pass": 15,
+      "fail": 0,
+      "exitCode": 0,
+      "wallMs": 799
+    },
+    {
+      "file": "test/schema.test.mjs",
+      "tests": 17,
+      "pass": 17,
+      "fail": 0,
+      "exitCode": 0,
+      "wallMs": 716
+    },
+    {
+      "file": "test/sensitive-card-integration.test.mjs",
+      "tests": 13,
+      "pass": 13,
+      "fail": 0,
+      "exitCode": 0,
+      "wallMs": 305
+    },
+    {
+      "file": "test/sensitive-card.test.mjs",
+      "tests": 20,
+      "pass": 20,
+      "fail": 0,
+      "exitCode": 0,
+      "wallMs": 198
+    },
+    {
+      "file": "test/shared-policy.test.mjs",
+      "tests": 12,
+      "pass": 12,
+      "fail": 0,
+      "exitCode": 0,
+      "wallMs": 115
+    },
+    {
+      "file": "test/touch-service.test.mjs",
+      "tests": 16,
+      "pass": 16,
+      "fail": 0,
+      "exitCode": 0,
+      "wallMs": 219
+    },
+    {
+      "file": "test/write-gates.test.mjs",
+      "tests": 19,
+      "pass": 19,
+      "fail": 0,
+      "exitCode": 0,
+      "wallMs": 64
+    },
+    {
+      "file": "test/write-service.test.mjs",
+      "tests": 28,
+      "pass": 28,
+      "fail": 0,
+      "exitCode": 0,
+      "wallMs": 130
+    }
+  ],
+  "matrix": {
+    "file": "design/m15-acceptance-matrix.csv",
+    "rows": 86,
+    "verdictCounts": {
+      "PASS": 77,
+      "NOT_VERIFIED": 8,
+      "GATE_PENDING": 1
+    }
+  },
+  "architectureAcceptance": [
+    {
+      "id": "AA1",
+      "name": "注入不改 touch",
+      "verdict": "PASS",
+      "evidence": [
+        "test/touch-service.test.mjs:819+ 50 real handle.internal.projectForStep; records/touches/audits/meta equal; shown record then rejected INJECTED_THIS_TURN",
+        "recall.test:378-422; projection.test:363-432; projection-wiring.test:253-294",
+        "m15-gaps-provider-wiring B3 cold start: first owner:desk recall is lazy maintenance round (time-derived decay+watermark allowed; lastTouchedAt/touchCount/touchKinds/fm_touch unchanged); 50 projectForStep stays exactly read-only"
+      ],
+      "note": "B3 scope clarified: auto recall is lazy maintenance; no touch fields change. Does not prove self-initiated recall."
+    },
+    {
+      "id": "AA2",
+      "name": "Write Gate 边界",
+      "verdict": "PASS",
+      "evidence": [
+        "write-gates.test.mjs",
+        "write-service.test.mjs:766/795/633",
+        "association-service.test.mjs write gate failure no edge",
+        "confidence default 0.3/provisional"
+      ]
+    },
+    {
+      "id": "AA3",
+      "name": "幂等与恢复",
+      "verdict": "PASS",
+      "evidence": [
+        "repository.test.mjs:1066+ dual connection",
+        "inquiry-service.test.mjs opKey #8",
+        "touch-service.test.mjs attemptId #5",
+        "curiosity-decay.test.mjs #14/#15",
+        "indexer.test.mjs #4"
+      ]
+    },
+    {
+      "id": "AA4",
+      "name": "删除与派生链",
+      "verdict": "PASS",
+      "evidence": [
+        "cleanup.test.mjs #1/#3/#8/#16; cleanup-wiring #2",
+        "evidence-lifecycle.test.mjs #1/#3/#10/#11/#12; contradiction-service.test.mjs #18/#19; m15-gaps-provider-wiring #14 gated retract/restore/markStale",
+        "evidence retract recomputes linked records: active 0.7→provisional 0.5/0.3, disputed recomputed stays disputed, resolve clamps to provisional if current evidence insufficient; audit; opKey; not delete"
+      ]
+    },
+    {
+      "id": "AA5",
+      "name": "跨模式一致",
+      "verdict": "PASS",
+      "evidence": [
+        "recall-router.test.mjs three mode turns: same record across companion/task/mixed; only order flips; no permission widen",
+        "recall-router.test.mjs #14/#15 M15-04 evidenceIds hydration: recall hit/file/read and three-mode records carry real evidence links; projectForStep clue + handle.read evidenceIds too",
+        "e2e #1 per-mode listRecordEvidence and confidence/validFrom/state deep equal"
+      ]
+    },
+    {
+      "id": "AA6",
+      "name": "Anchor 与邂逅闸门",
+      "verdict": "PASS",
+      "evidence": [
+        "write-gates.test.mjs anchor negatives",
+        "curiosity-decay.test.mjs anchor no decay",
+        "encounter-service.test.mjs spark curious/herWords gate, TTL, no record/evidence/touch",
+        "write-service.test.mjs:954 valid anchor"
+      ]
+    }
+  ],
+  "topGaps": [],
+  "inheritedKnown": [
+    "M1 gate PASS was only owner:desk isolated implementation; real DSH/fish host and default native committed assertion never verified (M0-05…09 still open).",
+    "design/bug-hunt-m1-round1-repro.mjs exit 1 (82ms) is old script drift (now-correct INVALID on unknown noveltySignal field), not current test failure.",
+    "npm run test:isolated exit 1 (516ms, tests 45, fail 45) all spawn EPERM (Node test runner per-file child-process blocked in this DSH pwsh sandbox; README documents); npm test with --test-isolation=none is the usable baseline.",
+    "M2-03 cleanup was completed before M2 gate; not in M15-11 acceptance but included in QA pointer only."
+  ],
+  "history": [
+    {
+      "stage": "M1 gate closed (after C1)",
+      "tests": 361,
+      "pass": 361,
+      "fail": 0
+    },
+    {
+      "stage": "M15-01…10 initial (18:26 gate)",
+      "tests": 554,
+      "pass": 554,
+      "fail": 0,
+      "note": "CONDITIONAL PASS; gaps G1–G5 recorded"
+    },
+    {
+      "stage": "M15 gap closure wave (final)",
+      "tests": 614,
+      "pass": 614,
+      "fail": 0,
+      "note": "m15-exit.e2e 4, m15-gaps-provider-wiring 14, evidence-lifecycle 12, bug-hunt-m15-round8 2, consolidate-service 24, contradiction +2, recall-router +2; independent review 19:05 says B1–B5 closed; gate lead reruns 614/614, both review repros exit 0; M15-11 PASS local/isolated."
+    }
+  ],
+  "artefacts": [
+    "design/m15-gate-report.md",
+    "design/m15-acceptance-matrix.csv",
+    "design/m15-gate-evidence.json"
+  ],
+  "gateResidual": [
+    {
+      "id": "G2",
+      "state": "NOT_VERIFIED / scope boundary",
+      "detail": "M0-06/07 real shared/generation, pre-tool hook, real web transport, real host registration/tool dispatch/owner confirm, default native committed assertion; sharedAccessEnabled false; owner:desk-only fallback only; M0 gate still open."
+    },
+    {
+      "id": "G4-residual",
+      "state": "NOT_VERIFIED",
+      "detail": "sqlite-vec available path/vector table/embedding not implemented; only FTS5+keyword fallback verified; adjacency fallback absent; anchor reviewAt review queue (M2-04) absent; mode tone/tool whitelist not wired."
+    },
+    {
+      "id": "B3-scope",
+      "state": "PASS with clarified scope",
+      "detail": "owner:desk recall is a lazy maintenance round: cold-start/due first recall may time-derive curiosityState/watermark and write lazy_at/sweep_day, while lastTouchedAt/touchCount/touchKinds/fm_touch unchanged. 50 projectForStep injections remain exact read-only; warm/no-due 50 recalls equal."
+    },
+    {
+      "id": "inherited",
+      "state": "GATE_PENDING / env only",
+      "detail": "round1 repro exit1 old behavior; test:isolated 45/45 spawn EPERM sandbox; not assertion failures."
+    }
+  ],
+  "closedGateGaps": [
+    {
+      "id": "G1",
+      "closed": true,
+      "how": "maintenance-scheduler + handle.recall/write autoMaintenanceAfterRound; fm_meta lazy_at/sweep_day watermark; UTC 02–05 daily sweep; combined TTL sweep + contradiction expireDue; m15-gaps-provider-wiring #1–#5; e2e #1/#2."
+    },
+    {
+      "id": "G3",
+      "closed": true,
+      "how": "begin_inquiry/record_evidence auto addTurnContext (#6/#10/#11, e2e #4); all handle begin paths normalize manual trigger (#7); association callbacks+searched (#8); contradiction handle wiring (#9); B4 replay fixed; provider maintenance force fixed."
+    },
+    {
+      "id": "G4-evidence",
+      "closed": true,
+      "how": "evidence-lifecycle service (12 tests) + gated handle.internal.evidence.retract/restore/markStale; current-evidence clamp in contradiction/consolidate resolve; B1/B2 regressions; audit; opKey."
+    },
+    {
+      "id": "G5",
+      "closed": true,
+      "how": "test/m15-exit.e2e.test.mjs (4 tests, 559 assert calls, 540ms, exit0) covering full local chain incl web budget/evidence/snapshot proof, three-mode, touch, auto decay, encounter, DNM, restart, contradictions, sensitive/cleanup, auto turn context; scripts/m15-exit-harness.mjs."
+    }
+  ],
+  "reviewNotes": {
+    "gapReview": "design/m15-gap-review.md (18:48–19:05): initial 604/604 flagged B1–B5; second-round 19:05 614/614 closed all. Reviewer says can clear M1.5 gate local/isolated; G2 and G4 reviewAt/tone-tool remain scope notes; cannot claim M0 passed.",
+    "independentRepros": "gate lead reran design/m15-gap-review-repro.mjs exit0 237ms (record provisional 0.3, invariantViolated false) and m15-gap-review-replay-repro.mjs exit0 94ms (replay does not poison turn context; force works).",
+    "m2_01": "consolidate-service.test.mjs 24 pass (M2-01 local/isolation, in tree); this gate does not independently assess M2-01; allowed to continue local only.",
+    "b3": "50 projectForStep exact; cold-start owner:desk recall lazy maintenance may decay; warm/no-due 50 recall exact; touch fields never change; m15-gaps-provider-wiring #13 proves."
+  }
+}

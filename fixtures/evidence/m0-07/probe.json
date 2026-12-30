@@ -1,0 +1,49 @@
+{
+  "probedAt": "2026-12-29",
+  "fishRoot": "<HOME>\\.dsh\\profiles\\desktop\\node_modules\\@ssamurias\\dsh-fish",
+  "fishVersion": "1.3.5",
+  "fishPreToolHooks": [
+    {
+      "file": "doing.js",
+      "line": 290,
+      "kind": "tools/pre-execute",
+      "scopedTo": "ctx",
+      "mentionsWebTool": false,
+      "snippet": "offs.push(ctx.on('tools/pre-execute', async (exec, next) => {"
+    },
+    {
+      "file": "restrict.js",
+      "line": 1483,
+      "kind": "tools/pre-execute",
+      "scopedTo": "ctx",
+      "mentionsWebTool": false,
+      "snippet": "// tools.guard 是同步的、不能 await 宿主服务，所以走 tools/pre-execute 瀑布。"
+    },
+    {
+      "file": "restrict.js",
+      "line": 1488,
+      "kind": "tools/pre-execute",
+      "scopedTo": "agent.ctx",
+      "mentionsWebTool": false,
+      "snippet": "const offPre = agent.ctx.on?.('tools/pre-execute', async (exec, next) => {"
+    }
+  ],
+  "fishWebPreToolHook": false,
+  "fishWebToolNamesInSource": {
+    "web_search_in_FISH_TOOLS": false,
+    "web_fetch_in_FISH_TOOLS": false,
+    "registeredByFish": false,
+    "fishToolsCount": 23,
+    "note": "web_search/web_fetch are host tools (dsh-tool-web); fish only lets the owner add them to config.tools.allow."
+  },
+  "host": {
+    "found": true,
+    "asar": "<HOME>\\AppData\\Local\\Programs\\DeepSeek Harness\\resources\\app.asar",
+    "hooks": {
+      "tools/pre-execute": "name: 'tools/pre-execute', mode: 'waterfall', signature: '\\'tools/pre-execute\\'(this: Scoped<ToolsService>, exec: ToolExecution, next: () => Promise<PreToolDecision>): Promise<PreToolDecision>', summary: 'Allow, deny, cancel, or ask before dispatch.', description: 'Allow, deny, cancel, or ask before dispatch. `next()` delegates to allow; `cancel` selects the canonical pre-dispatch cancellation result, and missing approval support turns `ask` into denial. Async gates must observe `exe",
+      "tools/execute": "name: 'tools/execute', mode: 'waterfall', signature: '\\'tools/execute\\'(this: Scoped<ToolsService>, exec: ToolDispatchExecution, next: () => Promise<ToolExecutionResult>): Promise<ToolExecutionResult>', summary: 'Around-dispatch waterfall for timeout, retry, or metrics.', description: 'Around-dispatch waterfall for timeout, retry, or metrics. `next()` returns a normalized result; wrappers may change only `exec.signal`, while call identity remains immutable. The registry re-fuses the ",
+      "tools/result": "name: 'tools/result', mode: 'emit', signature: '\\'tools/result\\'(this: Scoped<ToolsService>, exec: Readonly<ToolExecution>, result: Readonly<ToolExecutionResult>): undefined', summary: 'Observe the frozen, lossless-JSON final outcome.', description: 'Observe the frozen, lossless-JSON final outcome. Listener failures are contained. Scope-filtered dispatch (`@deepseek-ai/dsh-scope`): keyed by `exec.agent`.', parameters: [{ name: 'exec', description: 'the execution object that t",
+      "PreToolDecision": "name: 'PreToolDecision', declaration: 'export type PreToolDecision = {\\n kind: \\'allow\\';\\n} | {\\n kind: \\'deny\\';\\n reason: string;\\n info?: ToolErrorInfo;\\n} | {\\n kind: \\'cancel\\';\\n} | {\\n kind: \\'ask\\';\\n reason?: string;\\n displayReason?: {\\n readonly en: string;\\n readonly [locale: string]: string;\\n };\\n};', }, { name: 'Principal', declaration: 'export type Principal = PrincipalMap[keyof PrincipalMap];', }, { name: 'Pri"
+    }
+  }
+}

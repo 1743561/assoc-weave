@@ -1,0 +1,125 @@
+{
+  "schema": "fish-memory-live-harness-observation.v1",
+  "date": "2026-12-30",
+  "timezone": "Asia/Shanghai",
+  "readOnly": true,
+  "dshRestartLocal": "2026-12-30T21:14:06+08:00",
+  "livePlugin": {
+    "path": "D:\\Documents\\deepseek-harness\\default-workspace\\fish-memory-harness-pack-20261229-extracted\\harness-plugin\\dsh-plugin-fish-memory",
+    "indexMtimeLocal": "2026-12-30T21:02:12+08:00",
+    "hostBridgeMtimeLocal": "2026-12-30T21:07:08+08:00",
+    "note": "file mtimes precede DSH restart; new bridge code was on disk for the restarted process"
+  },
+  "realSessionObservation": {
+    "sessionId": "session-81eeba34-459a-406d-871c-3487c9cd3fad",
+    "cwdBucket": "--C-Users-admin-.dsh-fish-home--",
+    "logLines": 1517,
+    "turns": 41,
+    "steps": 194,
+    "toolCalls": 166,
+    "memoryProjectionMessages": 1,
+    "memoryProjection": {
+      "line": 1504,
+      "eventType": "user/message",
+      "timeIso": "2026-12-30T13:15:17.080Z",
+      "timeLocal": "2026-12-30 21:15:17",
+      "turn": 41,
+      "step": 1,
+      "sourceKind": "plugin:dsh-fish-memory",
+      "sourceForm": "memory-projection",
+      "provider": "fish-memory-m1",
+      "turnId": "session-81eeba34-459a-406d-871c-3487c9cd3fad:1",
+      "contentTextLength": 1171
+    },
+    "nativeMemoryRecallMessages": 0,
+    "fishcurioTouchToolCalls": 0,
+    "fishcurioTouchMentions": {
+      "request/header": 1,
+      "system/message": 1,
+      "developer/message": 1,
+      "tool/result": 1,
+      "assistant/message": 1,
+      "note": "string occurrence counts only; no fishcurio_touch tool/call event in this session"
+    },
+    "selfImprovedToolsObserved": {
+      "memory_search": 2,
+      "conversation_search": 2
+    }
+  },
+  "otherRealSessions": [
+    {
+      "id": "295b50c1-a2d3-4bdd-ad79-9577cfb4b200",
+      "cwdBucket": "--D-Documents-deepseek-harness-default-workspace--",
+      "memoryProjectionMessages": 0,
+      "selfImprovedMention": true,
+      "fishcurioTouchToolCalls": 0
+    },
+    {
+      "id": "session-f0da0bca-0997-4016-9d3c-62bc48a53c6f",
+      "cwdBucket": "--D-Documents-deepseek-harness-default-workspace--",
+      "memoryProjectionMessages": 0,
+      "selfImprovedMention": true,
+      "selfImprovedToolCalls": {
+        "memory_search": 3,
+        "conversation_search": 2
+      },
+      "fishcurioTouchToolCalls": 0
+    }
+  ],
+  "realFishMemoryDb": {
+    "path": "C:\\Users\\admin\\.dsh-fish-memory\\fish-memory.sqlite",
+    "readOnly": true,
+    "counts": {
+      "fm_record": 2264,
+      "fm_question": 0,
+      "fm_touch": 0,
+      "fm_evidence": 0,
+      "fm_appraisal": 0,
+      "fm_interest": 0,
+      "fm_inquiry": 0,
+      "fm_audit": 0,
+      "fm_contradiction": 0,
+      "fm_encounter": 0,
+      "fm_do_not_mention": 0,
+      "fm_tombstone": 0,
+      "fm_idempotency": 0,
+      "fm_meta": 20
+    },
+    "fileMtimeLocal": "2026-12-30T00:31:06+08:00",
+    "note": "projection injection is read-only; no new touch/question/audit rows observed after live injection"
+  },
+  "fishConfig": {
+    "readOnly": true,
+    "backend": "fish-memory-m1",
+    "paused": false,
+    "approvedTools": {
+      "fish-memory-m1": ["fishcurio_touch"]
+    },
+    "memorySyncAfter": "ev_01MB3HEH9T1QB136YP874TK7AP",
+    "memorySyncMtimeLocal": "2026-12-30T21:15:20+08:00",
+    "eventsLines": 5807,
+    "lastEvent": {
+      "id": "ev_01MB3HEH9T1QB136YP874TK7AP",
+      "ts": "2026-12-30T13:15:20.762Z",
+      "type": "utterance",
+      "source": "system"
+    }
+  },
+  "selfImprovedRealMemory": {
+    "db": "C:\\Users\\admin\\.dsh\\memory\\memory.db",
+    "readOnly": true,
+    "memories": 123,
+    "kind": {"preference": 75, "fact": 48},
+    "status": {"active": 123},
+    "scope": {"project": 84, "global": 39},
+    "provenance": {"derived": 123},
+    "source": {"llm-extract": 123},
+    "evidenceNonEmpty": 123,
+    "projects": 2,
+    "sessions": 17,
+    "journalSessions": 60,
+    "journalSources": 1768,
+    "journalDerived": 123,
+    "note": "real conversation-derived memory file; counts only, no raw memory text copied"
+  }
+}

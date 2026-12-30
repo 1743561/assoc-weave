@@ -1,0 +1,54 @@
+# dsh-fish-memory
+
+DSH fish 记忆系统：本地优先的陪伴记忆实现。
+
+## 当前状态（2026-12-30）
+
+- 任务：45 条 = **39 [x] / 6 [~] / 0 [ ]**（任务表 v1.1）。
+- 测试：`npm test` → **787 / 787 pass**（Node v24.22.2）。
+- 仍为 `[~]`：M2-05、M2-06、X-02、X-06、X-07、X-08；真实灰度、真人回访／盲评／问卷等仍待完成。
+- 当前是 `owner:desk` 的本地／隔离实现，**不是 production ready**。
+
+当前任务口径与证据入口：[docs/design/fish-memory-tasks-v1.1.md](docs/design/fish-memory-tasks-v1.1.md)。
+
+## 怎么跑
+
+要求 Node.js >= 24（使用内置 `node:sqlite`），ESM，零第三方依赖；不需要 `npm install`。
+
+```powershell
+npm test
+```
+
+`npm test` 即 `node --test --test-concurrency=1 --test-isolation=none`，已包含 `--test-isolation=none`。其他测试入口见 `package.json` 的 `scripts`。
+
+## 目录
+
+| 路径 | 说明 |
+|---|---|
+| `src/` | 记忆核心规则、provider／handle、服务、存储、插件桥与 UI |
+| `test/` | `node:test` 测试（787 项） |
+| `migrations/` | SQLite schema 与清理迁移 |
+| `scripts/` | 探针、构建、采样与本地设置 UI 脚本 |
+| `fixtures/` | 契约向量、provider 夹具，以及 `fixtures/evidence/` 下的脱敏隔离证据夹具 |
+| `design/` | 实现期报告、gate／bug-hunt 记录与任务证据 |
+| `docs/design/` | 12 份主设计／架构文档，见 [索引](docs/design/README.md) |
+| `harness/` | DSH 插件壳与 harness 测试指南 |
+| `rust/` | 核心 gate 的 Rust／WASM 源码（构建产物已内嵌于 `src/wasm/`） |
+
+## 设计文档入口
+
+- [任务表 v1.1](docs/design/fish-memory-tasks-v1.1.md) — 当前状态与证据口径
+- [设计 v1.0](docs/design/fish-memory-design-v1.0.md) — 规则与语义
+- [架构 v1.0](docs/design/fish-memory-architecture-v1.0.md) — 数据与模块架构
+- [全部 12 份设计／架构文档](docs/design/README.md)
+
+## 隐私与边界
+
+- 仓库只含本地／隔离实现及合成、脱敏测试夹具；**不含**真实 `~/.dsh-fish-memory` 数据库、真实记忆正文或真人 T0 原始记录。
+- `.isolated/` 全量运行状态未入库；其中少量被测试引用的隔离证据已脱敏复制到 `fixtures/evidence/`（本机绝对路径已替换为占位符）。`.gitignore` 另排除 `node_modules/`、`*.sqlite*`、`*.db`、`.env*`、备份、`_tmp/`、`*-extracted/` 等。
+- 真实安装／切换 backend／真实数据采集是单独流程，不在本仓库内；本仓库不替代真实环境的人工验证。
+- 已定的 8 条核心设计原则不在本 README 重议；设计与规则以 `docs/design/` 的设计文档和任务表为准。
+
+## 导入说明
+
+源码、测试、迁移、脚本与设计报告来自 `fish-memory-m0-sandbox` 的干净导入。为移除本机运行状态，少数读取 `.isolated` 探针证据的测试已改为读取 `fixtures/evidence/` 下的脱敏夹具；目录名断言同步改为 `dsh-fish-memory`。`docs/design/fish-memory-tasks-v1.1.md` 中两处 owner-001 的 T0 同意／逐题回答摘要已按隐私约定删节。原始工作区未改动。

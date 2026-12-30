@@ -1,0 +1,1168 @@
+{
+  "schema": "m1-gate-evidence/v1",
+  "task": "M1-09",
+  "project": "fish-memory-m0-sandbox",
+  "generatedAt": "2026-12-27T16:10:10.4156676+08:00",
+  "gate": {
+    "verdict": "PASS",
+    "priorVerdict": "CONDITIONAL PASS (15:52 round; C1 was open)",
+    "scope": "M1 owner:desk 隔离实现层（临时文件 SQLite；无真实 fish/profile/backend 写入）",
+    "allowM15": true,
+    "allowM15Scope": "M1 gate 已关闭（M1-09 C1 关闭），可按序进入/继续 M15 本地实现（lead 已落 M15-01 的 18 测）。真实 DSH/fish 注册、真实 prompt 注入、backend 切换/灰度仍不允许，受 M0 gate 与实机 gate 限制。",
+    "conditions": [],
+    "closedConditions": [
+      "C1（已关闭）: committed M1 exit e2e `test/m1-exit.e2e.test.mjs` + `scripts/m1-exit-harness.mjs` 已落；独立读、单跑 exit 0（447ms，1 test）；337 个 assert；19/19 gate replay 项逐项覆盖；真文件 SQLite Repository + createFishMemoryProvider（无 recallPort 注入）→ 非自证。"
+    ],
+    "residualBoundaries": [
+      "真实 DSH/fish 宿主（真实注册、设置页确认、真实 prompt 消费 projectForStep、默认 native 的 committed 断言）仍未验证；M0 gate 仍未过 → 不接受实机接入/灰度，不把本 gate 说成实机通过。",
+      "旧 design/bug-hunt-m1-round1-repro.mjs 仍 exit 1（旧行为漂移）；npm run test:isolated 仍 24 文件级 spawn EPERM（沙箱环境限制，不计断言失败）。"
+    ],
+    "rationale": "最终冻结 361/361（342 M1 + 18 M15-01 + 1 committed e2e）exit 0；C1 committed e2e 独立复核 19/19，337 个 assert，真文件 SQLite+真 provider；重跑 gate ad-hoc 19/19 也通过。C1 关闭 → M1-09 gate PASS（隔离实现层）。"
+  },
+  "environment": {
+    "node": "v24.22.2",
+    "npm": "11.19.1",
+    "cwd": "D:/Documents/deepseek-harness/default-workspace/fish-memory-m0-sandbox",
+    "platform": "win32",
+    "realProfileTouched": false,
+    "realFishLibReadOnly": "C:/Users/admin/.dsh/profiles/desktop/node_modules/@ssamurias/dsh-fish/lib"
+  },
+  "freeze": {
+    "snapshotAt": "2026-12-27T16:10:10.4156676+08:00",
+    "keyFileCount": 59,
+    "manifestSha256": "1207E6AF0B120A7894C834309E91A9B1C6945B976701E1FCD58E5B1F09361D21",
+    "manifestAlgorithm": "sha256 over sorted (relative-path + \"=\" + sha256) lines with LF joins",
+    "note": "C1 + M15-01 snapshot (includes scripts/, 59 files). Snapshot taken before final runs; all 59 hashes rechecked equal after final test/replay runs (0 drift).",
+    "files": [
+      {
+        "path": "src/index.mjs",
+        "sha256": "9170569028A1EDDF4CAB8C63876FD89ED54FDC8B871D97B280DC19C1AF26761F",
+        "mtime": "2026-12-27T14:42:53.5875212+08:00",
+        "bytes": 295
+      },
+      {
+        "path": "src/contract/contract-shape.mjs",
+        "sha256": "3C11F0315E3ABD62A34B0F27053DCB0DB38BBE76F94DB1747085F5242A00E4BA",
+        "mtime": "2026-12-27T13:51:54.4548179+08:00",
+        "bytes": 2245
+      },
+      {
+        "path": "src/contract/fake-fish-memory-service.mjs",
+        "sha256": "728D1FFF76438BB7A85979EF731729CC66C5393611D0C199ED3E8CE921B31EBF",
+        "mtime": "2026-12-27T13:52:36.2348614+08:00",
+        "bytes": 14377
+      },
+      {
+        "path": "src/contract/fish-contract-loader.mjs",
+        "sha256": "C3998E7BC87F5485696EC83FF7C64B64140810A22A3EA140D5C3B9A27F9C1190",
+        "mtime": "2026-12-27T13:51:54.4588179+08:00",
+        "bytes": 3205
+      },
+      {
+        "path": "src/contract/provider-stub.mjs",
+        "sha256": "5F069C53CF023E89EF6F6DFC5795D184FCCE6AEA4D109CC8F6B8B90B18ED7F46",
+        "mtime": "2026-12-27T13:55:01.8674957+08:00",
+        "bytes": 13296
+      },
+      {
+        "path": "src/core/constants.mjs",
+        "sha256": "4E3978EC24936A66B32D1D8FC379BA7FF7BE586DA5331678BF6854EC2BB8D3AD",
+        "mtime": "2026-12-27T13:43:01.7352210+08:00",
+        "bytes": 2104
+      },
+      {
+        "path": "src/core/encounter.mjs",
+        "sha256": "6A6E5DB60329189FC3A74A46A0777F74499C62B783C5FA6B109B93B36C9E4556",
+        "mtime": "2026-12-27T14:43:31.6096071+08:00",
+        "bytes": 8874
+      },
+      {
+        "path": "src/core/errors.mjs",
+        "sha256": "15D602C2A166D170721DD0E9613207232FC32BB6CA9F326B46BFC536BF503FF9",
+        "mtime": "2026-12-27T13:43:01.7397250+08:00",
+        "bytes": 562
+      },
+      {
+        "path": "src/core/idempotency.mjs",
+        "sha256": "A726A337DC143259574C1BBA8383058E350EA15957187C3EC7099D6550A4B9CA",
+        "mtime": "2026-12-27T14:46:55.3133308+08:00",
+        "bytes": 7403
+      },
+      {
+        "path": "src/core/lifecycle.mjs",
+        "sha256": "874CEAA75528707EFDBE107E428676DEF001B9AB01B37DA99A443856CDDB0B5B",
+        "mtime": "2026-12-27T14:43:21.7000912+08:00",
+        "bytes": 15033
+      },
+      {
+        "path": "src/core/text.mjs",
+        "sha256": "B7AED41220770C90F0C8D2A813F255E3515A0922CF963F34E3DE11EACFD8FCEC",
+        "mtime": "2026-12-27T14:42:53.5825212+08:00",
+        "bytes": 877
+      },
+      {
+        "path": "src/core/time.mjs",
+        "sha256": "0E894F81EC3110D0DB397C03DFC29A60974C7F76F36500DF2942BEF8D8FBFC43",
+        "mtime": "2026-12-27T14:43:47.2111218+08:00",
+        "bytes": 2818
+      },
+      {
+        "path": "src/core/types.mjs",
+        "sha256": "AA259D872121660BF7F4668D3F8173DAD1577C76A7C57A8C61CADEB2880D63B0",
+        "mtime": "2026-12-27T14:43:51.3168785+08:00",
+        "bytes": 2930
+      },
+      {
+        "path": "src/core/write-gates.mjs",
+        "sha256": "9B1046624714BF02DA9F68D25C15675E928CE0590614734F1B8BABE9D4D90705",
+        "mtime": "2026-12-27T14:42:58.5989124+08:00",
+        "bytes": 4443
+      },
+      {
+        "path": "src/provider/fish-memory-provider.mjs",
+        "sha256": "A2A5A0551B780EEDC1FA1EC051FF627AE4307AEBDB43F56AFB3E829CA50D635B",
+        "mtime": "2026-12-27T16:07:53.7740803+08:00",
+        "bytes": 12383
+      },
+      {
+        "path": "src/provider/handle.mjs",
+        "sha256": "B67F67D81D5A9F769F1250351B5D119EA73A1AD068FB4CEB266E5BE4CC9F80A8",
+        "mtime": "2026-12-27T16:07:27.1084436+08:00",
+        "bytes": 25358
+      },
+      {
+        "path": "src/provider/projection-runtime.mjs",
+        "sha256": "2963D3C3D55FB4C69C9D958CDDC59774CE1A5803E57828773E7A7B925B787A14",
+        "mtime": "2026-12-27T15:21:43.4555361+08:00",
+        "bytes": 6381
+      },
+      {
+        "path": "src/provider/recall-bridge.mjs",
+        "sha256": "B875FD61BB648FA8EF05FE8E7B050CEA32D04E3CD123743ADC7CD5E1490637B6",
+        "mtime": "2026-12-27T15:07:22.3507212+08:00",
+        "bytes": 5256
+      },
+      {
+        "path": "src/provider/session-gate.mjs",
+        "sha256": "8D2E4836E8CA67901CBAF2BC115E89FB288EEE8878A377293537FD2643360142",
+        "mtime": "2026-12-27T15:03:49.7332262+08:00",
+        "bytes": 7959
+      },
+      {
+        "path": "src/services/confidence.mjs",
+        "sha256": "E50F4E1EF28DF69C337F34A4472F6FD83E1EDB651E7C70FAA0A308E521B2DC71",
+        "mtime": "2026-12-27T14:40:24.7537042+08:00",
+        "bytes": 19162
+      },
+      {
+        "path": "src/services/control-flags.mjs",
+        "sha256": "A17E55AF4E560502013128BDDBB7EA828E92151EDC499442DD53922E903169DD",
+        "mtime": "2026-12-27T15:12:52.3312501+08:00",
+        "bytes": 1561
+      },
+      {
+        "path": "src/services/control-service.mjs",
+        "sha256": "121512767B19E64FB39B2B326BAF7E1894564A59357202E66954B376584B1D96",
+        "mtime": "2026-12-27T15:50:32.4027911+08:00",
+        "bytes": 54632
+      },
+      {
+        "path": "src/services/curiosity-decay.mjs",
+        "sha256": "B88A495F23FEF9AD2EA38B97D072B65D948B42CAA6E729618B2494DC92A87320",
+        "mtime": "2026-12-27T16:07:27.0947387+08:00",
+        "bytes": 15354
+      },
+      {
+        "path": "src/services/projection.mjs",
+        "sha256": "20A082E1B2D37D5DCE23FE225663EE2181B48642C1C4261789305FC20435712A",
+        "mtime": "2026-12-27T15:21:10.9377238+08:00",
+        "bytes": 21504
+      },
+      {
+        "path": "src/services/recall-service.mjs",
+        "sha256": "A54E08FE85B6BA47A3DAB34AE2FABD85FF1ADF9FFBC23D1D39DBA7B741BE33FA",
+        "mtime": "2026-12-27T15:21:17.7931882+08:00",
+        "bytes": 30613
+      },
+      {
+        "path": "src/services/sensitive-card.mjs",
+        "sha256": "A4D0326B80EFF6D409AA847BDEBEB9FA84873E656857FF4E75C63CA22ACA2562",
+        "mtime": "2026-12-27T15:47:50.7549493+08:00",
+        "bytes": 55122
+      },
+      {
+        "path": "src/services/write-service.mjs",
+        "sha256": "AE9BFE3F7E279B09A970BB6684CFA2351D9F8DF16D5D76B7F6CD9250A2A7C4ED",
+        "mtime": "2026-12-27T15:47:10.6880701+08:00",
+        "bytes": 59207
+      },
+      {
+        "path": "src/storage/repository.mjs",
+        "sha256": "1247B30FD103AE946BC97B527162B63BC3F6D58802FF87313E4901561FABD3C0",
+        "mtime": "2026-12-27T14:42:15.3033606+08:00",
+        "bytes": 39845
+      },
+      {
+        "path": "src/storage/sqlite.mjs",
+        "sha256": "458530E4128954A95446FD831AB7F72954DAFB1EEE2955C154DE7A611E0347AC",
+        "mtime": "2026-12-27T14:15:49.2350092+08:00",
+        "bytes": 4694
+      },
+      {
+        "path": "test/bug-hunt-round2.test.mjs",
+        "sha256": "B765580CDF7C4BA5D64BA39A9091ACA0070677FF2181CF3005E280F731FBD4B3",
+        "mtime": "2026-12-27T14:38:08.6186957+08:00",
+        "bytes": 6526
+      },
+      {
+        "path": "test/bug-hunt-round3.test.mjs",
+        "sha256": "73BC515023F5DF5A3350C54D8D36C1C852565526CD782DB84E8E1F71A75F41D4",
+        "mtime": "2026-12-27T15:14:42.1929203+08:00",
+        "bytes": 6337
+      },
+      {
+        "path": "test/bug-hunt-round4.test.mjs",
+        "sha256": "7482C79583282A9127620685CDC78ABD02F00A1D0CBBC54A1E397356F22D6948",
+        "mtime": "2026-12-27T15:51:46.9547445+08:00",
+        "bytes": 13455
+      },
+      {
+        "path": "test/confidence.test.mjs",
+        "sha256": "561960755E8931C961B730EFAE82326508E71B0284D1159284978DC82996B030",
+        "mtime": "2026-12-27T14:40:34.4542890+08:00",
+        "bytes": 33850
+      },
+      {
+        "path": "test/contract.test.mjs",
+        "sha256": "4B874047E1779C08B2E7DD953C0925A1761653E90108C724E44F499945B6CFD1",
+        "mtime": "2026-12-27T13:59:09.5869776+08:00",
+        "bytes": 29110
+      },
+      {
+        "path": "test/control-service.test.mjs",
+        "sha256": "D8104C254BFE131EF98931A634902F661D8168EE09E36D268A2AAA37559294F9",
+        "mtime": "2026-12-27T15:33:48.0646198+08:00",
+        "bytes": 47279
+      },
+      {
+        "path": "test/curiosity-decay.test.mjs",
+        "sha256": "D77ACCA407978403EB505755126FFDA675896B95BD8C62D48DF5C6C5839BE5C5",
+        "mtime": "2026-12-27T16:06:52.8576923+08:00",
+        "bytes": 28732
+      },
+      {
+        "path": "test/encounter.test.mjs",
+        "sha256": "B46607F8E259E2506D413A5F646AF59EFCFFEB3F2DEE74C4DD9685D05A7BAD56",
+        "mtime": "2026-12-27T14:45:17.2488309+08:00",
+        "bytes": 17566
+      },
+      {
+        "path": "test/idempotency.test.mjs",
+        "sha256": "F90968FF2704603957F2CC3AD9C934F594548A4DA48D0F71A64F1F904289A9CD",
+        "mtime": "2026-12-27T14:46:55.3308657+08:00",
+        "bytes": 14236
+      },
+      {
+        "path": "test/isolation.test.mjs",
+        "sha256": "8C7830E221E8CF5D3A5ACB86A00BB33DD96F8A6FC47328E0E104BEBA2447A636",
+        "mtime": "2026-12-27T16:06:07.5894458+08:00",
+        "bytes": 11823
+      },
+      {
+        "path": "test/lifecycle.test.mjs",
+        "sha256": "C7A5A981F865EBB967AE34AF6DF7834AEAE34EB75869B3FA0C7E32FC9C870365",
+        "mtime": "2026-12-27T14:45:12.3258123+08:00",
+        "bytes": 33831
+      },
+      {
+        "path": "test/m1-exit.e2e.test.mjs",
+        "sha256": "76F51FF3AE8CD2FA75FDC1A4D256FA3BBFC71F265411B861BB98156722579807",
+        "mtime": "2026-12-27T16:06:41.3811490+08:00",
+        "bytes": 37068
+      },
+      {
+        "path": "test/projection-wiring.test.mjs",
+        "sha256": "26D02BCEB40BF63175572559B35B2865EA282E245F12AB8BB7639822FB2C1D89",
+        "mtime": "2026-12-27T15:22:26.3273758+08:00",
+        "bytes": 10695
+      },
+      {
+        "path": "test/projection.test.mjs",
+        "sha256": "560A37DAF35BA04BB2D82F342B702FA24DBF14371261F61E10D560D5438689E9",
+        "mtime": "2026-12-27T15:21:30.5898716+08:00",
+        "bytes": 15618
+      },
+      {
+        "path": "test/provider-handle.test.mjs",
+        "sha256": "2F922A98913700CEC7D6938821FB6B44EC0BE7F6384FA427EB8D71FAB2D901F7",
+        "mtime": "2026-12-27T15:22:34.0723430+08:00",
+        "bytes": 32121
+      },
+      {
+        "path": "test/provider-recall-wiring.test.mjs",
+        "sha256": "55466B1A7A603891127F46DF01E11425D479E10119F699A33A518D4834B53450",
+        "mtime": "2026-12-27T15:06:52.0716462+08:00",
+        "bytes": 6134
+      },
+      {
+        "path": "test/provider-session-gate.test.mjs",
+        "sha256": "779DFF1C60A6A67103DB2CA666D87D3AD0A8CCDD488628CC42C76614E5EE0F70",
+        "mtime": "2026-12-27T15:05:08.8938459+08:00",
+        "bytes": 13405
+      },
+      {
+        "path": "test/recall.test.mjs",
+        "sha256": "1F1A03A82B6E3E82A8A24600099DEE146CF1E3669EDFB27C1AEC4BF85D86FCBB",
+        "mtime": "2026-12-27T15:06:56.5532859+08:00",
+        "bytes": 28192
+      },
+      {
+        "path": "test/repository.test.mjs",
+        "sha256": "AF1F0C0241880D8BD4CA82E651F5222B99E9876AECA4CBA64A71A5B8CDCC1C8C",
+        "mtime": "2026-12-27T14:42:58.4096603+08:00",
+        "bytes": 41219
+      },
+      {
+        "path": "test/schema.test.mjs",
+        "sha256": "38B876582F14AE6F630A2CA92ADF93EC8388A36D8E0B546E6D2386BB9BA24A45",
+        "mtime": "2026-12-27T14:16:56.0927377+08:00",
+        "bytes": 38255
+      },
+      {
+        "path": "test/sensitive-card-integration.test.mjs",
+        "sha256": "E8430674E2F87239D4AB291BB7E8E189766BA279DF04FF4E8104CE5EF440AA07",
+        "mtime": "2026-12-27T15:50:43.5791345+08:00",
+        "bytes": 45145
+      },
+      {
+        "path": "test/sensitive-card.test.mjs",
+        "sha256": "837642DD0324B22CA5D33B2B435F67157A9D5F5FA8B42A8861C3BC20663FE5EB",
+        "mtime": "2026-12-27T15:43:29.2785380+08:00",
+        "bytes": 38468
+      },
+      {
+        "path": "test/write-gates.test.mjs",
+        "sha256": "C906269BAD6E8BF22C1E80B97599D1E8317E8F3A2A968795393D1D3A24409D0B",
+        "mtime": "2026-12-27T14:44:19.9761636+08:00",
+        "bytes": 8438
+      },
+      {
+        "path": "test/write-service.test.mjs",
+        "sha256": "B44D26F0FCA1D739AF08258B7A8ECB541E2C203592F0B9BE12D7F0B23A76EA3F",
+        "mtime": "2026-12-27T15:32:52.8417761+08:00",
+        "bytes": 55659
+      },
+      {
+        "path": "migrations/001_initial.sql",
+        "sha256": "FCEECBFCA3D331081A586E06DFBFDD22BFC7F1E566D7B1D0D90D1EDF7BBB98F5",
+        "mtime": "2026-12-27T14:16:56.0742087+08:00",
+        "bytes": 16637
+      },
+      {
+        "path": "fixtures/contract-vector.json",
+        "sha256": "E1C09A9C5953A7CE34F46C142EFA1A03DDF9B40DE9BB8860BE2A5667BEF3BB7B",
+        "mtime": "2026-12-27T13:52:38.7419957+08:00",
+        "bytes": 1090
+      },
+      {
+        "path": "fixtures/provider-recall-fixture.mjs",
+        "sha256": "6E9669F633BBF6D9782173600C5FB81044D2F93C8C3C012287EDEACA2F13DA3D",
+        "mtime": "2026-12-27T15:05:11.7952907+08:00",
+        "bytes": 1014
+      },
+      {
+        "path": "scripts/m1-exit-harness.mjs",
+        "sha256": "7DFAE4D9E7124C5CE0D71FC35288F9A5061AD7CDF8831FD19E0A186AC2EE478E",
+        "mtime": "2026-12-27T16:05:44.6974131+08:00",
+        "bytes": 3575
+      },
+      {
+        "path": "scripts/probe-contract.mjs",
+        "sha256": "0945FE2ADA93CA266A905295C084631CA6AFD741F0933BD93B3A6D58621B635B",
+        "mtime": "2026-12-27T13:59:12.3542364+08:00",
+        "bytes": 2975
+      },
+      {
+        "path": "package.json",
+        "sha256": "8A61915DFB48BDCE6304DBAF8D0ED412D7AB3DDAF4DE5C758FC8DD7FAC7AC72A",
+        "mtime": "2026-12-27T14:15:49.2159848+08:00",
+        "bytes": 825
+      }
+    ]
+  },
+  "runs": {
+    "npmTest": {
+      "command": "npm test",
+      "cwd": "fish-memory-m0-sandbox",
+      "exitCode": 0,
+      "wallMs": 3637,
+      "tests": 361,
+      "pass": 361,
+      "fail": 0,
+      "skipped": 0,
+      "durationMs": 2893.8412,
+      "note": "C1-closed final; includes 18 M15-01 tests + 1 committed exit e2e; earlier baselines 331/340/342."
+    },
+    "isolatedProviderProbe": {
+      "command": "node .isolated/probe-memory-provider.mjs",
+      "exitCode": 0,
+      "wallMs": 391,
+      "summary": {
+        "ok": true,
+        "trueCompatibleProvider": true,
+        "beforeConfirm": {
+          "backend": "native",
+          "connected": false,
+          "requests": 1
+        },
+        "afterConfirm": {
+          "backend": "m0-fake",
+          "connected": true,
+          "paused": false,
+          "providers": 1
+        },
+        "transfer": [
+          "backup",
+          "stage",
+          "activate"
+        ],
+        "snapshotCount": 0,
+        "preContext": {
+          "channelId": "owner:desk",
+          "projectionVersion": 1
+        },
+        "bindCalls": [
+          {
+            "sessionId": "session-m0-probe",
+            "channelId": "owner:desk",
+            "hasProjection": true,
+            "projectionVersion": 1
+          }
+        ]
+      },
+      "note": "M0-level real fish memory-provider probe; synthetic root inside .isolated; zero snapshots (no real memory data)."
+    },
+    "isolatedDshE2e": {
+      "command": "pwsh .isolated/run-e2e.ps1",
+      "exitCode": 0,
+      "wallMs": 2266,
+      "finalText": "M0_FAKE_OK",
+      "reportOk": true,
+      "report": {
+        "ok": true,
+        "path": "real DSH headless + real registerMemoryProvider + registered provider plugin via Cordis inject",
+        "protocol": "dsh.memory-integration",
+        "beforeConfirm": {
+          "backend": "native",
+          "connected": false,
+          "requests": 1
+        },
+        "enabledAfterRequest": false,
+        "requestIdShape": {
+          "hasRequestId": true
+        },
+        "afterConfirm": {
+          "backend": "m0-e2e-fake",
+          "connected": true,
+          "paused": false,
+          "providers": 1
+        },
+        "transfer": [
+          "backup",
+          "stage",
+          "activate"
+        ],
+        "snapshotCount": 0,
+        "sessions": [
+          {
+            "id": "session-m0-e2e",
+            "channelId": "owner:desk"
+          }
+        ],
+        "preContext": {
+          "channelId": "owner:desk",
+          "projectionVersion": 1
+        },
+        "bindCalls": [
+          {
+            "sessionId": "session-m0-e2e",
+            "channelId": "owner:desk",
+            "hasProjection": true,
+            "projectionVersion": 1
+          }
+        ]
+      },
+      "note": "real DSH headless + real fish registerMemoryProvider + fake M0 provider plugin via Cordis inject. NOT the M1 createFishMemoryProvider and NOT a real prompt injection test; only M0-level evidence."
+    },
+    "importFish": {
+      "command": "node .isolated/import-fish.mjs <fish lib>",
+      "exitCode": 0,
+      "wallMs": 370,
+      "versions": "1.3.5; index.inject=sessionController,tools,webServer,connection"
+    },
+    "probeContract": {
+      "command": "node scripts/probe-contract.mjs",
+      "exitCode": 0,
+      "wallMs": 65,
+      "compatibleProvider": true,
+      "capabilities": 12
+    },
+    "round1Repro": {
+      "command": "node design/bug-hunt-m1-round1-repro.mjs",
+      "exitCode": 1,
+      "wallMs": 143,
+      "note": "GATE_PENDING: old round1 behavior probe is stale; it expects createEncounter to accept a noveltySignal extra field. Current (correct after round1 fix) code throws INVALID for that field, so the old script stops. Not a current acceptance assertion failure.",
+      "lastError": "createEncounter: noveltySignal has unknown field \"extra\""
+    },
+    "testIsolated": {
+      "command": "npm run test:isolated",
+      "exitCode": 1,
+      "wallMs": 609,
+      "tests": 24,
+      "pass": 0,
+      "fail": 24,
+      "error": "spawn EPERM (Node test-runner per-file child process; sandbox limitation documented in README)",
+      "note": "environment limitation, not an assertion failure; npm test (isolation none) is the required runnable full suite and is 342/342."
+    },
+    "gateExitReplay": {
+      "command": "node %TEMP%/m1-gate-replay.mjs",
+      "exitCode": 0,
+      "wallMs": 338,
+      "checks": 19,
+      "allOk": true,
+      "at": "2026-12-27T08:10:47.154Z",
+      "scope": "isolated os.tmpdir() SQLite file; real Repository + createFishMemoryProvider + fake fish service (real fish contract loaded)",
+      "note": "gate-lead ad-hoc probe re-run after C1 closure; 19/19 PASS; now superseded as evidence by committed test/m1-exit.e2e.test.mjs."
+    },
+    "crossOwnerReplayProbe": {
+      "command": "node %TEMP%/m1-gate-cross-owner-probe.mjs",
+      "beforeFix": {
+        "exitCode": 0,
+        "observed": {
+          "ownerBOk": true,
+          "replayed": true,
+          "recordId": "record_x8",
+          "cardOwner": "owner-A",
+          "recordGist": "她最近焦虑失眠，情绪低落"
+        },
+        "note": "confirmed blocker during gate; reported to lead; fixed by builder"
+      },
+      "afterFix": {
+        "exitCode": 0,
+        "wallMs": 196,
+        "ownerAAccept": {
+          "ok": true,
+          "status": "accepted",
+          "recordId": "record_x8",
+          "replayed": false
+        },
+        "ownerBSameOpKey": {
+          "ok": false,
+          "code": "NOT_OWNER",
+          "detail": "sensitive card belongs to another owner"
+        },
+        "ownerBListCount": 0,
+        "ownerBDirectGet": {
+          "ok": false,
+          "code": "INVALID"
+        },
+        "repoRecords": 1
+      },
+      "note": "same provider, two ownerIds, same sessionId=desk-1. After fix B is rejected before idempotency and no gist/herWords hydration; regression test: sensitive-card-integration \"gate-blocker regression: same sessionId + same opKey …\"."
+    },
+    "committedE2e": {
+      "command": "node --test --test-concurrency=1 --test-isolation=none --test-reporter=tap test/m1-exit.e2e.test.mjs",
+      "exitCode": 0,
+      "wallMs": 447,
+      "tests": 1,
+      "pass": 1,
+      "fail": 0,
+      "testName": "M1-09-C1 exit e2e",
+      "lineCount": 848,
+      "assertCount": 337,
+      "harness": "scripts/m1-exit-harness.mjs",
+      "coverage19": "see c1Review.coverage19 (19/19 mapped)",
+      "note": "one committed test; real file SQLite Repository under os.tmpdir + real createFishMemoryProvider/handle, no recallPort injection; descriptor is contract-shaped local fake; no real DSH/fish profile."
+    }
+  },
+  "testCounts": {
+    "total": 361,
+    "pass": 361,
+    "fail": 0,
+    "skipped": 0
+  },
+  "testFiles": [
+    {
+      "file": "test/bug-hunt-round2.test.mjs",
+      "tests": 5,
+      "pass": 5,
+      "fail": 0,
+      "exitCode": 0,
+      "wallMs": 168
+    },
+    {
+      "file": "test/bug-hunt-round3.test.mjs",
+      "tests": 5,
+      "pass": 5,
+      "fail": 0,
+      "exitCode": 0,
+      "wallMs": 207
+    },
+    {
+      "file": "test/bug-hunt-round4.test.mjs",
+      "tests": 5,
+      "pass": 5,
+      "fail": 0,
+      "exitCode": 0,
+      "wallMs": 273
+    },
+    {
+      "file": "test/confidence.test.mjs",
+      "tests": 35,
+      "pass": 35,
+      "fail": 0,
+      "exitCode": 0,
+      "wallMs": 104
+    },
+    {
+      "file": "test/contract.test.mjs",
+      "tests": 15,
+      "pass": 15,
+      "fail": 0,
+      "exitCode": 0,
+      "wallMs": 140
+    },
+    {
+      "file": "test/control-service.test.mjs",
+      "tests": 10,
+      "pass": 10,
+      "fail": 0,
+      "exitCode": 0,
+      "wallMs": 291
+    },
+    {
+      "file": "test/curiosity-decay.test.mjs",
+      "tests": 18,
+      "pass": 18,
+      "fail": 0,
+      "exitCode": 0,
+      "wallMs": 960
+    },
+    {
+      "file": "test/encounter.test.mjs",
+      "tests": 25,
+      "pass": 25,
+      "fail": 0,
+      "exitCode": 0,
+      "wallMs": 84
+    },
+    {
+      "file": "test/idempotency.test.mjs",
+      "tests": 18,
+      "pass": 18,
+      "fail": 0,
+      "exitCode": 0,
+      "wallMs": 76
+    },
+    {
+      "file": "test/isolation.test.mjs",
+      "tests": 6,
+      "pass": 6,
+      "fail": 0,
+      "exitCode": 0,
+      "wallMs": 72
+    },
+    {
+      "file": "test/lifecycle.test.mjs",
+      "tests": 52,
+      "pass": 52,
+      "fail": 0,
+      "exitCode": 0,
+      "wallMs": 80
+    },
+    {
+      "file": "test/m1-exit.e2e.test.mjs",
+      "tests": 1,
+      "pass": 1,
+      "fail": 0,
+      "exitCode": 0,
+      "wallMs": 293
+    },
+    {
+      "file": "test/projection-wiring.test.mjs",
+      "tests": 5,
+      "pass": 5,
+      "fail": 0,
+      "exitCode": 0,
+      "wallMs": 116
+    },
+    {
+      "file": "test/projection.test.mjs",
+      "tests": 10,
+      "pass": 10,
+      "fail": 0,
+      "exitCode": 0,
+      "wallMs": 75
+    },
+    {
+      "file": "test/provider-handle.test.mjs",
+      "tests": 14,
+      "pass": 14,
+      "fail": 0,
+      "exitCode": 0,
+      "wallMs": 144
+    },
+    {
+      "file": "test/provider-recall-wiring.test.mjs",
+      "tests": 2,
+      "pass": 2,
+      "fail": 0,
+      "exitCode": 0,
+      "wallMs": 110
+    },
+    {
+      "file": "test/provider-session-gate.test.mjs",
+      "tests": 9,
+      "pass": 9,
+      "fail": 0,
+      "exitCode": 0,
+      "wallMs": 62
+    },
+    {
+      "file": "test/recall.test.mjs",
+      "tests": 14,
+      "pass": 14,
+      "fail": 0,
+      "exitCode": 0,
+      "wallMs": 160
+    },
+    {
+      "file": "test/repository.test.mjs",
+      "tests": 15,
+      "pass": 15,
+      "fail": 0,
+      "exitCode": 0,
+      "wallMs": 952
+    },
+    {
+      "file": "test/schema.test.mjs",
+      "tests": 17,
+      "pass": 17,
+      "fail": 0,
+      "exitCode": 0,
+      "wallMs": 787
+    },
+    {
+      "file": "test/sensitive-card-integration.test.mjs",
+      "tests": 13,
+      "pass": 13,
+      "fail": 0,
+      "exitCode": 0,
+      "wallMs": 378
+    },
+    {
+      "file": "test/sensitive-card.test.mjs",
+      "tests": 20,
+      "pass": 20,
+      "fail": 0,
+      "exitCode": 0,
+      "wallMs": 177
+    },
+    {
+      "file": "test/write-gates.test.mjs",
+      "tests": 19,
+      "pass": 19,
+      "fail": 0,
+      "exitCode": 0,
+      "wallMs": 72
+    },
+    {
+      "file": "test/write-service.test.mjs",
+      "tests": 28,
+      "pass": 28,
+      "fail": 0,
+      "exitCode": 0,
+      "wallMs": 128
+    }
+  ],
+  "criticalAcceptance": [
+    {
+      "id": "CA1",
+      "claim": "50 次 recall / projection 不改 lastTouchedAt、touchCount、curiosityState（且不改 record 整行/touch/audit/meta）",
+      "verified": true,
+      "evidence": [
+        "test/recall.test.mjs:378-422 (50 recalls incl. dormant strong cue and read; deepEqual records before, three fields, touches/audits/meta)",
+        "test/projection.test.mjs:363-432 (50 projections; clues>=50; all records/touches/audits unchanged)",
+        "test/projection-wiring.test.mjs:253-294 (50 real handle.internal.projectForStep; records/touches/audits/meta deep equal)",
+        "test/provider-handle.test.mjs:677-706 (50 handle.recall real hits; before/after record deep equal)",
+        "adHocReplay check: 50 recalls + 50 real projections changed no record row / touch / audit / meta"
+      ]
+    },
+    {
+      "id": "CA2",
+      "claim": "owner:desk gate：非 owner 频道/ledger 行/伪造 context/停用/暂停/不在 sessions/release/dispose 均 fail-closed",
+      "verified": true,
+      "evidence": [
+        "test/provider-session-gate.test.mjs:96-130 (only owner:desk binds; group/private/session/other owner fail)",
+        "test/provider-session-gate.test.mjs:198-244 (every authorize re-checks enabled/paused/ledger/context/ownership; throws fail-closed)",
+        "test/provider-handle.test.mjs:258-313 (ledger beats spoofed context, 4 non-desk channels NOT_OWNER)",
+        "test/recall.test.mjs:265-… (auth → NOT_OWNER empty; no store read)",
+        "test/projection-wiring.test.mjs:221-251 (projection production path gated; release denied)",
+        "adHocReplay check 1 (group ledgers + spoofed context -> NOT_OWNER / empty hits)"
+      ]
+    },
+    {
+      "id": "CA3",
+      "claim": "暂停后 recall/read 不可见（仍可 list/why，不是删除、不算 touch）；删除后 tombstone 生效且 read/recall/list/why 不可见；撤回保留 why 链但不可见",
+      "verified": true,
+      "evidence": [
+        "test/control-service.test.mjs:318-392 (pause: fields unchanged, 0 touch, recall hits [], read null, list/get/why still ok, resume restores)",
+        "test/control-service.test.mjs:394-456 (delete: tombstone, read null, recall 0, list excluded, why INVALID; retract keeps why chain)",
+        "test/control-service.test.mjs:955-1048 (provider handle path: pause/DNM/global pause/delete drive handle.recall/read)",
+        "adHocReplay checks pause/DNM/global pause/delete + restart (pause state persists, deleted tombstone persists)"
+      ]
+    },
+    {
+      "id": "CA4",
+      "claim": "敏感卡 pending 不落库（0 record/0 Appraisal/0 touch，recall 不可见）；accept 经原 write gate 写 record 后 recall/read 可读；重启后 pending 仍 pending",
+      "verified": true,
+      "evidence": [
+        "test/sensitive-card-integration.test.mjs:146-238 (pending: findRecords/findAppraisals/findTouches 0, recall 0; accept path tested in control test)",
+        "test/sensitive-card-integration.test.mjs:244-330 (pending opKey occupancy, STALE, [] cannot clear sensitive text)",
+        "test/sensitive-card-integration.test.mjs:663-… (provider handle.write→pending→control list→accept→handle.recall hit)",
+        "test/sensitive-card-integration.test.mjs:578-… (restart pending still pending; accept writes)",
+        "adHocReplay checks: sensitive pending 0 record + control list pending; accept 1 record + recall/read hit; restart accepted visible"
+      ]
+    },
+    {
+      "id": "CA5",
+      "claim": "C1 committed M1 exit e2e exists, is real Repository/provider (file SQLite) and covers all 19 gate replay checks; not self-proving",
+      "verified": true,
+      "evidence": [
+        "test/m1-exit.e2e.test.mjs:1-848; standalone exit 0 (447ms); 337 assert statements; scripts/m1-exit-harness.mjs",
+        "c1Review.coverage19 maps all 19 replay checks to e2e line ranges; no recallPort injection"
+      ]
+    }
+  ],
+  "adHocReplay": {
+    "at": "2026-12-27T08:10:47.154Z",
+    "node": "v24.22.2",
+    "scope": "isolated os.tmpdir() SQLite file; real Repository + createFishMemoryProvider + fake fish service (real fish contract loaded)",
+    "ok": true,
+    "checks": 19,
+    "results": [
+      {
+        "name": "owner:desk gate denies group ledger row and a spoofed desk context",
+        "ok": true,
+        "detail": "NOT_OWNER / empty hits"
+      },
+      {
+        "name": "open_question then recall before any MemoryRecord",
+        "ok": true,
+        "detail": "questions=1 gaps=[]"
+      },
+      {
+        "name": "appraise_and_commit writes a real Repository MemoryRecord",
+        "ok": true,
+        "detail": "recordId=record_g6 confidence=0.3 state=provisional"
+      },
+      {
+        "name": "same opKey appraise replays without a second record",
+        "ok": true,
+        "detail": "recordId=record_g6"
+      },
+      {
+        "name": "recall hits + files include the committed record",
+        "ok": true,
+        "detail": "hits=1 files=1"
+      },
+      {
+        "name": "real recall -> handle.internal.projectForStep returns marked clues and same-turn dedupe empties",
+        "ok": true,
+        "detail": "clues=2"
+      },
+      {
+        "name": "control list + whyRemembered exposes question -> appraisal -> record chain",
+        "ok": true,
+        "detail": "chainKinds=question,appraisal,record"
+      },
+      {
+        "name": "pause hides recall/read (still in control list); resume restores",
+        "ok": true,
+        "detail": "recordId=record_g6"
+      },
+      {
+        "name": "DoNotMention add filters recall/read without delete; revoke restores",
+        "ok": true,
+        "detail": "dnmId=dnm_g10"
+      },
+      {
+        "name": "global pause blocks auto recall/write without consuming opKey; control plane still lists",
+        "ok": true,
+        "detail": "recall NOT_OWNER, idempotency row null"
+      },
+      {
+        "name": "record_anchor through provider writes entry=anchor and whyRemembered shows anchor provenance",
+        "ok": true,
+        "detail": "anchorId=record_g15"
+      },
+      {
+        "name": "50 recalls + 50 real handle.internal.projectForStep calls change no record row / touch / audit / meta",
+        "ok": true,
+        "detail": "lastTouchedAt / touchCount / curiosityState identical for every record"
+      },
+      {
+        "name": "sensitive appraise returns a pending card and writes no record/Appraisal; recall sees nothing; control lists the pending card",
+        "ok": true,
+        "detail": "cardId=scard_g20"
+      },
+      {
+        "name": "sensitive card accept writes the record, and recall/read can see it",
+        "ok": true,
+        "detail": "recordId=record_g24"
+      },
+      {
+        "name": "pre-restart: second record paused, third record tombstoned; pending state is durable via fm_meta",
+        "ok": true,
+        "detail": "paused=record_g39 deleted=record_g32"
+      },
+      {
+        "name": "restart (same file DB, new Repository/provider): record + accepted sensitive record + anchor readable; deleted record absent/tombstoned; whyRemembered intact",
+        "ok": true,
+        "detail": "records=4"
+      },
+      {
+        "name": "pause state persists across restart (hidden while paused, resume brings it back)",
+        "ok": true,
+        "detail": "pausedRecord=record_g39"
+      },
+      {
+        "name": "projectForStep still injects a real clue after restart",
+        "ok": true,
+        "detail": "clues=2"
+      },
+      {
+        "name": "anchor is visible through control and deletable (tombstone) after restart",
+        "ok": true,
+        "detail": "anchorId=record_g15"
+      }
+    ],
+    "evidenceFile": "%TEMP%/m1-gate-replay-output-postc1.txt",
+    "note": "gate-lead ad-hoc; now superseded by committed test/m1-exit.e2e.test.mjs; see c1Review."
+  },
+  "history": [
+    {
+      "stage": "baseline",
+      "tests": 331,
+      "pass": 331,
+      "fail": 0,
+      "note": "npm test at gate start: 331/331; layout pre-round4; then gate replay found provider-level sensitive accept UNAVAILABLE (pending opKey receipt reused by commit), reported to lead/builder; fixed."
+    },
+    {
+      "stage": "round4 fixes (first re-freeze)",
+      "tests": 340,
+      "pass": 340,
+      "fail": 0,
+      "note": "bug-hunter round4 4 findings + 2 bypasses fixed/tested (R4-F1…F4, pending opKey, [] override); npm test 340/340; then F5 cross-owner same-opKey replay found."
+    },
+    {
+      "stage": "final re-freeze after F5",
+      "tests": 342,
+      "pass": 342,
+      "fail": 0,
+      "note": "F5 fixed (ownerId in opKey payload + pre-idempotency owner precheck + owner-filtered hydrate), round4 5/5 + sensitive-integration 13 tests; final npm test 342/342, exit 0."
+    },
+    {
+      "stage": "C1 closure + M15-01 in tree (final re-freeze 2)",
+      "tests": 361,
+      "pass": 361,
+      "fail": 0,
+      "note": "lead added committed test/m1-exit.e2e.test.mjs (1 test, 337 assertions, 19/19 gate replay coverage), scripts/m1-exit-harness.mjs, src/services/curiosity-decay.mjs + test/curiosity-decay.test.mjs (18 tests). npm test 361/361 exit 0; gate lead re-read e2e and reran e2e alone + ad hoc replay (19/19) + isolated checks; C1 closed => M1-09 PASS. M15-01 not assessed for its own gate."
+    }
+  ],
+  "gaps": [
+    {
+      "id": "B1",
+      "severity": "scope boundary (not a gate blocker)",
+      "title": "真实 DSH/fish 宿主接入未验证；M0 gate 仍未过",
+      "detail": "真实注册/设置页确认/真实 prompt 消费 projectForStep/默认 native 的 committed 断言仍未验证。.isolated/run-e2e.ps1 是 M0 级 fake-provider 证据（exit 0, M0_FAKE_OK），不能当 M1 实机接入。不得宣称实机接入/灰度；真实接入另行过 M0 gate。",
+      "evidence": ".isolated/e2e-report.json; .isolated/REPORT.md"
+    },
+    {
+      "id": "B2",
+      "severity": "known non-blocking residue",
+      "title": "旧证据漂移与沙箱测试模式",
+      "detail": "design/bug-hunt-m1-round1-repro.mjs exit 1 (143ms) 是旧行为旧脚本（now-correct INVALID on unknown noveltySignal）；npm run test:isolated exit 1 (609ms, 24/24 spawn EPERM: sandbox Node runner child-process limit). 环境/旧证据，不是当前断言失败；npm test (isolation none) 361/361。",
+      "evidence": "report §1 table"
+    }
+  ],
+  "artefacts": [
+    "design/m1-gate-report.md",
+    "design/m1-acceptance-matrix.csv",
+    "design/m1-gate-evidence.json"
+  ],
+  "c1Review": {
+    "committedTest": "test/m1-exit.e2e.test.mjs",
+    "harness": "scripts/m1-exit-harness.mjs",
+    "reviewedAt": "2026-12-27T16:10:10.4156676+08:00",
+    "standalone": {
+      "exitCode": 0,
+      "wallMs": 447,
+      "tests": 1,
+      "pass": 1,
+      "assertionCount": 337,
+      "lineCount": 848
+    },
+    "fullSuite": {
+      "exitCode": 0,
+      "tests": 361,
+      "pass": 361
+    },
+    "whatIsReal": [
+      "new Repository(databasePath) over a temp file SQLite under os.tmpdir(); `statSync` asserts real file; after close reopen the SAME file with new Repository + provider.",
+      "createFishMemoryProvider({ repository, now, newId }) and provider.registerConsumer(makeExitDescriptor()); handle.submit/bind/recall/read/write/control are the real code paths.",
+      "no recallPort is injected → handle.recall/read lazily load the real recall-service; real projectForStep returns real recall projection.",
+      "337 assert statements; direct canonical queries: findRecords/findAppraisals/findRecordEvidence/listEvidenceForRecord/findTouches/findAudits/listMeta/getTombstone/listSensitiveCards/whyRemembered, plus handle return fields; not just local copies.",
+      "after restart, idempotency replay returns replayed:true with same recordId and no new record; paused/deleted/tombstone/pending-card state checked in persisted DB."
+    ],
+    "stubBoundary": [
+      "The fish descriptor in scripts/m1-exit-harness.mjs is a local contract-shaped fake (5 ledger rows, ownerId m1-exit-e2e-owner). It is NOT a real fish registration and does not exercise settings/owner confirm UI.",
+      "Evidence for the evidence-chain case is inserted via Repository (insertInquiry/insertEvidence) because M1 has no begin_inquiry/provider evidence write; this is documented fixture setup, not a result stub.",
+      "No real DSH/fish host; no real prompt consumer of projectForStep; default backend remains only the .isolated M0 e2e report evidence. M0-05…09 still open."
+    ],
+    "selfProofAssessment": "NOT self-proving: no stub for recall/write/project/Repository; assertions read persisted canonical rows after each action and again after reopening the same SQLite file. The only fake is the fish descriptor boundary. Scope remains isolated implementation, NOT real-host gate.",
+    "coverage19": [
+      {
+        "n": 1,
+        "gateCheck": "owner:desk gate denies group ledger row and a spoofed desk context",
+        "committedE2eLines": "test/m1-exit.e2e.test.mjs:78-93",
+        "covered": true
+      },
+      {
+        "n": 2,
+        "gateCheck": "open_question then recall before any MemoryRecord",
+        "committedE2eLines": "test/m1-exit.e2e.test.mjs:94-133",
+        "covered": true
+      },
+      {
+        "n": 3,
+        "gateCheck": "appraise_and_commit writes a real Repository MemoryRecord",
+        "committedE2eLines": "test/m1-exit.e2e.test.mjs:177-228",
+        "covered": true
+      },
+      {
+        "n": 4,
+        "gateCheck": "same opKey appraise replays without a second record",
+        "committedE2eLines": "test/m1-exit.e2e.test.mjs:229-242",
+        "covered": true
+      },
+      {
+        "n": 5,
+        "gateCheck": "recall hits + files include the committed record",
+        "committedE2eLines": "test/m1-exit.e2e.test.mjs:243-272",
+        "covered": true
+      },
+      {
+        "n": 6,
+        "gateCheck": "real recall -> handle.internal.projectForStep returns marked clues and same-turn dedupe empties",
+        "committedE2eLines": "test/m1-exit.e2e.test.mjs:273-335",
+        "covered": true
+      },
+      {
+        "n": 7,
+        "gateCheck": "control list + whyRemembered exposes question -> appraisal -> record chain",
+        "committedE2eLines": "test/m1-exit.e2e.test.mjs:336-361",
+        "covered": true
+      },
+      {
+        "n": 8,
+        "gateCheck": "pause hides recall/read (still in control list); resume restores",
+        "committedE2eLines": "test/m1-exit.e2e.test.mjs:362-390",
+        "covered": true
+      },
+      {
+        "n": 9,
+        "gateCheck": "DoNotMention add filters recall/read without delete; revoke restores",
+        "committedE2eLines": "test/m1-exit.e2e.test.mjs:391-419",
+        "covered": true
+      },
+      {
+        "n": 10,
+        "gateCheck": "global pause blocks auto recall/write without consuming opKey; control plane still lists",
+        "committedE2eLines": "test/m1-exit.e2e.test.mjs:420-466",
+        "covered": true
+      },
+      {
+        "n": 11,
+        "gateCheck": "record_anchor through provider writes entry=anchor and whyRemembered shows anchor provenance",
+        "committedE2eLines": "test/m1-exit.e2e.test.mjs:467-502",
+        "covered": true
+      },
+      {
+        "n": 12,
+        "gateCheck": "50 recalls + 50 real handle.internal.projectForStep calls change no record row / touch / audit / meta",
+        "committedE2eLines": "test/m1-exit.e2e.test.mjs:503-534",
+        "covered": true
+      },
+      {
+        "n": 13,
+        "gateCheck": "sensitive appraise returns a pending card and writes no record/Appraisal; recall sees nothing; control lists the pending card",
+        "committedE2eLines": "test/m1-exit.e2e.test.mjs:535-584",
+        "covered": true
+      },
+      {
+        "n": 14,
+        "gateCheck": "sensitive card accept writes the record, and recall/read can see it",
+        "committedE2eLines": "test/m1-exit.e2e.test.mjs:585-650",
+        "covered": true
+      },
+      {
+        "n": 15,
+        "gateCheck": "pre-restart: second record paused, third record tombstoned; pending state is durable via fm_meta",
+        "committedE2eLines": "test/m1-exit.e2e.test.mjs:651-721",
+        "covered": true
+      },
+      {
+        "n": 16,
+        "gateCheck": "restart (same file DB, new Repository/provider): record + accepted sensitive record + anchor readable; deleted record absent/tombstoned; whyRemembered intact",
+        "committedE2eLines": "test/m1-exit.e2e.test.mjs:722-738",
+        "covered": true
+      },
+      {
+        "n": 17,
+        "gateCheck": "pause state persists across restart (hidden while paused, resume brings it back)",
+        "committedE2eLines": "test/m1-exit.e2e.test.mjs:739-808",
+        "covered": true
+      },
+      {
+        "n": 18,
+        "gateCheck": "projectForStep still injects a real clue after restart",
+        "committedE2eLines": "test/m1-exit.e2e.test.mjs:809-821",
+        "covered": true
+      },
+      {
+        "n": 19,
+        "gateCheck": "anchor is visible through control and deletable (tombstone) after restart",
+        "committedE2eLines": "test/m1-exit.e2e.test.mjs:822-848",
+        "covered": true
+      }
+    ],
+    "extraCoverage": [
+      "evidence chain question→appraisal→evidence→record + listEvidenceForRecord verified;",
+      "global pause blocks projectForStep too (NOT_OWNER, text blank);",
+      "maxChars=90 cap returns empty text/clues with truncated=true;",
+      "pending sensitive card survives restart; accepted card record visible after restart;",
+      "stored appraise opKey replays after restart with replayed:true;",
+      "anchor visible and deletable after restart; final control list total=3."
+    ]
+  },
+  "closedGaps": [
+    {
+      "id": "G1",
+      "closed": true,
+      "closedAt": "2026-12-27T16:10:10.4156676+08:00",
+      "title": "C1 committed M1 exit e2e",
+      "how": "test/m1-exit.e2e.test.mjs (1 test, 337 asserts, exit 0 447ms) + scripts/m1-exit-harness.mjs; 19/19 replay coverage mapped in c1Review.coverage19; full suite 361/361."
+    }
+  ]
+}
