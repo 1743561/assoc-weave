@@ -97,6 +97,11 @@ export function apply(ctx, config = {}) {
     });
     provider = createFishMemoryProvider({
       repository,
+      namespaceStrictLegacy: true,
+      ...(cfg.legacyIdentity === undefined ? {} : { legacyIdentity: cfg.legacyIdentity }),
+      ...(typeof cfg.migrationsDir === 'string' && cfg.migrationsDir.length > 0
+        ? { migrationsDir: path.resolve(cfg.migrationsDir) } : {}),
+      ...(typeof cfg.now === 'function' ? { now: cfg.now } : {}),
       transferBackupDirectory,
       ...(cfg.telemetry === false ? { telemetry: null } : {}),
     });
@@ -136,6 +141,26 @@ export function apply(ctx, config = {}) {
       } catch {
         // no policy => host bridge fails closed (never auto-injects)
       }
+    }
+    // Compatible Fish variants can use an explicitly mapped root. The
+    // default root is accepted only when its seed matches the consumer, so a
+    // different Fish can connect/read/write its own DB without accidentally
+    // using this Fish's audience settings for automatic projection.
+    if (typeof cfg.hostPolicyForConsumer === 'function') {
+      hostPolicyOption.hostPolicyForConsumer = cfg.hostPolicyForConsumer;
+    } else if (Array.isArray(cfg.fishRoots)) {
+      const policies = new Map();
+      for (const entry of cfg.fishRoots) {
+        if (typeof entry?.id !== 'string' || typeof entry.ownerId !== 'string'
+            || typeof entry.root !== 'string' || !entry.root) continue;
+        const key = JSON.stringify([entry.id, entry.ownerId]);
+        if (policies.has(key)) throw new Error('duplicate Fish root mapping');
+        policies.set(key, createFishHostPolicy({ ctx, root: path.resolve(entry.root),
+          consumerId: entry.id, ownerId: entry.ownerId }));
+      }
+      const fallback = hostPolicyOption.hostPolicy;
+      hostPolicyOption.hostPolicyForConsumer = ({ id, ownerId }) =>
+        policies.get(JSON.stringify([id, ownerId])) ?? fallback ?? null;
     }
     bridge = installHostBridge(ctx, provider, hostPolicyOption);
   } catch (error) {
