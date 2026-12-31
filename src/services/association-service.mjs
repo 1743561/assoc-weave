@@ -531,9 +531,20 @@ export function createAssociationService(options = {}) {
     };
 
     const edgeFallbackWhy = (seed, target) => `这让我想到「${target.gist || seed.gist || '那条记忆'}」。`;
+    const allEdges = Array.isArray(edges) ? edges : [];
+    // Local to this call: retain seed and original edge ordering exactly.
+    // Small requests avoid the extra indexing allocation.
+    const incident = seeds.length >= 8 ? new Map(seeds.map(seed => [seed.id, []])) : null;
+    if (incident !== null) {
+      for (const edge of allEdges) {
+        if (!edge || typeof edge !== 'object') continue;
+        incident.get(edge.fromRecordId)?.push(edge);
+        if (edge.toRecordId !== edge.fromRecordId) incident.get(edge.toRecordId)?.push(edge);
+      }
+    }
     for (const seed of seeds) {
       const seedScore = scores.get(seed.id) ?? 0;
-      for (const edge of Array.isArray(edges) ? edges : []) {
+      for (const edge of incident === null ? allEdges : incident.get(seed.id)) {
         if (!edge || typeof edge !== 'object') continue;
         if (edge.fromRecordId !== seed.id && edge.toRecordId !== seed.id) continue;
         const targetId = edge.fromRecordId === seed.id ? edge.toRecordId : edge.fromRecordId;
@@ -557,11 +568,12 @@ export function createAssociationService(options = {}) {
     // Weak lexical fallback, only from the top cue-matched seed to other
     // cue-matched records. Still one step and never recursive.
     const topSeed = seeds[0];
+    const otherSeedIds = new Set(seeds.slice(1).map(seed => seed.id));
     for (const target of records) {
       if (target.id === topSeed.id) continue;
       const relevance = scores.get(target.id) ?? 0;
       if (relevance <= 0) continue;
-      if (seeds.length > 1 && seeds.slice(1).some((seed) => seed.id === target.id)) {
+      if (otherSeedIds.has(target.id)) {
         const shared = sharedTerms.get(target.id) ?? [];
         addDraft({
           sourceMemoryId: topSeed.id,
