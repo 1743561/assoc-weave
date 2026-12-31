@@ -39,6 +39,7 @@ function bootPage(html, pageFetch, { hash = '', modal = false } = {}) {
     return elements.get(id);
   };
   let clickHandler = null;
+  const windowListeners = new Map();
   const document = {
     body: { classList: { add() {}, remove() {}, contains() { return false; } } },
     getElementById: element,
@@ -49,7 +50,10 @@ function bootPage(html, pageFetch, { hash = '', modal = false } = {}) {
     confirm: () => true,
     prompt: () => null,
     location: { search: '', hash },
-    addEventListener() {},
+    addEventListener(type, handler) {
+      if (!windowListeners.has(type)) windowListeners.set(type, []);
+      windowListeners.get(type).push(handler);
+    },
     sessionStorage: { getItem() { return null; }, setItem() {}, removeItem() {} },
   };
   const sandbox = { document, window, URLSearchParams, fetch: pageFetch, setTimeout, clearTimeout, Blob, URL, Date };
@@ -69,7 +73,10 @@ function bootPage(html, pageFetch, { hash = '', modal = false } = {}) {
       },
     });
   };
-  return { elements, element, click };
+  const emitWindow = (type) => {
+    for (const handler of windowListeners.get(type) || []) handler({ type });
+  };
+  return { elements, element, click, window, emitWindow };
 }
 
 async function waitFor(predicate, label, tries = 300) {
@@ -97,7 +104,7 @@ test('settings UI redesign: four hash-routed groups, semantic controls, responsi
     'id="confirm-dialog"', 'aria-modal', 'role="alert"', 'id="why-dialog"',
     'class="data-table"', 'data-label="记忆"', 'data-label="动作"', '@media (max-width: 760px)',
     ':focus-visible', 'min-height:44px', 'prefers-reduced-motion', 'skip-link',
-    'auditAction', 'auditOffset', 'sensitive-accept', 'safety-ack', 'why-close',
+    'auditAction', 'auditOffset', 'auditQuery', 'id="audit-query"', 'sensitive-accept', 'safety-ack', 'why-close',
   ]) assert.ok(html.includes(marker), 'page must include ' + marker);
   for (const oldLabel of ['连接状态', '数据路径', 'shared 限制', '记忆清单', 'DoNotMention', '全局暂停',
     'anchor 复核队列', '安全告知', '审计记录', '导出', '断开连接', '为什么记得']) {
@@ -116,6 +123,24 @@ test('settings UI redesign: #privacy deep link selects only the privacy panel', 
   assert.equal(elements.get('panel-audit').hidden, true);
   assert.equal(elements.get('nav-privacy').getAttribute('aria-current'), 'page');
   assert.equal(elements.get('nav-overview').getAttribute('aria-current'), null);
+});
+
+test('settings UI redesign: skip-link #main and unknown hashes never switch the active tab', () => {
+  const html = renderSettingsPage({ token: 'fixture-token' });
+  const { elements, window, emitWindow } = bootPage(html, () => new Promise(() => {}), { hash: '#memory' });
+  assert.equal(elements.get('panel-memory').hidden, false);
+  window.location.hash = '#main';
+  emitWindow('hashchange');
+  assert.equal(elements.get('panel-memory').hidden, false, 'skip-link must keep the current panel');
+  assert.equal(elements.get('panel-overview').hidden, true);
+  assert.equal(elements.get('nav-memory').getAttribute('aria-current'), 'page');
+  window.location.hash = '#not-a-tab';
+  emitWindow('hashchange');
+  assert.equal(elements.get('panel-memory').hidden, false, 'unknown hash must not fall back to overview');
+  window.location.hash = '#audit';
+  emitWindow('hashchange');
+  assert.equal(elements.get('panel-audit').hidden, false, 'a real tab hash still switches');
+  assert.equal(elements.get('panel-memory').hidden, true);
 });
 
 test('settings UI redesign: failed /api/view shows retryable banner and can recover without reload', async () => {
@@ -197,6 +222,32 @@ contractTest('settings UI redesign: audit filter reload keeps conditions and is 
   click('audit-clear');
   await waitFor(() => !viewed.at(-1).includes('auditAction='), 'clear removes audit filter');
   await waitFor(() => (elements.get('audit')?.innerHTML || '').includes('question_opened'), 'unfiltered audits return');
+  elements.get('audit-query').value = 'record_created';
+  click('audit-filter');
+  await waitFor(() => viewed.at(-1)?.includes('auditQuery=record_created')
+    && !(elements.get('audit')?.innerHTML || '').includes('question_opened'), 'independent audit query render');
+  assert.equal(viewed.at(-1).includes('?query=record_created') || viewed.at(-1).includes('&query=record_created'), false);
+});
+
+contractTest('settings UI redesign: memory query never filters audits; auditQuery is independent', async (t) => {
+  const ui = await createSettingsUiServer({ databasePath: ':memory:', token: 'redesign-query', seedDemo: true, now: () => T0 });
+  t.after(() => ui.close());
+  const get = async (query) => (await fetch(ui.baseUrl + '/api/view?' + query, {
+    headers: { 'x-settings-token': ui.token },
+  })).json();
+  const all = await get('auditLimit=20&auditOffset=0');
+  const memoryOnly = await get('query=' + encodeURIComponent('猫头鹰') + '&auditLimit=20&auditOffset=0');
+  assert.ok(memoryOnly.memory.total >= 1, 'memory query still filters memories');
+  assert.ok(memoryOnly.memory.total < all.memory.total, 'memory fixture query is selective');
+  assert.equal(memoryOnly.audit.total, all.audit.total, 'memory search must not shrink audits');
+  assert.equal(memoryOnly.audit.audits.length, all.audit.audits.length);
+  const auditOnly = await get('auditQuery=record_created&auditLimit=20&auditOffset=0');
+  assert.equal(auditOnly.memory.total, all.memory.total, 'audit query must not filter memories');
+  assert.ok(auditOnly.audit.total >= 1);
+  assert.ok(auditOnly.audit.audits.every((row) => row.action === 'record_created'));
+  const both = await get('query=' + encodeURIComponent('猫头鹰') + '&auditQuery=record_created&auditLimit=20&auditOffset=0');
+  assert.equal(both.memory.total, memoryOnly.memory.total);
+  assert.equal(both.audit.total, auditOnly.audit.total);
 });
 
 contractTest('settings UI redesign: audit view filters/pagination are forwarded independently from memory paging', async (t) => {
@@ -230,5 +281,9 @@ test('settings UI redesign: audit view params are whitelisted and aliased withou
     since: '2027-01-01T00:00:00Z',
     auditLimit: '10',
     auditOffset: '20',
+  });
+  assert.deepEqual(settingsViewParams(new URLSearchParams('query=memory-term&auditQuery=audit-term')), {
+    query: 'memory-term',
+    auditQuery: 'audit-term',
   });
 });

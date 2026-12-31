@@ -17,6 +17,7 @@ export const SETTINGS_VIEW_SEARCH_KEYS = Object.freeze([
   'recordLimit',
   'limit',
   'auditAction',
+  'auditQuery',
   'auditSince',
   'auditUntil',
   'auditLimit',

@@ -1175,7 +1175,10 @@ export function createSettingsService(options = {}) {
       // `offset` keep audit at page 0 instead of silently inheriting memory
       // pagination (which made page 2 of memories hide the first audits).
       const auditOffset = normalizeLimit(req.auditOffset, 0, 1_000_000);
-      const audit = auditView({ ...req, limit: auditLimit, offset: auditOffset });
+      // The memory search term (`req.query`) must not filter audits. Audit
+      // full-text search uses its own `auditQuery`; an absent auditQuery
+      // deliberately clears the inherited query for the audit view.
+      const audit = auditView({ ...req, query: req.auditQuery, limit: auditLimit, offset: auditOffset });
       if (audit.ok !== true) return audit;
       const anchorLimit = normalizeLimit(req.anchorLimit, DEFAULT_VIEW_ANCHOR_LIMIT, 500);
       const safetyResult = typeof control.listSafetyNotices === 'function'

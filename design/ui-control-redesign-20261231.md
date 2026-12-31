@@ -24,6 +24,8 @@
 
 顶部固定为“标题 + 连接 chip + 四个摘要数字 + 分区导航”，正文一次只显示一个分区（hash 深链 `#overview` / `#memory` / `#privacy` / `#audit`），可用浏览器前进/后退和刷新直达。
 
+`skip-link` 的 `#main` 不是一个 tab 深链：`currentHashTab()` 对未知 fragment 返回 `null`，`hashchange` 监听器只在返回有效 tab 时调用 `showTab()`，所以跳到主内容不会切走当前分区（`#main` / 其他未知 hash 被忽略）。
+
 | 导航 | hash | 包含区块（原 11 区重新归组） |
 | --- | --- | --- |
 | 概览 | `#overview` | 连接状态、数据路径与 shared 边界（技术详情折叠）、权限范围与限制、全局暂停 |
@@ -118,10 +120,10 @@
 
 新数据流：
 
-1. 页面状态 `state.audit = {action, since, until, offset, limit:20}`。
-2. `appendViewParams()` 发 `auditAction/auditSince/auditUntil/auditLimit/auditOffset`。
-3. `src/ui/settings-view-params.mjs` 白名单增加这些键，并别名映射到服务已有的 `action/since/until`；`sessionId/channelId` 等依旧忽略。
-4. `src/services/settings-service.mjs` 的 `getViewModel` 单独计算 `auditOffset = normalizeLimit(req.auditOffset, 0, 1_000_000)` 并覆盖传给 `auditView` 的 offset。此前审计页会沿用记忆列表的 `offset`，导致翻记忆页时审计也被动翻页；现在两者独立。
+1. 页面状态 `state.audit = {action, query, since, until, offset, limit:20}`；审计“关键词”框独立于记忆搜索框。
+2. `appendViewParams()` 发 `auditAction/auditQuery/auditSince/auditUntil/auditLimit/auditOffset`（记忆搜索仍用 `query`）。
+3. `src/ui/settings-view-params.mjs` 白名单增加 `auditQuery` 与原来的审计键，并别名映射 `auditAction/auditSince/auditUntil` 到服务已有的 `action/since/until`；`sessionId/channelId` 等依旧忽略。
+4. `src/services/settings-service.mjs` 的 `getViewModel` 单独计算 `auditOffset = normalizeLimit(req.auditOffset, 0, 1_000_000)` 并覆盖传给 `auditView` 的 offset；同时审计视图只接收 `query: req.auditQuery`。此前 `auditView({...req})` 会误读记忆的 `req.query`，`query=猫头鹰` 时 audit total 会从 4 掉到 0；现在记忆查询不影响审计，`auditQuery` 也不影响记忆清单（P0 回归修复）。
 5. 筛选、刷新、翻页都走同一个 `loadView()`，`renderAudit()` 只渲染服务端返回的 `view.audit`，因此不会再次被覆盖。清空筛选重置状态；日期非法或起止倒置在客户端先提示。
 
 ## 5. 响应式与可访问性
@@ -140,7 +142,7 @@
 | `src/ui/settings-page.mjs` | 重写 HTML 结构/CSS/内联脚本：顶部概览、4 个 panel、hash router（`showTab`/`currentHashTab`）、`renderSummary`/`renderConnection`/`renderCapabilities`/`renderGlobal`/`renderMemory`/`renderDnm`/`renderAnchors`/`renderSafety`/`renderSensitiveCards`/`renderAudit`/`renderExport`/`renderDisconnect`；`showTab` 等 line 617 起；`loadView`(957)/`finishAction`(1002)/`api`(552)/`showLoadError`(546)/`loadingUi`(536)；`askConfirm`(1085)/`askPause`(1119)/`askAnchorRenew`(1178)/`askSensitive`(1225)；`renderWhy`(1256)；`showExport`/`downloadJson`(1283 起)；`renderAudit`(879) 与 `appendViewParams`(946)。移除 `body.locked main{display:none}`。 |
 | `src/ui/settings-view-params.mjs` | `SETTINGS_VIEW_SEARCH_KEYS` 加 5 个 audit 参数；`AUDIT_ALIASES` 映射；其余白名单行为不变。 |
 | `src/services/settings-service.mjs` | `getViewModel()` 内新增 `auditOffset`，让审计 offset 独立于记忆 offset（约 lines 1170–1178）。 |
-| `test/settings-ui-redesign.test.mjs` | 新增 7 项：四组结构/无障碍/响应式标记；#privacy 深链；503 可重试恢复；pause/delete 上下文确认且取消不发请求；审计筛选刷新保留且不被覆盖；audit 筛选/分页 API 与内存分页独立；params 白名单别名。用 `:memory:` 的 seed 夹具，不碰真实 DB。 |
+| `test/settings-ui-redesign.test.mjs` | 新增 9 项：四组结构/无障碍/响应式标记；#privacy 深链；#main/未知 hash 不切 tab；503 可重试恢复；pause/delete 上下文确认且取消不发请求；审计筛选刷新保留且不被覆盖；记忆 query 不串审计且 auditQuery 独立；audit 筛选/分页 API 与内存分页独立；params 白名单别名。用 `:memory:` 的 seed 夹具，不碰真实 DB。 |
 
 未改：`src/ui/settings-server.mjs`（安全边界原样：loopback-only、token header/query、CSP `default-src 'none'`、`no-store`、`frame-ancestors 'none'`、Session Gate）、`scripts/m2-04-settings-*.mjs`、bundle 安装入口、DSH slot 文件。
 
@@ -159,9 +161,9 @@
 
 - `node --check src/ui/settings-page.mjs`（通过）。
 - `node --test --test-concurrency=1 --test-isolation=none test/settings-ui.test.mjs test/fm-06-08-regression.test.mjs` → **10/10 pass**（既有独立 UI + FM-06/07/08 回归全部保持）。
-- `node --test --test-concurrency=1 --test-isolation=none test/settings-ui-redesign.test.mjs` → **7/7 pass**。
-- `npm test`：在给定的 clone（目录名 `github-update-scout`）→ 867 tests / 864 pass / 3 fail。失败均为环境项，非 UI：2 个 `AUD-01` 在 after-hook 清理 `%TEMP%/fm-audit-namespace-*` 时 Windows `EPERM`（与给定基线一致）；1 个 `isolation.test.mjs` 断言仓库目录名必须是 `dsh-fish-memory`，但本 clone 路径是 `github-update-scout`（基线环境为 858/860；加上新增 7 项后应为 865/867，此目录名失败是 clone 位置差异）。
-- 同一提交在目录名匹配的临时 worktree（`_tmp/dsh-fish-memory`）复跑 `npm test` → **867 tests / 865 pass / 2 fail**，仅剩上述两个已知 Windows after-hook `EPERM`。
+- `node --test --test-concurrency=1 --test-isolation=none test/settings-ui.test.mjs test/fm-06-08-regression.test.mjs test/settings-ui-redesign.test.mjs test/m2-04-dsh-settings-ui.test.mjs` → **22/22 pass**（review 修复后）。
+- `npm test`：在给定的 clone（目录名 `github-update-scout`）→ 869 tests / 866 pass / 3 fail。失败均为环境项，非 UI：2 个 `AUD-01` 在 after-hook 清理 `%TEMP%/fm-audit-namespace-*` 时 Windows `EPERM`（与给定基线一致）；1 个 `isolation.test.mjs` 断言仓库目录名必须是 `dsh-fish-memory`，但本 clone 路径是 `github-update-scout`（基线环境为 858/860；加上新增 9 项后应为 867/869，此目录名失败是 clone 位置差异）。
+- 同一提交在目录名匹配的临时 worktree（`_tmp/dsh-fish-memory`）复跑 `npm test` → **869 tests / 867 pass / 2 fail**，仅剩上述两个已知 Windows after-hook `EPERM`。
 - 浏览器目视（仅 `:memory:` + seed 的临时服务器，token 为本地临时值，未打开真实 DB）：Edge headless 截图检查了 1440 桌面 overview/audit 与 500px 窄屏 memory；hash 深链、响应式表格卡片、摘要与导航渲染正常；无外部依赖加载。
 - `ui:settings` 可用性：无 DSH 也可打开，数据完全来自 owner gate 的 view model；无 `/api/status`，`/api/view` 兼作状态。
 
@@ -176,7 +178,7 @@ npm test
 ## 8. 已知边界 / 后续
 
 - DSH 线上仍无 UI 入口；本分支未改安装入口。要让主人真正看到，需要另行把独立页作为受 DSH auth 保护的 iframe/section 接入（P2 接入计划，不在本轮）。
-- URL token 仍在浏览器历史/页面源码；P2 可改为一次性 exchange + SameSite HttpOnly session。Origin/Host 校验、`/api/status`、非 JSON 导出、i18n、全量附件/审计搜索也未做。
+- URL token 仍在浏览器历史/页面源码；P2 可改为一次性 exchange + SameSite HttpOnly session。Origin/Host 校验、`/api/status`、非 JSON 导出、i18n、附件搜索也未做。
 - 未执行真实 fish owner 确认路径；独立页“确认断开”是 fake-fish 替身，已明确标注，不应作为真实 fish 验收。
 - 交互测试用 DOM shim（不引入 jsdom/playwright），真实浏览器点击只做了目视与 smoke；建议后续补一条 Playwright E2E（作为独立 CI devDependency，不引入生产依赖）。
 
@@ -192,4 +194,16 @@ feat(ui): redesign local owner control page (P0/P1)
 - persist audit filters/paging via whitelisted view params, independent of memory offset
 - responsive table-to-card layout, focus-visible/44px targets, dark mode
 - add structure/routing/regression tests (7 new) and design doc
+```
+
+Review 修复（后续 commit）：
+
+```
+fix(ui): isolate audit query and ignore non-tab hash changes
+
+- audit view reads auditQuery, never the memory search query
+- add independent audit keyword field and view-param whitelist entry
+- #main skip-link/unknown hash no longer switches the active tab
+- release action busy guard before follow-up view refresh
+- add two regression tests + adjust existing audit-filter flow
 ```

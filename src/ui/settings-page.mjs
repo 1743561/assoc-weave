@@ -392,6 +392,7 @@ export function renderSettingsPage(options = {}) {
       <p class="hint">筛选在服务端执行；翻页或筛选后刷新视图，条件会保留。动作名可用英文事件名，例如 record_paused。</p>
       <div class="toolbar" aria-label="审计筛选">
         <label class="field">动作 <input id="audit-action" type="text" placeholder="如 record_paused"></label>
+        <label class="field">关键词 <input id="audit-query" type="search" placeholder="备注 / 对象 ID / 动作" maxlength="200"></label>
         <label class="field">起始时间 <input id="audit-since" type="text" placeholder="ISO，如 2027-01-01T00:00:00Z"></label>
         <label class="field">结束时间 <input id="audit-until" type="text" placeholder="ISO，可空"></label>
         <button type="button" class="btn-primary" data-ui="audit-filter">筛选审计</button>
@@ -453,7 +454,7 @@ export function renderSettingsPage(options = {}) {
   var TABS = ['overview', 'memory', 'privacy', 'audit'];
   var state = {
     view: null, pendingRequestId: null, query: '', offset: 0, limit: 50,
-    audit: { action: '', since: '', until: '', offset: 0, limit: 20 },
+    audit: { action: '', query: '', since: '', until: '', offset: 0, limit: 20 },
     loading: false, actionBusy: false, confirm: null,
     exportData: null, tab: 'overview'
   };
@@ -632,7 +633,7 @@ export function renderSettingsPage(options = {}) {
     var hash = '';
     try { hash = (window.location && window.location.hash) || ''; } catch (error) { hash = ''; }
     hash = hash.replace(/^#/, '');
-    return TABS.indexOf(hash) >= 0 ? hash : 'overview';
+    return TABS.indexOf(hash) >= 0 ? hash : null;
   }
 
   function renderSummary(view) {
@@ -873,6 +874,7 @@ export function renderSettingsPage(options = {}) {
   }
   function syncAuditInputs() {
     var action = byId('audit-action'); if (action) action.value = state.audit.action || '';
+    var query = byId('audit-query'); if (query) query.value = state.audit.query || '';
     var since = byId('audit-since'); if (since) since.value = state.audit.since || '';
     var until = byId('audit-until'); if (until) until.value = state.audit.until || '';
   }
@@ -948,6 +950,7 @@ export function renderSettingsPage(options = {}) {
     params.set('recordLimit', String(state.limit));
     params.set('offset', String(state.offset));
     if (state.audit.action) params.set('auditAction', state.audit.action);
+    if (state.audit.query) params.set('auditQuery', state.audit.query);
     if (state.audit.since) params.set('auditSince', state.audit.since);
     if (state.audit.until) params.set('auditUntil', state.audit.until);
     params.set('auditLimit', String(state.audit.limit));
@@ -1025,7 +1028,11 @@ export function renderSettingsPage(options = {}) {
         state.pendingRequestId = null; storePendingRequestId(null);
         setNotice('已在本地演示替身中确认断开。', 'success');
       } else setNotice(successMessage(action), 'success');
-      return loadView().then(function () { done(); return result; }, function () { done(); return result; });
+      // The mutation is complete once the action response arrived. Release
+      // the busy guard before the follow-up view refresh so a user (or the
+      // legacy DOM test) can act on the next result without racing a reload.
+      done();
+      return loadView().then(function () { return result; }, function () { return result; });
     }).catch(function (error) {
       done();
       setNotice('操作失败：' + error + '。没有确认成功，请检查状态后重试。', 'error');
@@ -1407,6 +1414,7 @@ export function renderSettingsPage(options = {}) {
     if (ui === 'sensitive-delete') { askSensitive(button, id, 'delete'); return; }
     if (ui === 'audit-filter') {
       var actionValue = byId('audit-action').value.trim();
+      var queryValue = byId('audit-query').value.trim();
       var sinceRaw = byId('audit-since').value.trim();
       var untilRaw = byId('audit-until').value.trim();
       var since = parseIsoOrEmpty(sinceRaw);
@@ -1414,6 +1422,7 @@ export function renderSettingsPage(options = {}) {
       if (!since.ok || !until.ok) { setNotice('审计时间格式无效，请填写 ISO 时间，例如 2027-01-01T00:00:00Z。', 'warn'); return; }
       if (since.value && until.value && since.value > until.value) { setNotice('起始时间不能晚于结束时间。', 'warn'); return; }
       state.audit.action = actionValue;
+      state.audit.query = queryValue;
       state.audit.since = since.value;
       state.audit.until = until.value;
       state.audit.offset = 0;
@@ -1421,8 +1430,8 @@ export function renderSettingsPage(options = {}) {
       return;
     }
     if (ui === 'audit-clear') {
-      state.audit.action = ''; state.audit.since = ''; state.audit.until = ''; state.audit.offset = 0;
-      byId('audit-action').value = ''; byId('audit-since').value = ''; byId('audit-until').value = '';
+      state.audit.action = ''; state.audit.query = ''; state.audit.since = ''; state.audit.until = ''; state.audit.offset = 0;
+      byId('audit-action').value = ''; byId('audit-query').value = ''; byId('audit-since').value = ''; byId('audit-until').value = '';
       loadView();
       return;
     }
@@ -1470,10 +1479,13 @@ export function renderSettingsPage(options = {}) {
   if (whyNode && typeof whyNode.addEventListener === 'function') {
     whyNode.addEventListener('click', function (event) { if (event.target === whyNode) closeNativeDialog(whyNode); });
   }
-  if (window.addEventListener) window.addEventListener('hashchange', function () { showTab(currentHashTab()); });
+  if (window.addEventListener) window.addEventListener('hashchange', function () {
+    var tab = currentHashTab();
+    if (tab) showTab(tab); // ignore #main skip-link and any other non-tab fragment
+  });
 
   state.pendingRequestId = readPendingRequestId();
-  showTab(currentHashTab());
+  showTab(currentHashTab() || 'overview');
   loadingUi();
   loadView();
 })();
