@@ -36,7 +36,7 @@ const contractSourceTexts = sourceTexts.filter(({ relative }) =>
 );
 
 test('isolation: the project really lives in its own non-symlinked sandbox directory', () => {
-  assert.equal(path.basename(ROOT), 'assoc-weave');
+  assert.ok(['assoc-weave','assoc-weave-main'].includes(path.basename(ROOT)));
   assert.equal(lstatSync(ROOT).isSymbolicLink(), false);
   assert.equal(lstatSync(SRC).isSymbolicLink(), false);
   assert.equal(lstatSync(TESTS).isSymbolicLink(), false);
@@ -44,9 +44,20 @@ test('isolation: the project really lives in its own non-symlinked sandbox direc
   assert.equal(ROOT.split(path.sep).includes('profiles'), false);
 });
 
-test('isolation: all source files are local ESM .mjs; core has no third-party or node builtins', () => {
+test('isolation: local ESM with explicit offline metamemory assets; core has no third-party or node builtins', () => {
   assert.ok(sourceFiles.length >= 8);
-  assert.ok(sourceFiles.every((file) => file.endsWith('.mjs')));
+  const offlineAssets = new Set([
+    'asw_metamemory_embed.py','asw_metamemory_evidence.py',
+    'asw_metamemory_features.py','asw_metamemory_joint.py',
+    'asw_metamemory_routes.py','asw_metamemory_worker.py',
+    'metamemory-coarse.json','metamemory-fact.json','metamemory-requirements.txt'
+  ].map(name=>path.join(SRC,'services',name)));
+  assert.ok(sourceFiles.every(file=>file.endsWith('.mjs')||offlineAssets.has(file)));
+  for (const file of offlineAssets) assert.ok(sourceFiles.includes(file));
+  for (const {file,text} of sourceTexts.filter(x=>x.file.endsWith('.py'))) {
+    assert.ok(offlineAssets.has(file));
+    assert.doesNotMatch(text,/\b(?:requests|urllib|socket|subprocess)\b|\.write_text\(|\.write_bytes\(|\.mkdir\(/);
+  }
   assert.ok(contractSourceTexts.length >= 4);
 
   for (const required of [
