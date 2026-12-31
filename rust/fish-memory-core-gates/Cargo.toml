@@ -3,7 +3,7 @@ name = "fish-memory-core-gates"
 version = "0.1.0"
 edition = "2021"
 description = "Rust/WASM replacement for fish-memory core write gates (curiosity + anchor)"
-license = "MIT"
+license = "Apache-2.0"
 
 [lib]
 crate-type = ["cdylib"]
