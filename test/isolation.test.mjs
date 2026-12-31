@@ -258,6 +258,8 @@ test('isolation: rule tests use fixed times and never write; only schema/reposit
     // Independently verify Fish DB namespace persistence and privacy failure
     // with temp SQLite files and a synthetic Fish root under os.tmpdir().
     path.join(TESTS, 'audit-fish-namespace.test.mjs'),
+    // P0 experiment: restart and transactional transfer use only mkdtemp(os.tmpdir()).
+    path.join(TESTS, 'p0-subjective-memory.test.mjs'),
     // X-08 owner-review CLI test builds real packet/label files under os.tmpdir().
     path.join(TESTS, 'x08-review.test.mjs'),
   ];
