@@ -55,6 +55,7 @@ fish 1.4.7 的 `lib/memory-provider.js:340` 把 `read` 调用从“先赋给 `co
 
 - 仓库：https://github.com/1743561/assoc-weave（公开）
 - 分支：`main`
+- 提交：`10b4f01`（release: align fish baseline to 1.4.7 and bump version to 0.2.1）
 - annotated tag：`v0.2.1`
 - GitHub Release：https://github.com/1743561/assoc-weave/releases/tag/v0.2.1
 - 使用本机 GCM 凭据经 GitHub API 创建 release（不打印 token），创建后 GET 复核 `html_url`。
@@ -66,4 +67,8 @@ fish 1.4.7 的 `lib/memory-provider.js:340` 把 `read` 调用从“先赋给 `co
 
 ## 6. 发布后安装验证
 
-（发布完成后补记。）
+1. `node scripts/build-harness-pack.mjs release-0.2.1-install` 成功；生成的 `harness-plugin/dsh-plugin-assoc-weave`、`assoc-weave/harness/dsh-plugin-assoc-weave`、`assoc-weave` 三份 manifest 均为 `version=0.2.1`、`engines.dsh=^0.4.0-rc.2`，生成插件源码无 1.3.5 残留，设置页 `TABS = ['sensitive', 'overview', 'memory', 'privacy', 'audit']`。
+2. desktop profile 的 `dependencies["dsh-plugin-assoc-weave"]` 是指向 `_tmp/assoc-weave-harness-pack-20261229/harness-plugin/dsh-plugin-assoc-weave` 的 junction；已将 0.2.1 pack 原位同步到该链接目标（`src/ui/settings-page.mjs` 哈希一致，安装前 linked version=0.2.0，安装后=0.2.1），未删除或重装 profile 依赖。
+3. `plugin_manager.set_plugin(include:assoc-weave-provider, enabled=true)` 返回 `application=applied, warnings=[]`；随后 `list_plugins` 显示 `include:assoc-weave-provider` 为 `enabled=true, fiberPhase=active`，`list_bundles` 显示 `dsh-plugin-assoc-weave` 为 `version=0.2.1, enabled=true, installed=true`。
+4. `cordis_inspect` client `settings.section` 显示 occupant `assoc-weave-m2-04` 为 `active=true`；profile `node_modules/dsh-plugin-assoc-weave/package.json` 解析为 0.2.1，其 `src/ui/settings-page.mjs` 中 `nav-sensitive` 为首个 tab 且带 `is-active/aria-current=page`，`panel-sensitive` 为首个 panel，默认 `showTab(currentHashTab() || 'sensitive')`。敏感卡保持首导航／首面板／默认首屏。
+5. 配置与数据边界：profile `cordis.patch.yml` 与 profile `package.json` 的 SHA256 在热载前后不变（`patchUnchanged=True`, `profilePkgUnchanged=True`），`assoc-weave-provider` 的 `legacyIdentity` 保留；未切换 fish `memory.backend`。关联 SQLite 仍在原路径 `~/.dsh-assoc-weave/assoc-weave.sqlite`，大小保持 11137024 字节；热载时插件正常重开 SQLite 导致 mtime 更新到 2027-01-01T07:56:12+08:00，未主动改写业务数据。临时构建包位于仓库外 `_tmp/`，不进入 git。
