@@ -99,6 +99,7 @@
  * previous turn's candidates/notes.
  */
 
+import { bindMetamemory } from '../services/metamemory-host.mjs';
 import {
   HANDLE_METHODS,
   OWNER_DESK_CHANNEL,
@@ -284,6 +285,7 @@ export function createHandle(deps) {
     maintenanceScheduler = null,
     eventLedgerService = null,
     shortTerm = null,
+    metamemoryRank = null,
     clearShortTermNamespace = null,
     sensitiveCardService = null,
     telemetry = null,
@@ -2895,7 +2897,7 @@ export function createHandle(deps) {
   }
   function shortTermList(args={}) {
     try{const scope=shortTermAccess(args);if(!scope.ok)return scope;
-      return shortTerm.list({...scope,query:args.query??'',order:args.order??'attention',limit:args.limit??8,before:args.offset??null});
+      return shortTerm.list({...scope,query:args.query??'',order:args.order??'recent',limit:args.limit??8,before:args.offset??null});
     }catch{return {ok:false,code:'UNAVAILABLE'};}
   }
   function shortTermGet(args={}) {
@@ -3351,6 +3353,7 @@ export function createHandle(deps) {
     state.epoch += 1;
     state.disposeCount += 1;
     projectionRuntime.clear();
+    activeMetamemory?.dispose();
     shortTerm?.close();
     choiceReceipts.clear();
     if (associationService && typeof associationService.resetSession === 'function') {
@@ -3427,6 +3430,29 @@ export function createHandle(deps) {
     dispose,
   };
 
+  // Host-only read-only thought port. No manifest tool, no automatic
+  // execution; scope/epoch and approved IDs are bound by the actual handle.
+  let activeMetamemory = null, activeMetamemorySession = null;
+  async function runMetamemory(args = {}) {
+    if (!metamemoryRank || !shortTerm) return {status:'unavailable',segments:0};
+    if (activeMetamemory) return {status:'busy',segments:0};
+    const scope = {sessionId:args.sessionId,context:args.context};
+    const epoch = state.epoch;
+    const current = () => stillAuthorized(scope,epoch).allowed &&
+      scope.context?.channelId === 'owner:desk';
+    if (!current()) return {status:'denied',segments:0};
+    let controller;
+    try {
+      controller = bindMetamemory({handle,sessionId:scope.sessionId,
+        approvedIds:args.approvedIds,turnIds:args.turnIds,intent:args.intent,
+        openness:args.openness,rank:metamemoryRank,runSegment:args.runSegment,
+        isCurrent:current});
+      activeMetamemory = controller; activeMetamemorySession = scope.sessionId;
+      return await controller.run(args.seedId);
+    } catch {return {status:'unavailable',segments:0};}
+    finally {controller?.dispose();if(activeMetamemory===controller){activeMetamemory=null;activeMetamemorySession=null;}}
+  }
+
   // Provider-private helpers, invisible to Object.keys(handle). They are
   // not part of fish's contract.
   Object.defineProperty(handle, 'internal', {
@@ -3434,6 +3460,7 @@ export function createHandle(deps) {
     configurable: false,
     writable: false,
     value: Object.freeze({
+      metamemory: metamemoryRank && shortTerm ? Object.freeze({run:runMetamemory,cancel:(args={})=>{if(args.sessionId===activeMetamemorySession&&authorize(args).allowed)activeMetamemory?.cancel();}}) : null,
       shortTerm: shortTerm ? Object.freeze({list:shortTermList,get:shortTermGet,discard:shortTermDiscard,clear:shortTermClear,choose:shortTermChoose}) : null,
       open_question: (args) => write({ ...args, action: 'open_question' }),
       appraise_and_commit: (args) => write({ ...args, action: 'appraise_and_commit' }),

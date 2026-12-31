@@ -107,9 +107,10 @@ import { createEvidenceLifecycleService } from '../services/evidence-lifecycle.m
 import { createConsolidateService } from '../services/consolidate-service.mjs';
 import { createTransferService } from '../services/transfer-service.mjs';
 import { createEventLedgerService } from '../services/event-ledger.mjs';
-import { createShortTermMemory, compileFishPersonalities } from '../services/short-term-memory.mjs';
+import { createShortTermMemory } from '../services/short-term-memory.mjs';
 import { createIndexer } from '../indexer/indexer.mjs';
 import { Repository } from '../storage/repository.mjs';
+import { makeMetamemoryRank } from '../services/metamemory-local.mjs';
 import { createHandle } from './handle.mjs';
 import { createRecallBridge } from './recall-bridge.mjs';
 import { createSessionGate, validateDescriptor } from './session-gate.mjs';
@@ -205,7 +206,10 @@ export function createAssocWeaveProvider(options = {}) {
 function createSingleNamespaceProvider(options = {}) {
   const opts = options ?? {};
   const shortTermEnabled = opts.subjectiveEncoding === true && opts.shortTermMemory === true;
-  const personalityFor = compileFishPersonalities(opts.personalityProfiles ?? []);
+  // Explicit host-only opt-in; no model scan/download or automatic recall.
+  const metamemoryRank = shortTermEnabled && opts.metamemory?.enabled === true
+    ? makeMetamemoryRank({modelDir: opts.metamemory.modelDir, python: opts.metamemory.python,
+        timeoutMs: opts.metamemory.timeoutMs}) : null;
   const shortTermBuffers = new Set();
   const clearShortTermNamespace = () => {for(const buffer of shortTermBuffers)buffer.clear();};
   const sharedPolicy = resolveProviderSharedPolicy(opts);
@@ -758,12 +762,13 @@ function createSingleNamespaceProvider(options = {}) {
       transferService = null;
     }
     const shortTerm = shortTermEnabled ? createShortTermMemory({
-      now: opts.now, limits: opts.shortTermLimits, profile: personalityFor(descriptor.id, descriptor.ownerId),
+      now: opts.now, limits: opts.shortTermLimits,
     }) : null;
     if(shortTerm)shortTermBuffers.add(shortTerm);
     const handle = createHandle({
       descriptor,
       shortTerm,
+      metamemoryRank,
       clearShortTermNamespace,
       manifest,
       gate,
