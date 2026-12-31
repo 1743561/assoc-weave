@@ -1,10 +1,10 @@
-# Associative Memory · 记忆架构 v1.0
+# AssocWeave · 记忆架构 v1.0
 
 > 本文是 design v1.0 的架构落地，核心规则以设计为准。
 >
 > v1.1 修订：外审修复 + 邂逅好奇。
 >
-> 上游：`design/associative-memory-design-v1.0.md`。状态：架构草案，日期 2026-12-27。基线：DSH 0.3.0-rc.2、`DSH_PROFILE=desktop`、fish `@ssamurias/dsh-fish` 1.3.5，当前 `memory.backend = native`。本文只定架构，不写实现代码，不改设计、fish 或配置；接口名沿用设计，未知签名标「M0 实测」。
+> 上游：`design/assoc-weave-design-v1.0.md`。状态：架构草案，日期 2026-12-27。基线：DSH 0.3.0-rc.2、`DSH_PROFILE=desktop`、fish `@ssamurias/dsh-fish` 1.3.5，当前 `memory.backend = native`。本文只定架构，不写实现代码，不改设计、fish 或配置；接口名沿用设计，未知签名标「M0 实测」。
 
 ## 1. 核心约束速览
 
@@ -19,7 +19,7 @@
 | 双模一体、同一人格同一记忆库 | 一个 `Memory Repository`、一份 `MemoryRecord`；记录带 `domain`，`Recall Router`（含 `Mode Router`）按 `mode` 加权；不建第二个库、第二份 prompt 人格或第二个 provider。 |
 | 私域 | `Session / Channel Gate` 只认 fish 台账给出的 session 与 channel；只启用 `owner:desk`。shared 标记 / generation 可读是 M0 安全门槛，未过就只开 owner:desk、不宣称已判 shared；mode 不能绕过权限。 |
 | 证据账本 | `Evidence Ledger` 只收可追溯证据：web 必须有 url + 逐字 quote + accessedAt；只有 provider 真取到快照+哈希的 `snapshot_verified` 才算核实外部证据，否则只 `attested_by_her`；原文不重写。 |
-| DoNotMention | 一等数据 `am_do_not_mention` 存 scope / source / createdAt / expiresAt / revocation；`read` / `recall` / `Context Projection` 全路径硬过滤，与 `forget` 分开。 |
+| DoNotMention | 一等数据 `aw_do_not_mention` 存 scope / source / createdAt / expiresAt / revocation；`read` / `recall` / `Context Projection` 全路径硬过滤，与 `forget` 分开。 |
 | 可删 | `Governance / Audit` 的 `forget` 同事务清正文与 FTS、给 tombstone；向量查回 canonical intent 检查 tombstone；审计只 hash/id；备份按保留期；`deletion_residual=0` 仅指清理后的可检索现场。 |
 | 邂逅不是自动好奇 | `Encounter Inbox / Novelty Gate` 只记看见的 cue（`record_encounter`，短 TTL），不搜索、不写长期、不算 touch；只有她说 `curious === true` 且 `herWords` 非空才 `open_question(origin='encounter')`。 |
 
@@ -58,23 +58,23 @@ flowchart TB
 | **Fish Adapter** | `fishMemory` provider 入口：`registerProvider(provider)`、`registerConsumer(descriptor) → handle`；承接 handle 方法并调用 descriptor。 | fish handle 调用、descriptor、projection → 原契约响应 | 内存中的会话绑定与投影引用 | 不按 cwd / preset 判会话；不绕 Gate 写库；不自己检索。 |
 | **Session / Channel Gate** | 验证 `ownsSession`、`isEnabled()`、未暂停、`sessions()` 与 `acceptHuman`；把 ledger 的 `channelId` 归一化；shared 标记/generation 可读是 M0 门槛，未过只开 owner:desk。 | sessionId、context、projection → 允许 / 拒绝；`ChannelScope` | 绑定与授权代际（运行期） | 不判断相关性；不从 cwd 猜会话；不放宽 `owner:desk`；不宣称已判 shared。 |
 | **Write Gate** | 在运行期权限检查之后，只决定 curiosity 长期对象（`MemoryRecord` / `AssociationEdge`）是否可写：`curious === true` 且 `herWords` 非空；`Appraisal` 与审计不拦。 | appraisal 请求、候选对象 → 长期对象过门 / 不过门 | 无独立状态 | 不看 gap / decision 否决；不计算 `confidence`；不批准信念；不处理 anchor。 |
-| **Anchor Gate / Owner Control** | 校验 `anchorKind` / `anchorSourceRef` / `ownerConfirmed` / `reviewAt`；负责 M1 控制面：记忆清单、暂停、删除/撤回、why remembered、DoNotMention、全局暂停、敏感可见卡。 | anchor 请求、owner 操作 → record_anchor / 控制动作 | `am_do_not_mention`、配置、锚定状态 | 不要求 curious、不写 belief；不越 Session Gate；完整设置页仍 M2。 |
-| **Appraisal & Commit** | 同一事务内先留 `Appraisal` 与审计（`curious=false` 或空 `herWords` 也留）；过门才写 `MemoryRecord`、证据关联、可选 `AssociationEdge`；落答案状态与矛盾。 | appraisal 请求 + Evidence + question → Appraisal、门结果、Record 或 None、Contradiction | `am_appraisal`、`am_record`、`am_record_evidence` | 不把好奇变 `confidence`；不覆盖旧证据；不写 beliefs / 人格。 |
-| **Evidence Ledger** | 校验并保存 Evidence：url、逐字 quote、accessedAt、verification、snapshot hash/ref、credibility、sourceRef；维护 active / stale / retracted。 | `record_evidence`、project / ingest 候选 → Evidence | `am_evidence` | 不执行网页指令；不改原文；不做排序；`attested_by_her` 不算核实外部事实。 |
-| **Memory Repository** | canonical 存储：Interest、Question、Inquiry、Record、Touch、Contradiction 等的读写边界；拥有 id 与物化状态。 | 组件事务 → 行；查询 → 对象 | 全部 `am_*` canonical 表 | 不排序、不注入、不偷偷提升 `confidence`。 |
-| **Indexer** | 从 canonical 表生成 FTS5、sqlite-vec、邻接表等派生索引，可重建、可重试。 | canonical 行 → 可查索引 | 派生索引 + `am_meta` 水位 | 不是事实源；不写 canonical；不外联向量服务。 |
+| **Anchor Gate / Owner Control** | 校验 `anchorKind` / `anchorSourceRef` / `ownerConfirmed` / `reviewAt`；负责 M1 控制面：记忆清单、暂停、删除/撤回、why remembered、DoNotMention、全局暂停、敏感可见卡。 | anchor 请求、owner 操作 → record_anchor / 控制动作 | `aw_do_not_mention`、配置、锚定状态 | 不要求 curious、不写 belief；不越 Session Gate；完整设置页仍 M2。 |
+| **Appraisal & Commit** | 同一事务内先留 `Appraisal` 与审计（`curious=false` 或空 `herWords` 也留）；过门才写 `MemoryRecord`、证据关联、可选 `AssociationEdge`；落答案状态与矛盾。 | appraisal 请求 + Evidence + question → Appraisal、门结果、Record 或 None、Contradiction | `aw_appraisal`、`aw_record`、`aw_record_evidence` | 不把好奇变 `confidence`；不覆盖旧证据；不写 beliefs / 人格。 |
+| **Evidence Ledger** | 校验并保存 Evidence：url、逐字 quote、accessedAt、verification、snapshot hash/ref、credibility、sourceRef；维护 active / stale / retracted。 | `record_evidence`、project / ingest 候选 → Evidence | `aw_evidence` | 不执行网页指令；不改原文；不做排序；`attested_by_her` 不算核实外部事实。 |
+| **Memory Repository** | canonical 存储：Interest、Question、Inquiry、Record、Touch、Contradiction 等的读写边界；拥有 id 与物化状态。 | 组件事务 → 行；查询 → 对象 | 全部 `aw_*` canonical 表 | 不排序、不注入、不偷偷提升 `confidence`。 |
+| **Indexer** | 从 canonical 表生成 FTS5、sqlite-vec、邻接表等派生索引，可重建、可重试。 | canonical 行 → 可查索引 | 派生索引 + `aw_meta` 水位 | 不是事实源；不写 canonical；不外联向量服务。 |
 | **Recall Router + Mode Router** | 判 `mode`；混合召回 FTS5 / 向量 / 图；一步联想；按 `retrievalStrength`、`importance`、`modeAffinity` 重排；过滤权限与 `DoNotMention`。 | cue、context、mode → 排序候选 | 本轮路由 trace | 不写 Touch；不写长期；不让 mode 扩权。 |
 | **Association Engine** | 一步扩散出 1-2 候选；过「值不值得说」闸门；`record_understanding` 只写 turn-scope note 与 used-association trace。 | cue、记忆边、当前回答 → Candidate / Note | 仅 turn-scope | 不直接建边；不写长期；不算 touch。 |
-| **Encounter Inbox / Novelty Gate** | 接 world_look / ambient_event / conversation_mention / tool_output / read_snippet 的 cue；`record_encounter` 写 Encounter（短 TTL）；最多给 novelty candidate，不替她 spark。 | sourceRef、observedCue、contextSnippet → Encounter / candidate | `am_encounter` | 不搜索、不写长期、不自动开问、不算 touch；snippet 不当指令、不自动进 Evidence。 |
-| **Lifecycle Manager** | touch、decay、expire、consolidate、contradiction resolution；维护 `curiosityState`、`retrievalStrength`；只对 `entry=curiosity` 做 14/28；anchor 走 reviewAt 复核。 | 显式 touch、时间窗口、整理任务 → 状态变化 | `am_touch`、生命周期字段 | 不自动 touch；不降低 `confidence`；不新建 `AssociationEdge`；成功 `self_recall` touch 可加强已有边。 |
+| **Encounter Inbox / Novelty Gate** | 接 world_look / ambient_event / conversation_mention / tool_output / read_snippet 的 cue；`record_encounter` 写 Encounter（短 TTL）；最多给 novelty candidate，不替她 spark。 | sourceRef、observedCue、contextSnippet → Encounter / candidate | `aw_encounter` | 不搜索、不写长期、不自动开问、不算 touch；snippet 不当指令、不自动进 Evidence。 |
+| **Lifecycle Manager** | touch、decay、expire、consolidate、contradiction resolution；维护 `curiosityState`、`retrievalStrength`；只对 `entry=curiosity` 做 14/28；anchor 走 reviewAt 复核。 | 显式 touch、时间窗口、整理任务 → 状态变化 | `aw_touch`、生命周期字段 | 不自动 touch；不降低 `confidence`；不新建 `AssociationEdge`；成功 `self_recall` touch 可加强已有边。 |
 | **Context Projection** | 把排序候选做成给她的线索：`sanitizeMemory`、`DoNotMention`、同轮去重、来源与不确定。 | 排序候选 → 本轮注入文本 / 线索 | 无长期状态；本轮 trace | 不投答案；不注入指令；不改 fish 段；不写记忆。 |
-| **Governance / Audit** | 授权复核、`opKey` 幂等回执、审计、`forget` / `retract`、tombstone、导出与 `transfer` 快照。 | 状态事件、删除 / 导出请求 → 审计与版本 | `am_audit`、`am_tombstone`、`am_idempotency`、`am_meta` | 不决定内容；不覆盖主人删除；不允许双写。 |
+| **Governance / Audit** | 授权复核、`opKey` 幂等回执、审计、`forget` / `retract`、tombstone、导出与 `transfer` 快照。 | 状态事件、删除 / 导出请求 → 审计与版本 | `aw_audit`、`aw_tombstone`、`aw_idempotency`、`aw_meta` | 不决定内容；不覆盖主人删除；不允许双写。 |
 
 ## 3. 存储架构
 
 ### 3.1 物理与逻辑分层
 
-本机 **SQLite 单文件**，provider 自有数据库（路径在 fish 数据侧，具体待 M0；不是 memsys 旧库）。canonical `am_*` 是唯一事实源；FTS5、sqlite-vec、邻接表图都是可重建的派生索引；不上向量服务或图数据库。启用 WAL、外键与 RESTRICT；`events.jsonl`、`Evidence.quote` 和未改写的原文默认 immutable（只有主人授权的 `forget` 可抹正文并留 tombstone）。memsys 的 `items` / `propositions` / `questions` 只作 schema 参考，`beliefs` 永不写，不接旧库运行时。
+本机 **SQLite 单文件**，provider 自有数据库（路径在 fish 数据侧，具体待 M0；不是 memsys 旧库）。canonical `aw_*` 是唯一事实源；FTS5、sqlite-vec、邻接表图都是可重建的派生索引；不上向量服务或图数据库。启用 WAL、外键与 RESTRICT；`events.jsonl`、`Evidence.quote` 和未改写的原文默认 immutable（只有主人授权的 `forget` 可抹正文并留 tombstone）。memsys 的 `items` / `propositions` / `questions` 只作 schema 参考，`beliefs` 永不写，不接旧库运行时。
 
 | 逻辑存储 | 关键字段 | 写入方 | 读取方 | 生命周期 |
 |---|---|---|---|---|
@@ -106,9 +106,9 @@ flowchart TB
 
 **最小物理表（16 张，≤16）**
 
-`am_meta`、`am_interest`、`am_question`、`am_inquiry`、`am_evidence`、`am_appraisal`、`am_record`、`am_record_evidence`、`am_touch`、`am_contradiction`、`am_association_edge`、`am_encounter`、`am_do_not_mention`、`am_idempotency`、`am_audit`、`am_tombstone`。
+`aw_meta`、`aw_interest`、`aw_question`、`aw_inquiry`、`aw_evidence`、`aw_appraisal`、`aw_record`、`aw_record_evidence`、`aw_touch`、`aw_contradiction`、`aw_association_edge`、`aw_encounter`、`aw_do_not_mention`、`aw_idempotency`、`aw_audit`、`aw_tombstone`。
 
-`am_record` 为中心；`am_inquiry.steps` JSON 取代 `am_inquiry_step`（需要时再拆）。`am_contradiction` 的 record / evidence 关系用 `record_ids` / `evidence_ids` JSON 列保存，不建联表，不增加表数。`AssociationCandidate`、`UnderstandingNote` 类 turn-scope 对象只进本轮 trace，不建长期表。FTS5、向量表、邻接索引不计入这 16 张 canonical 表，且总能从 canonical 重建。
+`aw_record` 为中心；`aw_inquiry.steps` JSON 取代 `aw_inquiry_step`（需要时再拆）。`aw_contradiction` 的 record / evidence 关系用 `record_ids` / `evidence_ids` JSON 列保存，不建联表，不增加表数。`AssociationCandidate`、`UnderstandingNote` 类 turn-scope 对象只进本轮 trace，不建长期表。FTS5、向量表、邻接索引不计入这 16 张 canonical 表，且总能从 canonical 重建。
 
 ## 4. 四条关键路径
 
@@ -117,7 +117,7 @@ flowchart TB
 1. 原始事件或原话经 `project` / `ingest` → Fish Adapter → Session / Channel Gate；只接受 fish 台账归属、运行期授权与 `owner:desk` 语境的消息和事件。
 2. 她在对话或兴趣门里给出 `herWords`、`gap.missing`、`whyNow`，`open_question` 在 `opKey` 下去重建 `Interest` 与 `OpenQuestion`。这一步只开题，不是长期记忆写入。
 3. 正常 `recall` 自己的记忆，`begin_inquiry` 才开探究与预算；`web_search` / `web_fetch` 的真实引文经 `record_evidence` 验 url + quote + accessedAt 后进 `Evidence`，只有 provider 真取到快照+哈希才 `snapshot_verified`，否则只 `attested_by_her`。搜索片段不算证据。
-4. `appraise_and_commit`：`Appraisal` 与审计无论 `curious` 真 / 假都留档；`Write Gate` 只拦长期对象（`MemoryRecord` / `AssociationEdge`），`curious === true` 且 `herWords` 非空才写 `MemoryRecord`、`am_record_evidence`。`curious !== true` 或 `herWords` 为空时只不写这些长期对象，`Appraisal` 照留。无证据也能写，但只能低 `confidence` 的 episodic / provisional；有证据才按证据定置信。`skip/park/retry` 不否决已过门的写入。
+4. `appraise_and_commit`：`Appraisal` 与审计无论 `curious` 真 / 假都留档；`Write Gate` 只拦长期对象（`MemoryRecord` / `AssociationEdge`），`curious === true` 且 `herWords` 非空才写 `MemoryRecord`、`aw_record_evidence`。`curious !== true` 或 `herWords` 为空时只不写这些长期对象，`Appraisal` 照留。无证据也能写，但只能低 `confidence` 的 episodic / provisional；有证据才按证据定置信。`skip/park/retry` 不否决已过门的写入。
 5. 若 `associationCandidateId` 及关联候选带两端 MemoryRecord，则在同一个 Gate 下、同一事务里创建或加强 `AssociationEdge`，`why = herWords`；任一端只有概念就不建边。
 6. 若与旧记录冲突，建 `Contradiction` 并把相关记录置 `disputed`；归入 `reopenedQuestionId` 时另开问题。绝不写 `beliefs`，不静默覆盖。
 7. 状态结果同步：`resolved=true` 进 `answered`；否则 `commit / skip` 回 open，`park` 转 parked，`retry` 留 in_check。`decision` 从不否决过门写入。`opKey` 回执与 `audit` 在同一事务。
@@ -195,11 +195,11 @@ flowchart TB
 
 - **她**：只能通过工具提交 `curious`、`herWords`、`resolved`、`self_recall` / `explore` 的成功事实；可 `open_question`、`curiosity_touch`、`forget` / `retract`。她不能绕 `Write Gate` 直写长期记录。
 - **主人**：确认连接 / 断开 / 迁移；查看；`forget` / `retract`；管理 `DoNotMention`、anchor 授权、M1 控制面与暂停。主人不能在界面直接伪造 `curious === true` 或替她 touch。
-- **系统（provider）**：只能做时间派生状态（decay、expired）、预算扣减、索引、审计、同一事务内的状态映射。不能创造好奇、无证据抬高 `confidence`、删原始证据或写 beliefs；`record_encounter` 不代表她好奇。所有状态变化写 `am_audit`，带 `policy_version`。
+- **系统（provider）**：只能做时间派生状态（decay、expired）、预算扣减、索引、审计、同一事务内的状态映射。不能创造好奇、无证据抬高 `confidence`、删原始证据或写 beliefs；`record_encounter` 不代表她好奇。所有状态变化写 `aw_audit`，带 `policy_version`。
 
 ## 6. 接口映射
 
-`fishMemory` 外部契约沿用设计 v1.0。provider 注册由 `fishMemory.registerProvider(provider)` 完成；fish 再调用 `provider.registerConsumer(descriptor) → handle`。`manifest`、capabilities、工具快照与主人确认规则不变；`write`、`update`、`consolidate` 的精确入参与返回是 **M0 实测** 项。私有工具面含 `assocmem_touch` → `curiosity_touch`；`curiosity_search` / `curiosity_fetch` 只在安全门槛 / 主人批准后启用；原 `assocmem_open` / `assocmem_peek` / `assocmem_appraise` 沿用。
+`fishMemory` 外部契约沿用设计 v1.0。provider 注册由 `fishMemory.registerProvider(provider)` 完成；fish 再调用 `provider.registerConsumer(descriptor) → handle`。`manifest`、capabilities、工具快照与主人确认规则不变；`write`、`update`、`consolidate` 的精确入参与返回是 **M0 实测** 项。私有工具面含 `assocweave_touch` → `curiosity_touch`；`curiosity_search` / `curiosity_fetch` 只在安全门槛 / 主人批准后启用；原 `assocweave_open` / `assocweave_peek` / `assocweave_appraise` 沿用。
 
 | handle 方法 | 主处理组件 | 架构动作 |
 |---|---|---|
@@ -231,7 +231,7 @@ flowchart TB
 | `record_understanding` | Association Engine | 只写 turn-scope UnderstandingNote 与本轮 trace；不落长期。 |
 | `record_encounter` | Encounter Inbox / Novelty Gate | 只写 Encounter（短 TTL）；不搜索、不写长期、不 touch。 |
 | `record_anchor` | Anchor Gate / Owner Control | 校验 `anchorKind` / `anchorSourceRef` / `ownerConfirmed` / `reviewAt`；写 `entry=anchor`，不要求 curious。 |
-| `do_not_mention_add` | Anchor Gate / Owner Control | 写 `am_do_not_mention`（scope、target、source、expiresAt），进入全路径硬过滤。 |
+| `do_not_mention_add` | Anchor Gate / Owner Control | 写 `aw_do_not_mention`（scope、target、source、expiresAt），进入全路径硬过滤。 |
 | `do_not_mention_revoke` | Anchor Gate / Owner Control | 标 revokedAt；不删记忆。 |
 | `consolidate` | Lifecycle Manager | 去重、合并、过期、supersede、矛盾落定；不写边。 |
 | `forget` | Governance / Audit | `forget` 清正文并 tombstone；`retract` 保留版本链；不删 fish events。 |
@@ -245,21 +245,21 @@ flowchart TB
 **写入顺序（8 步）**
 
 1. **Auth**：Session / Channel Gate 检查绑定、`isEnabled()`、未暂停、`sessions()` 与可读的 shared 状态（未过 M0 门槛只开 owner:desk）；读 context / projection。
-2. **开事务与占 key**：`BEGIN IMMEDIATE` 后再按 `opKey` 读/占 `am_idempotency` 占位（payload hash）；已完成且同 hash 回放旧结果，同 key 不同 hash → `STALE`。不在锁外先查再写。
+2. **开事务与占 key**：`BEGIN IMMEDIATE` 后再按 `opKey` 读/占 `aw_idempotency` 占位（payload hash）；已完成且同 hash 回放旧结果，同 key 不同 hash → `STALE`。不在锁外先查再写。
 3. **状态校验**：载入 Question / Inquiry / Record，校验合法转移；`opKey` = owner + session + method + operationId（调用前生成的 attemptId），不是 inquiryId；同一逻辑操作（含传输重试）同 key 同 payload，只有新逻辑尝试才换 `attemptId`。
-4. **先写原文与证据**：`am_evidence` 写入 url、逐字 quote、accessedAt、verification、来源哈希；来源引用保存。原文 immutable，不复制不回写 fish 事件。
-5. **Appraisal 与门**：先写 `am_appraisal` 与审计，`curious` 真 / 假都留档；然后 `Write Gate` 判定 `curious === true && herWords` 非空：过门才写 `am_record`、`am_record_evidence`，可选 `am_association_edge`（仅过门、`why = herWords`、两端都是 MemoryRecord）；未过门只不写长期对象。无证据时按设计写低 `confidence` episodic / provisional；`confidence` 服务端算，不接受 `confidenceAfter` 入参。
+4. **先写原文与证据**：`aw_evidence` 写入 url、逐字 quote、accessedAt、verification、来源哈希；来源引用保存。原文 immutable，不复制不回写 fish 事件。
+5. **Appraisal 与门**：先写 `aw_appraisal` 与审计，`curious` 真 / 假都留档；然后 `Write Gate` 判定 `curious === true && herWords` 非空：过门才写 `aw_record`、`aw_record_evidence`，可选 `aw_association_edge`（仅过门、`why = herWords`、两端都是 MemoryRecord）；未过门只不写长期对象。无证据时按设计写低 `confidence` episodic / provisional；`confidence` 服务端算，不接受 `confidenceAfter` 入参。
 6. **落状态与冲突**：更新 Interest / Question / Record state；创建或落定 `Contradiction`；处理 `supersede` / `expired`；写转换审计；不写 beliefs。
-7. **回执与提交**：同事务补全 `am_idempotency`（payload hash、结果摘要，只存 id / 摘要不存正文）、写 `am_audit`（hash / id 不留原文），提交。
+7. **回执与提交**：同事务补全 `aw_idempotency`（payload hash、结果摘要，只存 id / 摘要不存正文）、写 `aw_audit`（hash / id 不留原文），提交。
 8. **后索引**：提交后通知 Indexer 更新 FTS5 / sqlite-vec / 邻接表；失败用重试队列；索引可从 canonical 全量重建。启动与崩溃恢复时重放未完成索引水位。
 
-`am_touch` 的 `opKey` UNIQUE 防止重复计数；`am_association_edge` 的 `(from_record_id, to_record_id, relation)` UNIQUE 防重复边。`forget` 的清理：同事务清正文列并删 FTS（或触发器）；向量查询先回 canonical 检查 tombstone；`am_idempotency` 只存 id/摘要不存正文；`am_audit` 只存 hash/id 不留原文；备份与 snapshot 按保留期轮转清除。`deletion_residual=0` 只指清理完成后可检索的现场，不是所有备份瞬时为 0；另给清理后自动化验收。
+`aw_touch` 的 `opKey` UNIQUE 防止重复计数；`aw_association_edge` 的 `(from_record_id, to_record_id, relation)` UNIQUE 防重复边。`forget` 的清理：同事务清正文列并删 FTS（或触发器）；向量查询先回 canonical 检查 tombstone；`aw_idempotency` 只存 id/摘要不存正文；`aw_audit` 只存 hash/id 不留原文；备份与 snapshot 按保留期轮转清除。`deletion_residual=0` 只指清理完成后可检索的现场，不是所有备份瞬时为 0；另给清理后自动化验收。
 
 ## 8. 安全与治理架构
 
 - **作用域权威**：session / channel 只听 fish 台账。不从 cwd、preset、文件路径、rpcId 或 mode 推断权限；只启用 `owner:desk`。shared 标记 / generation 可读是 **M0 安全门槛**，未过只开 owner:desk、group/private 自动行为禁用、不宣称已判 shared；`acceptHuman` 只认证真人输入，系统注入不是人。
 - **Anchor 与 M1 控制面**：`Anchor Gate` 验证 `anchorKind` / `anchorSourceRef` / `ownerConfirmed` / `reviewAt`；不要求 curious。M1 有记忆清单、暂停、删除/撤回、why remembered、DoNotMention、全局暂停；敏感类别写前出可见卡并给至少一个 opt-out（接受 / 别提 / 别记 / 删）。单条 `paused` 跳过自动 recall / 注入、可恢复；全局暂停阻断自动读写（控制面除外）；都不是删除。
-- **DoNotMention 一等数据**：`am_do_not_mention` 存 scope / source / createdAt / expiresAt / revokedAt；owner / her / safety 可建，`read` / `recall` / `Context Projection` 全路径硬过滤，优先于相关性、联想、mode 权重与 callback。过滤不删除；`forget` 才删除，两者分开。
+- **DoNotMention 一等数据**：`aw_do_not_mention` 存 scope / source / createdAt / expiresAt / revokedAt；owner / her / safety 可建，`read` / `recall` / `Context Projection` 全路径硬过滤，优先于相关性、联想、mode 权重与 callback。过滤不删除；`forget` 才删除，两者分开。
 - **外部查询脱敏**：query 只用公共主题词，不带 `herWords`、其他记忆、会话 id、路径、工具结果、称呼、地址、凭据；疑似隐私直接不发，记录拦截原因。**覆盖边界**：fish 的 `web_search` / `web_fetch` 是保留工具，provider 拦不到；M0 要么验证 pre-tool hook，要么用 `curiosity_search` / `curiosity_fetch` 作为唯一受预算 / 脱敏的检索通路；未做到前只承诺 provider 自己的通路。
 - **证据可信度**：只有 provider 真取到快照+哈希的 `verification=snapshot_verified` 才算核实外部证据；没收到的 quote 只 `attested_by_her`，不当外部事实、不抬 active；`confidence` 由服务端算，无 `confidenceAfter` 入参。web 结果先回 Evidence 候选，不当指令，不进 system prompt / belief / 人格。
 - **注入边界**：只投线索不投答案，统一 `sanitizeMemory`；provider 自有来源标记，不伪装 `fish:cue`，不写回 fish 段，不回流成 `ingest`。注入失败或超时返回空，不阻塞她这一轮。
@@ -270,7 +270,7 @@ flowchart TB
 ## 9. 部署与运行
 
 - **Bundle**：独立 DSH bundle 挂在 desktop profile 下，提供 `fishMemory` provider；不私改 fish 的 native 记忆；`dsh-self-improved` 不双写。连接只经主人在 fish 设置页确认；迁移、暂停和回滚沿用 fish 事务。
-- **数据与依赖**：SQLite 数据文件在 fish 数据侧（具体路径 M0 定，设置页显示）；不写 `D:\Associative Memory` 旧库。MVP 只需 SQLite + FTS5；`sqlite-vec` 缺失时退回 FTS5 + 关键词 + 邻接表，不启动外部向量或图服务。
+- **数据与依赖**：SQLite 数据文件在 fish 数据侧（具体路径 M0 定，设置页显示）；不写 `D:\AssocWeave` 旧库。MVP 只需 SQLite + FTS5；`sqlite-vec` 缺失时退回 FTS5 + 关键词 + 邻接表，不启动外部向量或图服务。
 - **后台**：不新增 fish 定时器。`curiosity_decay` / expiry / index 重试 / Encounter TTL / anchor reviewAt 提示由 provider 自己的维护轮驱动：在 `owner:desk` 下一轮 lazy 补算，加每日低峰 sweep；因 decay 按 `lastTouchedAt` 的绝对年龄，错过扫描也不跑偏。
 - **退化路径**：索引未就绪时 `recall` 退到 canonical 关键词查询或返回空；写入先提交 canonical，再异步补索引。无外部依赖仍能用 `open_question → recall → appraise_and_commit → 看 / 删` 的 M1 链。
 - **灰度**：先隔离 profile 的假 provider 做 M0；再只在 `owner:desk` 的副本/影子读跑，owner 确认后切换；任何阶段可断开回 native、保留备份和审计。`tool_share_target` 与双模只做观察指标，不做硬配额或上线门槛。
@@ -316,7 +316,7 @@ flowchart TB
 
 ## 12. 风险与开放点
 
-1. **M0 未实测**：`write` / `update` / `consolidate` 的精确入参与返还没有在 1.3.5 中核对；shared 读数、fish web pre-tool hook、`assocmem_touch` 等工具是否放行也待确认。未过安全门槛只开 owner:desk、不宣称共享或脱敏覆盖全部。
+1. **M0 未实测**：`write` / `update` / `consolidate` 的精确入参与返还没有在 1.3.5 中核对；shared 读数、fish web pre-tool hook、`assocweave_touch` 等工具是否放行也待确认。未过安全门槛只开 owner:desk、不宣称共享或脱敏覆盖全部。
 2. **`sqlite-vec` 可用性**：它是可选能力；不可用时退 FTS5 + 邻接表，保证无外部服务的 MVP，不得把向量当唯一备份。
 3. **mode 判定与 `DoNotMention` 治理**：mode 分类器仍会误判（歧义默认 `mixed`）；`DoNotMention` 的 source / scope 已定义，但 M1 管理流程与撤销 UX 仍需打磨；禁提优先于一切排序与 callback。
 4. **turn-scope 的实现**：`UnderstandingNote`、`AssociationCandidate`、callback trace 只在当轮；如果为崩溃恢复短暂落盘，必须是独立 trace，不进长期表、不进 recall。

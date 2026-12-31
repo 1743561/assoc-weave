@@ -1,7 +1,7 @@
 {
-  "name": "dsh-plugin-associative-memory",
+  "name": "dsh-plugin-assoc-weave",
   "version": "0.1.0",
-  "description": "Associative Memory provider (owner:desk local implementation) for DSH fishMemory backend testing and real-data collection.",
+  "description": "AssocWeave provider (owner:desk local implementation) for DSH fishMemory backend testing and real-data collection.",
   "license": "Apache-2.0",
   "type": "module",
   "exports": {

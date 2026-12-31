@@ -1,6 +1,6 @@
 # X-06 收口补记 — tool_share 7 天滚动窗 + 三张只读派生视图本地实装（2026-12-29）
 
-> 任务行：`../../design/associative-memory-tasks-v1.1.md` X-06；承接 `design/x-06-p1-matrix.md`（不改旧结论，只把可交付的两项本地补齐并更新矩阵）。
+> 任务行：`../../design/assoc-weave-tasks-v1.1.md` X-06；承接 `design/x-06-p1-matrix.md`（不改旧结论，只把可交付的两项本地补齐并更新矩阵）。
 > 结论：**#2 tool_share 与 #3 派生视图 → CLOSED（本地）；X-06 合计 CLOSED 5（#1/#2/#3/#4/#5）· PARTIAL 2（#6 callback_hit 自报/只诊断、#7 依赖自主等 X-08）· 外等 0。X-06 任务仍 `[~]`（不自行关闭 #6/#7/待主人项）。**
 
 ## 1. #2 tool_share — 7 天 UTC 滚动窗（描述性，不硬验收）
@@ -16,16 +16,16 @@
 
 ## 2. #3 派生层 — RelationshipState / FeelingNote / ConcernState 只读可重建视图（本地实装）
 
-- **设计依据**：`../../design/associative-memory-architecture-v1.0.md` §3.1（三张只读物化视图的来源/字段/“可重建、不是第二真相源、无独立写入入口”）；`../../design/associative-memory-design-v1.0.md:465`。
+- **设计依据**：`../../design/assoc-weave-architecture-v1.0.md` §3.1（三张只读物化视图的来源/字段/“可重建、不是第二真相源、无独立写入入口”）；`../../design/assoc-weave-design-v1.0.md:465`。
 - **新服务** `src/services/derived-views.mjs`（纯函数、无 I/O、无时钟、不落库、不修改输入）：
 
 | 视图 | 数据来源（canonical 行） | 输出字段 | 说明 |
 |---|---|---|---|
-| `RelationshipState` | `am_record`：`domain==='shared'` 或 `anchorKind==='preference'`，排除 `forgotten/retracted/superseded/expired` | `preferenceTags[]`（含 `shared` / `preference`，排序去重）、`tone`、`boundaries[]`、`sourceRecordIds[]`（排序）、`refreshedAt` | `tone` 无 canonical 结构化来源 → `null`；`boundaries` 无结构化来源 → `[]`（不编造；DNM 是独立表，不混入） |
-| `FeelingNote` | `am_record`：`kind==='episodic'` 且 `domain∈{shared,self}`，排除同上前提状态 | `mood`、`herWords`、`sourceRecordIds[]`、`updatedAt` | `herWords` 逐字取最新一条源记录（按 updatedAt/createdAt/validFrom 最新，同刻按 id）；无源 → `null`；`mood` 无结构化来源 → `null` |
-| `ConcernState` | `am_question`：`state∈{open,parked}`；`am_contradiction`：`state==='open'` | `topic`、`openQuestionIds[]`、`contradictionIds[]`、`updatedAt` | `topic` 无结构化来源 → `null`；`updatedAt` 取源行最大时间；未解矛盾才进 `contradictionIds` |
+| `RelationshipState` | `aw_record`：`domain==='shared'` 或 `anchorKind==='preference'`，排除 `forgotten/retracted/superseded/expired` | `preferenceTags[]`（含 `shared` / `preference`，排序去重）、`tone`、`boundaries[]`、`sourceRecordIds[]`（排序）、`refreshedAt` | `tone` 无 canonical 结构化来源 → `null`；`boundaries` 无结构化来源 → `[]`（不编造；DNM 是独立表，不混入） |
+| `FeelingNote` | `aw_record`：`kind==='episodic'` 且 `domain∈{shared,self}`，排除同上前提状态 | `mood`、`herWords`、`sourceRecordIds[]`、`updatedAt` | `herWords` 逐字取最新一条源记录（按 updatedAt/createdAt/validFrom 最新，同刻按 id）；无源 → `null`；`mood` 无结构化来源 → `null` |
+| `ConcernState` | `aw_question`：`state∈{open,parked}`；`aw_contradiction`：`state==='open'` | `topic`、`openQuestionIds[]`、`contradictionIds[]`、`updatedAt` | `topic` 无结构化来源 → `null`；`updatedAt` 取源行最大时间；未解矛盾才进 `contradictionIds` |
 
-  - `rebuildDerivedViews({records,questions,contradictions}, {rebuiltAt})`：一次重建三视图，确定性、冻结返回、`readOnly:true`、`schema:'associative-memory-derived-views.v1'`；输入为空/缺省 → 空视图；**不是第二真相源**（每次从 canonical 现算）。
+  - `rebuildDerivedViews({records,questions,contradictions}, {rebuiltAt})`：一次重建三视图，确定性、冻结返回、`readOnly:true`、`schema:'assoc-weave-derived-views.v1'`；输入为空/缺省 → 空视图；**不是第二真相源**（每次从 canonical 现算）。
 - **只读入口（gated，provider-private）**：`handle.internal.views.{snapshot,rebuild,derived}({sessionId, context})`（另 `handle.internal.derivedViews(args)` 别名）。
   - 必须显式 `sessionId` + 过 Session Gate（`owner:desk`、已绑定、enabled、未 paused）；disposed / global paused 拒绝；非 owner 会话/伪造 context → `NOT_OWNER`；
   - 仅调用 `repository.findRecords({})` / `findQuestions({})` / `findContradictions({})` 读取，**无任何写入/审计/幂等/事件/持久化**；**无独立写入入口**；

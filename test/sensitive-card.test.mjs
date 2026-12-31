@@ -200,7 +200,7 @@ test('classifier: text always runs; sensitiveCategories (incl. []) only adds hit
   assert.equal(classifySensitivity({ candidate: { gist: '我朋友把她的秘密告诉我了' } }).sensitive, true);
 });
 
-test('classifier: canonical categories fold into the four-value am_record.sensitivity enum', () => {
+test('classifier: canonical categories fold into the four-value aw_record.sensitivity enum', () => {
   assert.equal(sensitivityForRecord([]), 'none');
   assert.equal(sensitivityForRecord(['health']), 'health');
   assert.equal(sensitivityForRecord(['emotion']), 'emotion');
@@ -410,7 +410,7 @@ test('doNotMention: writes the record and maps to an active DoNotMention record 
   assert.equal(h.repo.findDoNotMentions({}).length, 1);
   assert.equal(dnm.id, result.card.doNotMentionId);
 
-  // Hard filter on recall + read; the record is still in am_record.
+  // Hard filter on recall + read; the record is still in aw_record.
   const hidden = recallOwner(h.recall, '焦虑 失眠 情绪');
   assert.equal(hidden.ok, true);
   assert.equal(hidden.hits.length, 0);
@@ -446,7 +446,7 @@ test('doNotRemember: no long-term record, no appraisal and no DoNotMention; all 
   assert.equal(h.repo.findDoNotMentions({}).length, 0);
   assert.equal(h.repo.getRecord(cardId), null);
 
-  // Draft text is gone from am_meta and from the audit notes.
+  // Draft text is gone from aw_meta and from the audit notes.
   assert.equal(metaJson(h.repo).includes(SENSITIVE_HER_WORDS), false);
   assert.equal(metaJson(h.repo).includes(SENSITIVE_GIST), false);
   assert.equal(metaJson(h.repo).includes(SENSITIVE_PHRASE), false);
@@ -779,7 +779,7 @@ test('resolve validation: unknown/empty card/action/by return structured failure
   assert.equal(unknownEntry.card, null);
 });
 
-test('audit: every branch (accept / doNotMention / doNotRemember / delete / expired) leaves an action row, with no raw text and no raw draft left in am_meta', (t) => {
+test('audit: every branch (accept / doNotMention / doNotRemember / delete / expired) leaves an action row, with no raw text and no raw draft left in aw_meta', (t) => {
   const h = createHarness(t);
   const questionId = h.newQuestion();
   const mk = (opKey) => sensitiveRequest(h, opKey, { questionId });
@@ -820,7 +820,7 @@ test('audit: every branch (accept / doNotMention / doNotRemember / delete / expi
   assert.equal(metaJson(h.repo).includes(SENSITIVE_PHRASE), false);
 
   // pending cards: only the two that were actually accepted / doNotMention'd
-  // produced records (records live in am_record, not in am_meta).
+  // produced records (records live in aw_record, not in aw_meta).
   assert.equal(h.repo.findRecords({}).length, 2);
   assert.equal(h.repo.findDoNotMentions({}).length, 1);
   assert.equal(h.cards.listPendingCards().length, 0);

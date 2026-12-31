@@ -55,11 +55,11 @@
  * / flags only; the public result is re-hydrated from canonical rows after
  * the commit (first call and replay alike). Same opKey + same payload replays;
  * same opKey with a different payload -> STALE. A completely no-op TTL sweep
- * rolls its placeholder back and writes no am_idempotency row (the same rule
+ * rolls its placeholder back and writes no aw_idempotency row (the same rule
  * as M15-01's curiosity_decay).
  *
  * The service never searches (there is no search/index dependency at all), never
- * writes am_record / am_evidence / am_touch / am_inquiry, and never touches an
+ * writes aw_record / aw_evidence / aw_touch / aw_inquiry, and never touches an
  * existing record's lastTouchedAt / curiosityState / touchCount.
  *
  * Clock note: `now` is the provider clock (injectable). The same clock must be
@@ -272,7 +272,7 @@ export function createEncounterService(options = {}) {
       at,
       actor,
       action,
-      objectType: 'am_encounter',
+      objectType: 'aw_encounter',
       objectId,
       beforeHash: null,
       afterHash: null,
@@ -308,7 +308,7 @@ export function createEncounterService(options = {}) {
    * Persist one Encounter exactly as the core `createEncounter` builds it:
  * state=noticed, ttlAt=now+ttlMs (default 24h), validated sourceKind/sourceRef/observedCue,
    * optional occurredAt/contextSnippet/entityKeys/noveltySignal. Writes only
-   * am_encounter plus one am_audit (encounter_noticed).
+   * aw_encounter plus one aw_audit (encounter_noticed).
    *
    * @param {Record<string, unknown>} request
    */
@@ -673,7 +673,7 @@ export function createEncounterService(options = {}) {
           (tx) => {
             const scan = sweepInTransaction(tx, now);
             // No state/audit write: let the transaction (including its
-            // am_idempotency placeholder) roll back. A fresh `now` with
+            // aw_idempotency placeholder) roll back. A fresh `now` with
             // nothing to do must not add one receipt row per sweep.
             if (!scan.wrote) throw new NoChangeRollback(scan.result);
             return scan.result;

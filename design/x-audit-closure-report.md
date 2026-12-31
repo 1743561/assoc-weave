@@ -6,9 +6,9 @@
 > **CLOSED**；X-04 / X-05 维持 CLOSED。（历史：20:24 曾因 pin/unpin、safety 缺口改判
 > PARTIAL；21:07 lead 复审要求补齐后重新收口。）
 > 对象：外审 P0-1 / P0-4 / P0-5 的“关闭证据”，不是重做功能设计，也不改 gate 矩阵或任务表。
-> 原文来源：工作区 `design/associative-memory-external-audit-v1.0.md` §P0-1（L17-23）、§P0-4（L43-49）、
-> §P0-5（L51-57）；任务行见 `associative-memory-tasks-v1.0.pending-update.md`（锁读出）X-01/X-04/X-05；
-> 设计 v1.1 见 `associative-memory-design-v1.0.md` A1（L61）、§4.7（L366）、§11 M1（L546）。
+> 原文来源：工作区 `design/assoc-weave-external-audit-v1.0.md` §P0-1（L17-23）、§P0-4（L43-49）、
+> §P0-5（L51-57）；任务行见 `assoc-weave-tasks-v1.0.pending-update.md`（锁读出）X-01/X-04/X-05；
+> 设计 v1.1 见 `assoc-weave-design-v1.0.md` A1（L61）、§4.7（L366）、§11 M1（L546）。
 > 行号是 21:15 文件快照（之后并行改动可能漂移）；以引用的函数名 / 测试名为准。
 
 ## 0. 总裁决
@@ -56,7 +56,7 @@ commitment, safety, key_date, preference}`；`anchorSourceRef`、`ownerConfirmed
 | 8 | **reviewAt 复核（可复核/可撤回）** | 不在 M1-04 原证据里，但 **M2-04 已补**：`src/services/settings-service.mjs:585` `anchorQueue`、`:605` `anchorReviewQueue`、`:917` `reviewAnchor`；`test/settings-service.test.mjs:498` due 队列只读、到期不自动改状态、renew 只改 reviewAt/updatedAt 并写 anchor_reviewed、retract/delete；`:906` 所有 decision 都必须 anchor 且可复核（curiosity/已 retracted 不得借道）。经 `handle.internal.settings`（handle.mjs:2692）可达 | PASS（M2-04 后端） |
 | 9 | **范围/入口是否真有人用得上** | 六 kind 都有 gate 正例；e2e 用 preference 走 `handle.write`；`test/settings-service.test.mjs:149/:498` 经 settings 读 anchor 队列。`record_anchor` 不是 fish 契约 11 方法，而是 provider-private 路由（设计如此，manifest 不加 tool） | PASS（本地/隔离） |
 | 10 | **anchor pin/unpin（control + update + provider-private 面，20:24→21:15 补）** | `src/services/control-service.mjs` `pinRecord`/`unpinRecord`（别名 pin/unpin）＋`CONTROL_AUDIT.RECORD_PINNED/RECORD_UNPINNED`、settings delegates；`src/provider/handle.mjs` 的 fish 契约 `update` 现支持 `{recordId, opKey, pinned:true|false}` / `action:'pin'|'unpin'`（其他 update 载荷仍拒），`handle.internal.anchor.{pin,unpin}` 为 gated provider-private 面。`test/control-service.test.mjs` + `test/x01-anchor-closure.test.mjs` #1：只改 pinned/updatedAt、`record_pinned` 审计、opKey 重放不重写、changed:false、非 owner/伪 context/未绑定 session/forgotten/缺 opKey 拒、0 touch；**close→reopen 后 pinned 状态与审计仍在** | PASS |
-| 11 | **safety 立即告知（21:15 补）** | safety anchor 写成功后：`am_meta` 建 `anchor_safety_notice.v1:<recordId>`（只 noticeId/recordId/status/时间戳，**无正文**，不污染 deletion_residual）＋ `anchor_safety_notified` 审计；`record_anchor` 返回带 `safetyNotice`（gist/anchorSourceRef/reviewAt/ownerConfirmed/message/canRevoke/status）。`control.listSafetyNotices` / `handle.internal.anchor.listSafetyNotices` owner-only 可读。`test/x01-anchor-closure.test.mjs` #2：内容、审计、list、非 owner 拒、opKey 重放不重复 | PASS |
+| 11 | **safety 立即告知（21:15 补）** | safety anchor 写成功后：`aw_meta` 建 `anchor_safety_notice.v1:<recordId>`（只 noticeId/recordId/status/时间戳，**无正文**，不污染 deletion_residual）＋ `anchor_safety_notified` 审计；`record_anchor` 返回带 `safetyNotice`（gist/anchorSourceRef/reviewAt/ownerConfirmed/message/canRevoke/status）。`control.listSafetyNotices` / `handle.internal.anchor.listSafetyNotices` owner-only 可读。`test/x01-anchor-closure.test.mjs` #2：内容、审计、list、非 owner 拒、opKey 重放不重复 | PASS |
 | 12 | **safety 确认 / 撤销（21:15 补）** | `control.acknowledgeSafetyNotice` / `revokeSafetyNotice`（= `handle.internal.anchor.*`）：pending→acknowledged→revoked；ack 写 `anchor_safety_acknowledged`；revoke 复用 `deleteInner`（state=forgotten、清 gist/herWords、tombstone、FTS 清、deletion_residual=0）＋ `anchor_safety_revoked` 审计；opKey 幂等、new-key 再做 changed:false、revoked 后 ack=INVALID。`test/x01-anchor-closure.test.mjs` #3：伪造 owner 拒、ack/revoke 幂等、revoke 后 read null、重启仍 revoked | PASS |
 
 ### 1.3 21:07→21:15 补齐的两个缺口
@@ -72,7 +72,7 @@ commitment, safety, key_date, preference}`；`anchorSourceRef`、`ownerConfirmed
    审计；pin→unpin→重新 pin；close→reopen 后 pinned 与审计仍在；再 unpin→reopen
    保持 false。
 2. **safety 告知 / 确认 / 撤销（已补）**：
-   - 写 safety anchor 成功：同事务 `am_meta` 建 `anchor_safety_notice.v1:<recordId>`
+   - 写 safety anchor 成功：同事务 `aw_meta` 建 `anchor_safety_notice.v1:<recordId>`
      （只 noticeId/recordId/status/时间戳，**不含正文**；不污染 deletion_residual）＋
      `anchor_safety_notified` 审计。`record_anchor` 的返回立即带 `safetyNotice`
      （noticeId、recordId、anchorKind:'safety'、status:'pending'、gist、anchorSourceRef、
@@ -89,7 +89,7 @@ commitment, safety, key_date, preference}`；`anchorSourceRef`、`ownerConfirmed
      非 owner / 伪 context / 未绑定 session 不能 list/ack/revoke、ack/revoke 幂等、
      revoke 后 record forgotten + gist '' + tombstone + read null + 重启仍 revoked。
 3. **fish 私有接口**：`handle.internal.anchor.*` 已加并测试（gated owner）。
-   **未改 manifest.tools**（仍只有 `assocmem_touch`，不发明无设计授权的 tool 名）；
+   **未改 manifest.tools**（仍只有 `assocweave_touch`，不发明无设计授权的 tool 名）；
    fish 契约的 `update` 面是上面第 1 条；`handle.update` 对 pin/unpin 之外的载荷仍
    明确拒绝（无签名，不扩范围）。
 4. **仍属本地/隔离边界（不阻断 X-01 本地关闭）**：M0-08 已实测——fish 1.3.5 无
@@ -144,10 +144,10 @@ BH-XLOCAL-07/09（X-07 non-ASCII opKey / window counts）；**21:30:21 全量 71
 
 | # | 验收点 | 实现/测试证据 | 判定 |
 |---|---|---|---|
-| 1 | **写前可见**：敏感类别先出卡、不静默落库 | `src/services/sensitive-card.mjs:467` 六类分类（health/emotion/family/relationship/third_party/personal_info）；`:968` `stageWrite`；`test/sensitive-card.test.mjs:220` 敏感写 → pending 卡、0 record/0 Appraisal/0 touch、recall 看不到；`:137` 文本总是分类且 `sensitiveCategories:[]` 不能清文本命中（防绕过）；`:782` 各终态审计无原文、草稿不留 am_meta；`test/sensitive-card-integration.test.mjs:146/:244/:535/:614`（写前卡、绕过回归、TTL 草稿清除、重启终态） | PASS |
+| 1 | **写前可见**：敏感类别先出卡、不静默落库 | `src/services/sensitive-card.mjs:467` 六类分类（health/emotion/family/relationship/third_party/personal_info）；`:968` `stageWrite`；`test/sensitive-card.test.mjs:220` 敏感写 → pending 卡、0 record/0 Appraisal/0 touch、recall 看不到；`:137` 文本总是分类且 `sensitiveCategories:[]` 不能清文本命中（防绕过）；`:782` 各终态审计无原文、草稿不留 aw_meta；`test/sensitive-card-integration.test.mjs:146/:244/:535/:614`（写前卡、绕过回归、TTL 草稿清除、重启终态） | PASS |
 | 2 | **可拒**：四按钮＝接受/别提/别记/删 在写入时可用 | `test/sensitive-card.test.mjs:342/:387/:433/:469/:503`（accept 回原 gate 写；doNotMention 写 record 后加 record 目标 DNM；doNotRemember 不写 record；delete 清草稿）；`test/sensitive-card-integration.test.mjs:385` 经 owner-only control 走四按钮；`:663` 经真 provider handle 出卡→list→accept 后 recall 能命中；`:324` anchor 同样先出卡 | PASS |
 | 3 | **可删**：写后能否删干净 | M1 控制面 `deleteRecord`（control-service.mjs:729）→ M2-03 同事务清 `gist/her_words`+FTS+tombstone：`test/cleanup.test.mjs:208`（同事务后 canonical 正文空、FTS 行 0、read/recall/control.search 不可见、`deletion_residual:0`）；`:290` 回执/审计只有 id/hash；`:347` 删后未 catchUp 就“杀进程”重开仍不可见；`:401` tombstone 写失败全回滚；`:560` 向量候选回查 canonical/tombstone；`:611` residual 检出器非恒 0 | PASS |
-| 4 | **单条暂停 / 全局暂停（别推）** | `test/control-service.test.mjs:318` pause → recall/read 隐藏，记录仍在、3 个 touch 字段不变、0 am_touch；resume 恢复；`:661` 全局 pause 阻断自动 recall/read/write，control（list/get/why/pause）仍可用，resume 后同一 opKey 可写；`test/settings-service.test.mjs:446` view 显示 paused；`src/services/control-flags.mjs` fail-closed | PASS |
+| 4 | **单条暂停 / 全局暂停（别推）** | `test/control-service.test.mjs:318` pause → recall/read 隐藏，记录仍在、3 个 touch 字段不变、0 aw_touch；resume 恢复；`:661` 全局 pause 阻断自动 recall/read/write，control（list/get/why/pause）仍可用，resume 后同一 opKey 可写；`test/settings-service.test.mjs:446` view 显示 paused；`src/services/control-flags.mjs` fail-closed | PASS |
 | 5 | **DoNotMention（别提）** | 一等数据 + add/revoke：`test/control-service.test.mjs:458` add→recall/read/projection 过滤→revoke 恢复→record 未删；`test/dnm-fullpath.test.mjs` 11 条覆盖 read/recall/Projection/callback/association/index/export 全路径、scope/expiry/revoke、validTo/坏 now fail-closed、record 与 term 两类；`test/bug-hunt-m15-round6.test.mjs` 修了 term 扫 `whyNow/gap.*/anchorSourceRef` 与伪造 channelId | PASS |
 | 6 | **为什么记得（why remembered）** | `test/control-service.test.mjs:582` question→appraisal→evidence→touch→anchor→record 链 + 相关 audits、纯读；`test/m1-exit.e2e.test.mjs:497` 走 provider control；anchor 的 anchorKind/sourceRef/ownerConfirmed/reviewAt 也带出 | PASS |
 | 7 | **控制面/owner 鉴权/审计无原文** | `test/control-service.test.mjs:180` 非 owner 全方法拒且不写；`:247` list/search 字段与只读；`:770` 每个 mutation 恰一条 hash-only audit；`:825` opKey 幂等；control 在 handle.internal（handle.mjs:2669） | PASS |
@@ -181,7 +181,7 @@ BH-XLOCAL-07/09（X-07 non-ASCII opKey / window counts）；**21:30:21 全量 71
    `inquiryId?` 为空，要么把 begin_inquiry 纳入 M1。
 ② 幂等预检在 `BEGIN IMMEDIATE` 之前（并发同 opKey 会撞唯一键）；`opKey=inquiryId` 在
    decision=retry 后变成同 key 不同载荷 → STALE；open_question 的 key 含还没生成的 id。
-③ forget 依赖提交后才清的索引（失败就被搜到）；`am_idempotency.result_json`、审计、
+③ forget 依赖提交后才清的索引（失败就被搜到）；`aw_idempotency.result_json`、审计、
    备份快照、turn trace 可能留原文；`deletion_residual=0` 无阻断机制。
 
 ### 3.2 逐项：验收 → 现有证据 → 判定
@@ -189,7 +189,7 @@ BH-XLOCAL-07/09（X-07 non-ASCII opKey / window counts）；**21:30:21 全量 71
 | # | 验收点 | 实现/测试证据 | 判定 |
 |---|---|---|---|
 | 1 | **inquiryId? 可空；给了必须同 question 且存在** | `src/services/write-service.mjs:1039-1052`（undefined/null→null；非法/不存在/不匹配 → INVALID，未写 Appraisal）；`test/write-service.test.mjs:828` 无 inquiry → ok + appraisal.inquiryId null；有 inquiry 同题 → 存；missing→INVALID；别题 inquiry→INVALID；本轮新真 Repository 回归 `test/write-service.test.mjs:1440` 第二次尝试不带 inquiryId 也 ok | PASS |
-| 2 | **锁内占 opKey（并发同一 key 只一个业务效果）** | `src/storage/repository.mjs:635-682` 顶层 `BEGIN IMMEDIATE`；`:733` `executeOperation` 整个 `this.transaction(...)` 内读 `am_idempotency`→INSERT 占位（:757）→fn→UPDATE 回执；`test/repository.test.mjs:1066` 两个独立 SQLite 连接/Worker 同时同 opKey race：一个 replayed:false、一个 replayed:true，am_encounter=1、am_idempotency=1；`:491` 同 key 异载荷 STALE 无副作用；`:814` 写原语 BEGIN IMMEDIATE | PASS |
+| 2 | **锁内占 opKey（并发同一 key 只一个业务效果）** | `src/storage/repository.mjs:635-682` 顶层 `BEGIN IMMEDIATE`；`:733` `executeOperation` 整个 `this.transaction(...)` 内读 `aw_idempotency`→INSERT 占位（:757）→fn→UPDATE 回执；`test/repository.test.mjs:1066` 两个独立 SQLite 连接/Worker 同时同 opKey race：一个 replayed:false、一个 replayed:true，aw_encounter=1、aw_idempotency=1；`:491` 同 key 异载荷 STALE 无副作用；`:814` 写原语 BEGIN IMMEDIATE | PASS |
 | 3 | **attempt 级 key；同 key 改载荷 STALE、新 attempt 成功** | `src/storage/repository.mjs:50` `buildOpKey(ownerId,sessionId,method,operationId)`；`test/repository.test.mjs:423` 同 attempt 回放不重跑、新 attempt 再跑、buildOpKey 不按 inquiryId；`test/write-service.test.mjs:633`+`:737` 的 skip/park/retry 与“retry→第二次 commit”都用新 opKey 成功。**本轮新增** `test/write-service.test.mjs:1440`：真 Repository + 真 begin_inquiry；用 inquiryId 作 opKey 第一次 retry 成功，第二次 commit 复用同 key → STALE（旧约定必踩），换新 opKey 成功且可不再给 inquiryId | PASS（调用方约定，非服务端派生；见遗留） |
 | 4 | **forget 同事务清 canonical 正文 + FTS** | `src/services/cleanup-service.mjs` `removeRecordFromFts`(:163) 被 `control-service.mjs` 的 delete 同事务调用（:661-723）；`migrations/002_cleanup_forget.sql` 放宽 forgotten 的 CHECK；`test/cleanup.test.mjs:208` 同事务后 gist='' herWords=null FTS 0、read/recall/search/control.search 不可见、deletion_residual 0；`:347` 删后未跑 catchUp 即 close/reopen 仍不可见、ghost FTS 过滤、rebuild 不复活；`:401` 同事务回滚；`:444` 坏 FTS 表被 drop；`:481` 从未建索引也成；`:1012` 002 原位升级保留行/FK | PASS |
 | 5 | **向量候选回查 canonical tombstone** | 本机无 sqlite-vec（`detectVectorSupport().available===false`，FTS5+keyword 为 active path）；`src/services/cleanup-service.mjs:226` `filterVectorCandidateIds` 回 canonical 判 state/tombstone/paused/有效期/DNM；`test/cleanup.test.mjs:560` tombstone/retracted/missing/DNM 全被挡且报告 vector.available:false fallback；`test/cleanup.test.mjs:611` residual.checks.vector 非恒 0 | PASS（仅闸 + fallback；无真向量，见遗留） |
@@ -234,7 +234,7 @@ BH-XLOCAL-07/09（X-07 non-ASCII opKey / window counts）；**21:30:21 全量 71
 - 21:15（lead 复审后）补齐 X-01 的剩余缺口：
   - 新 `src/services/anchor-safety-notice.mjs`：notice 文案/状态/`anchor_safety_notice.v1:`
     key 的纯 helper（`anchorSafetyNoticeView`、`readAnchorSafetyNotice`）。
-  - `src/services/write-service.mjs`：safety anchor 写入同事务建 am_meta notice + 写
+  - `src/services/write-service.mjs`：safety anchor 写入同事务建 aw_meta notice + 写
     `anchor_safety_notified` 审计；`hydrateAnchorResult` 返回 `safetyNotice`。
   - `src/services/control-service.mjs`：新增 `CONTROL_AUDIT.ANCHOR_SAFETY_ACKNOWLEDGED`
     /`ANCHOR_SAFETY_REVOKED`；`listSafetyNotices`、`acknowledgeSafetyNotice`、
@@ -262,7 +262,7 @@ BH-XLOCAL-07/09（X-07 non-ASCII opKey / window counts）；**21:30:21 全量 71
 ## 5. 复现命令
 
 ```powershell
-cd associative-memory
+cd assoc-weave
 npm test                                        # 21:30:21 快照：713/713 pass
 node --test --test-concurrency=1 --test-isolation=none test/x01-anchor-closure.test.mjs # 3
 node --test --test-concurrency=1 --test-isolation=none test/write-service.test.mjs   # 29

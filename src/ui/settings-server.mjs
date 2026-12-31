@@ -6,9 +6,9 @@
  * `plugin_manager` (this session's plugin-management escalation was denied)
  * and, more importantly, the real fish memory provider is not registered in
  * the DSH host in this sandbox (default stays native). The settings-service
- * lives per `createAssociativeMemoryProvider()` handle. This server is therefore the
+ * lives per `createAssocWeaveProvider()` handle. This server is therefore the
  * explicitly allowed fallback: a real, accessible local page backed by a real
- * Repository + createAssociativeMemoryProvider handle + handle.internal.settings.
+ * Repository + createAssocWeaveProvider handle + handle.internal.settings.
  *
  *   node scripts/m2-04-settings-server.mjs --db <sqlite path> --port 64300
  *   → prints a 127.0.0.1 URL with the per-process owner token
@@ -32,9 +32,9 @@
 import { createServer } from 'node:http';
 import { randomUUID, timingSafeEqual } from 'node:crypto';
 import { Repository } from '../storage/repository.mjs';
-import { createAssociativeMemoryProvider, PROVIDER_ID } from '../provider/associative-memory-provider.mjs';
-import { createFakeAssociativeMemoryService } from '../contract/fake-associative-memory-service.mjs';
-import { loadAssociativeMemoryContract } from '../contract/fish-contract-loader.mjs';
+import { createAssocWeaveProvider, PROVIDER_ID } from '../provider/assoc-weave-provider.mjs';
+import { createFakeAssocWeaveService } from '../contract/fake-assoc-weave-service.mjs';
+import { loadAssocWeaveContract } from '../contract/fish-contract-loader.mjs';
 import { toIsoTime } from '../core/time.mjs';
 import { renderSettingsPage } from './settings-page.mjs';
 import { settingsViewParams } from './settings-view-params.mjs';
@@ -212,7 +212,7 @@ export async function createSettingsUiServer(options = {}) {
       ? (databasePath !== ':memory:' ? databasePath : null)
       : opts.dataPath,
   };
-  const provider = createAssociativeMemoryProvider(providerOptions);
+  const provider = createAssocWeaveProvider(providerOptions);
 
   let loaded = null;
   let fakeService = null;
@@ -221,11 +221,11 @@ export async function createSettingsUiServer(options = {}) {
   let descriptor = null;
 
   try {
-    loaded = await loadAssociativeMemoryContract();
+    loaded = await loadAssocWeaveContract();
     if (!loaded) {
       throw new Error('M2-04 settings UI needs the real fish memory contract module (M0 contract gate)');
     }
-    fakeService = await createFakeAssociativeMemoryService({
+    fakeService = await createFakeAssocWeaveService({
       loaded,
       ownerId,
       sessions: [

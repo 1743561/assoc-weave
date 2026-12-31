@@ -1295,7 +1295,7 @@ test('real Repository integration: open -> appraise -> replay -> anchor', (t) =>
 
   // The stored receipt is ids/codes/flags only - never herWords or gist.
   const row = db
-    .prepare('SELECT result_json AS resultJson FROM am_idempotency WHERE op_key = ?')
+    .prepare('SELECT result_json AS resultJson FROM aw_idempotency WHERE op_key = ?')
     .get('real-appraise');
   assert.ok(row && typeof row.resultJson === 'string');
   assert.equal(row.resultJson.includes(APPRAISAL_WORDS), false);

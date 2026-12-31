@@ -46,8 +46,8 @@
  *    未来 association/callback 也必须带同一 recordFilter 才能展示。
  */
 
-export const PROVIDER_CLUE_MARKER = '[associative-memory-provider:clue]';
-export const PROVIDER_SOURCE = 'associative-memory-provider';
+export const PROVIDER_CLUE_MARKER = '[assoc-weave-provider:clue]';
+export const PROVIDER_SOURCE = 'assoc-weave-provider';
 
 export const RECALL_MODES = Object.freeze(['companion', 'task', 'mixed']);
 const CALLBACK_ALLOWANCE = Object.freeze({ companion: 1, task: 0, mixed: 1 });

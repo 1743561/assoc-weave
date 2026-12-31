@@ -1,8 +1,8 @@
 [package]
-name = "associative-memory-core-gates"
+name = "assoc-weave-core-gates"
 version = "0.1.0"
 edition = "2021"
-description = "Rust/WASM replacement for associative-memory core write gates (curiosity + anchor)"
+description = "Rust/WASM replacement for assoc-weave core write gates (curiosity + anchor)"
 license = "Apache-2.0"
 
 [lib]

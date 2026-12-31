@@ -9,9 +9,9 @@ import { Repository } from '../src/storage/repository.mjs';
 import { createWriteService } from '../src/services/write-service.mjs';
 import { createControlService, CONTROL_CODES } from '../src/services/control-service.mjs';
 import { createRecallService } from '../src/services/recall-service.mjs';
-import { createAssociativeMemoryProvider, PROVIDER_ID } from '../src/provider/associative-memory-provider.mjs';
-import { createFakeAssociativeMemoryService } from '../src/contract/fake-associative-memory-service.mjs';
-import { loadAssociativeMemoryContract } from '../src/contract/fish-contract-loader.mjs';
+import { createAssocWeaveProvider, PROVIDER_ID } from '../src/provider/assoc-weave-provider.mjs';
+import { createFakeAssocWeaveService } from '../src/contract/fake-assoc-weave-service.mjs';
+import { loadAssocWeaveContract } from '../src/contract/fish-contract-loader.mjs';
 import { SENSITIVE_CARD_AUDIT } from '../src/services/sensitive-card.mjs';
 
 const NOW = '2026-12-27T04:00:00.000Z';
@@ -24,7 +24,7 @@ const NEUTRAL_GIST = '渡鸦能记住人脸，实验记录持续数年';
 const SENSITIVE_HER_WORDS = '最近总是焦虑失眠，情绪很低落。';
 const SENSITIVE_GIST = '她最近焦虑失眠，情绪低落';
 
-const loaded = await loadAssociativeMemoryContract();
+const loaded = await loadAssocWeaveContract();
 const contractTest = loaded
   ? test
   : (name, fn) => test(name, { skip: 'real fish contract missing' }, fn);
@@ -611,7 +611,7 @@ test('restart: a pending card survives close/reopen and stays pending (not auto-
   h.repo.close();
 });
 
-test('restart: doNotRemember/delete stay dismissed; the same opKey never writes; drafts are not retained in am_meta', (t) => {
+test('restart: doNotRemember/delete stay dismissed; the same opKey never writes; drafts are not retained in aw_meta', (t) => {
   const f = createFileHarness(t);
   let h = f.open();
 
@@ -665,12 +665,12 @@ contractTest('provider wiring: handle.write stages sensitive appraise; handle.in
   const repo = new Repository(db, { now: () => NOW });
   t.after(() => repo.close());
   let seq = 0;
-  const provider = createAssociativeMemoryProvider({
+  const provider = createAssocWeaveProvider({
     repository: repo,
     now: () => NOW,
     newId: (prefix) => `${prefix}_pw${++seq}`,
   });
-  const service = await createFakeAssociativeMemoryService({
+  const service = await createFakeAssocWeaveService({
     loaded,
     ownerId: 'sensitive-wiring-owner',
     sessions: WIRED_SESSIONS,
@@ -915,17 +915,17 @@ contractTest('round4 regression: two ownerIds sharing one provider have isolated
   const repo = new Repository(db, { now: () => NOW });
   t.after(() => repo.close());
   let seq = 0;
-  const provider = createAssociativeMemoryProvider({
+  const provider = createAssocWeaveProvider({
     repository: repo,
     now: () => NOW,
     newId: (prefix) => `${prefix}_r4own${++seq}`,
   });
-  const serviceA = await createFakeAssociativeMemoryService({
+  const serviceA = await createFakeAssocWeaveService({
     loaded,
     ownerId: 'r4-owner-a',
     sessions: [{ id: 'r4-desk-a', channelId: OWNER_DESK }],
   });
-  const serviceB = await createFakeAssociativeMemoryService({
+  const serviceB = await createFakeAssocWeaveService({
     loaded,
     ownerId: 'r4-owner-b',
     sessions: [{ id: 'r4-desk-b', channelId: OWNER_DESK }],
@@ -996,18 +996,18 @@ contractTest('gate-blocker regression: same sessionId + same opKey across two ow
   const repo = new Repository(db, { now: () => NOW });
   t.after(() => repo.close());
   let seq = 0;
-  const provider = createAssociativeMemoryProvider({
+  const provider = createAssocWeaveProvider({
     repository: repo,
     now: () => NOW,
     newId: (prefix) => `${prefix}_gb${++seq}`,
   });
   const SHARED_SESSION = 'desk-1';
-  const serviceA = await createFakeAssociativeMemoryService({
+  const serviceA = await createFakeAssocWeaveService({
     loaded,
     ownerId: 'gate-owner-a',
     sessions: [{ id: SHARED_SESSION, channelId: OWNER_DESK }],
   });
-  const serviceB = await createFakeAssociativeMemoryService({
+  const serviceB = await createFakeAssocWeaveService({
     loaded,
     ownerId: 'gate-owner-b',
     sessions: [{ id: SHARED_SESSION, channelId: OWNER_DESK }],

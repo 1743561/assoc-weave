@@ -5,7 +5,7 @@
 - 最新结果：`npm test` **604 / 604 pass**（403 起点 + `test/recall-router.test.mjs` 15 条；无 skip）。
 - 本轮改动：新增 `src/services/mode-router.mjs`、`test/recall-router.test.mjs`、本报告；
   改 `src/services/recall-service.mjs`（mode 决策接入 + indexer 候选源 + 结果 trace）、
-  `src/provider/associative-memory-provider.mjs`（把自动创建的 M15-03 indexer 传入 recall 的
+  `src/provider/assoc-weave-provider.mjs`（把自动创建的 M15-03 indexer 传入 recall 的
   serviceOptions）；`README.md` 计数/说明。未改 core / schema / migrations / repository /
   indexer / projection / handle。不涉及写路径，无新表/迁移。
 
@@ -15,7 +15,7 @@
 |---|---|
 | `src/services/mode-router.mjs` | `routeMode(input)` → `{mode, source, reason, signals}`；`probeModeSignals`、`modeCueText`、`isValidMode`、`MODE_DEFAULT='mixed'`、`MODE_ROUTER_VERSION`、`describeModeShare(turns)`（描述性 tool_share，无配额） |
 | `src/services/recall-service.mjs` | recall 用 `routeMode`；结果加 `modeSource/modeReason/modeSignals`；`createRecallService({..., indexer})` 可用 M15-03 `indexer.search` 候选源（失败/空回退 scan）；结果加 `candidateSource` / `indexBackend`；`RECALL_INDEX_CANDIDATE_LIMIT=100` |
-| `src/provider/associative-memory-provider.mjs` | registerConsumer 的 recallBridge serviceOptions 传 `indexer`（同一 repository，M15-03 自动创建的那个） |
+| `src/provider/assoc-weave-provider.mjs` | registerConsumer 的 recallBridge serviceOptions 传 `indexer`（同一 repository，M15-03 自动创建的那个） |
 | `test/recall-router.test.mjs` | 15 tests（真 in-memory Repository + 真 FTS indexer）：见验收表 |
 | `design/m15-04-recall-router-report.md` | 本报告 |
 | `README.md` | test count 604、M15-04 一节、旧“recall-service 未改”句改为已接 indexer |
@@ -129,7 +129,7 @@
 ## Round2 review 修复（最新）
 
 1. **indexer pending → 立即 recall**
-   - `recall-service.recallAuthorized`：indexer 候选返回非空后，读 `opts.indexer.getStatus()`（只读；不写 am_meta）
+   - `recall-service.recallAuthorized`：indexer 候选返回非空后，读 `opts.indexer.getStatus()`（只读；不写 aw_meta）
      → `indexPending`。若 `pending>0`，把 canonical `store.findRecords({})` 的 record 按 id 并入候选
      → `candidateSource:'indexer+scan'`；`pending===0` 仍为 `'indexer'`；结果新增 `indexPending`。
    - 修掉「写后立刻 recall 2→1」：FTS 仍只有旧命中时 search 不会 fallback，现在 pending 检测触发
@@ -149,7 +149,7 @@
 3. **计数**：`test/recall-router.test.mjs` 9 → **15 条**；`npm test` **604/604**（README 已更新）。
 ## G5 F1 修复 — evidenceIds hydration（最新）
 
-- 问题（`design/m15-gaps-e2e-report.md` F1）：真 Repository 有 `am_record_evidence` 链接时，
+- 问题（`design/m15-gaps-e2e-report.md` F1）：真 Repository 有 `aw_record_evidence` 链接时，
   `handle.recall` 的 `hits[].record.evidenceIds` 是 undefined；`projectForStep` record clue
   `source.evidenceIds===[]`；`read().record` 也缺。原因是 recall 用 `store.getRecord(id)`，
   scan 用 `store.findRecords({})`，两条都拿不到 join 字段。

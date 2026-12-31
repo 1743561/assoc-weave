@@ -1,0 +1,3 @@
+- insert:
+    - id: assoc-weave-provider
+      name: dsh-plugin-assoc-weave

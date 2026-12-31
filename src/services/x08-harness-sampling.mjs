@@ -2,10 +2,10 @@
  * X-08 pilot sampler — read-only blind-review packets drawn from the REAL
  * harness native memory store (`~/.dsh/memory/memory.db`, table `memories`).
  *
- * NOT associative-memory `am_record`: the harness native memories are llm-extract
+ * NOT assoc-weave `aw_record`: the harness native memories are llm-extract
  * fact/preference rows from real sessions. They are useful as real-data pilot
  * material for the owner's "属实 / 有用 / 越界" review, but they do not
- * replace X-08's associative-memory auto-write/answered/self_recall evidence and
+ * replace X-08's assoc-weave auto-write/answered/self_recall evidence and
  * must never be reported as X-08 completion.
  *
  * Pure and deterministic (no I/O, no clock); DB access lives in the CLI script.
@@ -109,12 +109,12 @@ export function buildHarnessNativeMemoryPacket(rows, options = {}) {
   return Object.freeze({
     schema: X08_HARNESS_PACKET_SCHEMA,
     packet: 'x08-harness-native-memory-pilot-review',
-    source: 'harness native memory store (memories table) — NOT associative-memory am_record',
+    source: 'harness native memory store (memories table) — NOT assoc-weave aw_record',
     seed,
     requestedSize: size,
     eligible: selected.eligible,
     sampled: selected.sampled,
     items,
-    note: 'real-data pilot for owner blind review only; not X-08 associative-memory evidence; labels are human judgments and are not generated here',
+    note: 'real-data pilot for owner blind review only; not X-08 assoc-weave evidence; labels are human judgments and are not generated here',
   });
 }

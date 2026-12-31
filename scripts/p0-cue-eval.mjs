@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import {writeFileSync} from 'node:fs';
 import path from 'node:path';
-import {createAssociativeMemoryProvider} from '../src/provider/associative-memory-provider.mjs';
+import {createAssocWeaveProvider} from '../src/provider/assoc-weave-provider.mjs';
 import {CAPABILITIES_SNAPSHOT} from '../src/contract/contract-shape.mjs';
 
 const S={sessionId:'cue-lab',context:{channelId:'owner:desk'}}, now=()=> '2030-01-01T00:00:00.000Z';
@@ -31,7 +31,7 @@ const has=(r,id)=>r.hits.some(x=>x.id===id||x.record?.id===id);
 const results=[];
 for(const enabled of [false,true]){
  let i=0;
- const p=createAssociativeMemoryProvider({databasePath:':memory:',now,subjectiveEncoding:true,semanticRecall:enabled});
+ const p=createAssocWeaveProvider({databasePath:':memory:',now,subjectiveEncoding:true,semanticRecall:enabled});
  try{
   for(const [group,pairs] of Object.entries(groups)){
    for(const [term,cue] of pairs){

@@ -4,7 +4,7 @@
 - 执行：m1-recall-lead（delegation depth 已满，无下级工具，独立完成）
 - 最新结果：`npm test` **324 / 324 pass**（本组 29 项 = recall 14 + projection 10 + projection-wiring 5）。
 - 本轮修改范围：`src/services/recall-service.mjs`、`src/services/projection.mjs`、
-  `src/provider/{handle,associative-memory-provider}.mjs`、新增 `src/provider/projection-runtime.mjs`、
+  `src/provider/{handle,assoc-weave-provider}.mjs`、新增 `src/provider/projection-runtime.mjs`、
   本组测试（含 `test/projection-wiring.test.mjs`）、`test/provider-handle.test.mjs` 的 50 次
   recall 测试、`README.md` 的过期测试数/模块说明、本报告。未改 core/storage/migrations/contract。
 
@@ -18,14 +18,14 @@
      Session Gate 和全局暂停一致的门）：每次 `gate.authorize` → `isGlobalAutoPaused` 检查 →
      recall → project；传入 fish step payload 且没有显式 context 时，调用
      `descriptor.contextForStep(payload)` 取 `{channelId, projection}`。
-   - 真实产出投影注入：`out.text` 以 `[associative-memory-provider:clue]` 开头，带记录 id / 来源 /
+   - 真实产出投影注入：`out.text` 以 `[assoc-weave-provider:clue]` 开头，带记录 id / 来源 /
      原文短引 / 不确定；空候选时 `text === ''`（不要注入）。fish 1.3.5 没有 provider 注入的
      handle 方法（只有 `recall` 的 files 路径）；这里用评审允许的“可选 handle 路径”作为生产入口。
-   - `test/projection-wiring.test.mjs`：经真实 `createAssociativeMemoryProvider → registerConsumer →
+   - `test/projection-wiring.test.mjs`：经真实 `createAssocWeaveProvider → registerConsumer →
      bindSession → handle.internal.projectForStep` 测了 clue、≤1 question、同轮去重、新轮重置、
      contextForStep、gate、release 拒绝；**50 次投影走真实 handle 路径**，整行 record /
-     am_touch / am_audit / am_meta 全部不变（`lastTouchedAt` / `touchCount` / `curiosityState`）。
-2. **R2-M1-05-B：timeout 已接。** `createAssociativeMemoryProvider` 新增
+     aw_touch / aw_audit / aw_meta 全部不变（`lastTouchedAt` / `touchCount` / `curiosityState`）。
+2. **R2-M1-05-B：timeout 已接。** `createAssocWeaveProvider` 新增
    `recallTimeoutMs`（缺省 `DEFAULT_RECALL_TIMEOUT_MS = 500`）与可注入 `recallClock`，
    经 `recallBridge.serviceOptions` 传 `timeoutMs` / `clock` 给 recall-service。
    `test/projection-wiring.test.mjs` 用真实 provider + 递增 clock 验证 `handle.recall`
@@ -62,7 +62,7 @@
 | `src/services/projection.mjs` | Context Projection：sanitizeMemory 复用 + fallback、id/source/uncertainty/quote、每轮 ≤1 open question、同轮去重、callback 配额、记录硬过滤、turn-scope state（不落库） |
 | `src/provider/projection-runtime.mjs` | 生产 wiring：per-session per-turn state、recall→project、reset/clear、真实 handle 注入入口的 runtime |
 | `src/provider/handle.mjs` | 新增 `handle.internal.projectForStep` / `projectionForStep`（gate + global pause + descriptor.contextForStep）；release/dispose 清 turn state |
-| `src/provider/associative-memory-provider.mjs` | recall 超时默认/选项透传（`recallTimeoutMs`、`recallClock`）与既有 sanitize/authorize/isEnabled/isPaused serviceOptions |
+| `src/provider/assoc-weave-provider.mjs` | recall 超时默认/选项透传（`recallTimeoutMs`、`recallClock`）与既有 sanitize/authorize/isEnabled/isPaused serviceOptions |
 | `test/recall.test.mjs` | 14 tests：形状、过滤、DoNotMention、暂停/权限、dormant、mode、50 次只读、question/gaps、read、空集/异常/超时、provider handle 接线 |
 | `test/projection.test.mjs` | 10 tests：线索字段、截断、去重、问题配额、callback 配额/失败关闭、id 边界、sanitize、空输入、50 次投影只读 |
 | `test/projection-wiring.test.mjs` | 5 tests：真实 handle.internal.projectForStep 投影、contextForStep/sections 去重、gate、50 次投影只读、provider 超时透传 |
@@ -125,7 +125,7 @@ await handle.internal.projectForStep({
   作用于 recall 的 hits / questions / **gaps** 与 read；过期或撤销后恢复可见，record 始终在。
 - **权限**：缺省 `sessionId` 非空且 `context.channelId ?? channelId === 'owner:desk'`；
   传 `authorize` 时以它为准（provider 的 Session Gate 是权威）；另有可选 isPaused/isEnabled。
-  M1-06 的 `am_meta 'control.global_paused'` 也由 recall-service 读（isGlobalAutoPaused）。
+  M1-06 的 `aw_meta 'control.global_paused'` 也由 recall-service 读（isGlobalAutoPaused）。
   拒绝返回 NOT_OWNER 空结果、不读 store；内部异常/超时返回 UNAVAILABLE 空结果、不 throw。
 - **mode**：`companion|task|mixed`，缺省/未知 → mixed；只乘 `MODE_AFFINITY`：
   companion shared 1.25/self 1.15/world 1.05/task 0.6；task task 1.25/world 1.15/shared 0.8/self 0.7；
@@ -139,13 +139,13 @@ await handle.internal.projectForStep({
 - **OpenQuestion**：state=open、排除当前 questionId、可用 cue 词过滤；按
   expectedInfoGain×learnability÷(cost.queries+cost.fetches+1) 排序；缺字段 score=null 排后。
 - **topK**：缺省 5；0..50 夹取，非法回退 5。fish brief 的 8 正常。
-- **Projection**：文本头 `[associative-memory-provider:clue]`，不出现 `fish:cue`；每条 clue 有 id、
+- **Projection**：文本头 `[assoc-weave-provider:clue]`，不出现 `fish:cue`；每条 clue 有 id、
   source、uncertainty、quote、matchedWhy；sanitizeMemory（失败回退内置）；同轮去重；
   每轮 ≤1 open question（`lastShownTurnId===turnId` 也跳）；callback 配额 task=0 / mixed|companion≤1；
   `maxChars` 含 header + join 换行；`maxRecords` 同管 hits+callbacks；`recordFilter` 可选、callbacks
   无 recordFilter 一律 fail-closed；基本 state/paused/scope 硬过滤；`truncated` 标出截断。
 - **只读验收**：本组服务只调用 store 读方法、不调用 curiosity_touch；50 次 recall、50 次投影、
-  50 次真实 handle 投影之后，整行 record、am_touch、am_audit、am_meta 不变。
+  50 次真实 handle 投影之后，整行 record、aw_touch、aw_audit、aw_meta 不变。
 
 ## 验收 ↔ 测试
 
@@ -181,7 +181,7 @@ await handle.internal.projectForStep({
 - `test/bug-hunt-round3.test.mjs` → 5/5 pass（R3-F1…F5 全绿）。
 - provider 组 `test/provider-recall-wiring.test.mjs` 2 项通过；本组 `test/recall.test.mjs`
   的 provider handle wiring 也通过；`handle.internal.projectForStep` 路径另有 5 项。
-- 独立 probe：真 `Repository`（in-memory）→ `createAssociativeMemoryProvider` → `registerConsumer` →
+- 独立 probe：真 `Repository`（in-memory）→ `createAssocWeaveProvider` → `registerConsumer` →
   `bindSession({channelId:'owner:desk'})` → `handle.recall({query:'渡鸦',topK:5})` →
   hits=1/files=1/errors=[]；`handle.read` 得 `{ref:{id}}`；未绑定 session → NOT_OWNER；
   `repo.findTouches({}).length === 0`；`provider.__debug().recall.portReady === true`。
@@ -196,7 +196,7 @@ await handle.internal.projectForStep({
 4. **DoNotMention 全路径（M15-07）**：recall/read/gaps/questions 已硬过滤；projection 的
    hits 只接受 recall 已过滤的候选，callbacks 无 recordFilter 则 fail-closed。associations
    与 callback 的生产来源未做。
-5. **全局暂停**：M1-06 的 `am_meta control.global_paused` 已由 recall-service 读取并在
+5. **全局暂停**：M1-06 的 `aw_meta control.global_paused` 已由 recall-service 读取并在
    handle 侧二次检查；`isPaused`/`isEnabled` 可选回调仍在。record 级 paused 已过滤。
 6. **lastShownTurnId 从不在本层写**（turn-scope only）；同轮续步通过 handle.internal 的
    in-memory turnState 复用，新 turnId / release / dispose 重置；不落长期。

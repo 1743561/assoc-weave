@@ -38,7 +38,7 @@ test('X-08 diary pilot: deterministic packet samples up to size; never fabricate
   const packet = buildDiaryReviewPacket(items, { size: 20, seed: 'diary-seed' });
   assert.equal(packet.schema, X08_DIARY_PACKET_SCHEMA);
   assert.equal(packet.packet, 'x08-diary-memory-pilot-review');
-  assert.match(packet.source, /NOT associative-memory/);
+  assert.match(packet.source, /NOT assoc-weave/);
   assert.equal(packet.eligible, 3);
   assert.equal(packet.sampled, 3);
   assert.equal(packet.items.length, 3);

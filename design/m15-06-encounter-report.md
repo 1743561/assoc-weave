@@ -17,7 +17,7 @@
 - 修改 `src/provider/handle.mjs`：新增 Session Gate 约束的 `internal.record_encounter` /
   `internal.encounter.*` 与 `internal.maintenance.runEncounterSweep` 入口；不改 11 个 fish
   contract 方法，也不改 `Object.keys(handle)`。
-- 修改 `src/provider/associative-memory-provider.mjs`：每 provider 建一个共享 `encounterService`
+- 修改 `src/provider/assoc-weave-provider.mjs`：每 provider 建一个共享 `encounterService`
   （与 write-service 同一 repository / 同一 `opts.now`），传给 handle；新增
   `provider.runEncounterMaintenance(input)` 与返回字段 `encounterService`。
 - 新增 `test/encounter-service.test.mjs` 26 条（全部真 `Repository` + SQLite）。
@@ -61,9 +61,9 @@ recordEncounter({ opKey, sourceKind, sourceRef, observedCue,
 - 必填/枚举校验全部复用 core：`sourceKind ∈ {world_look, ambient_event,
   conversation_mention, tool_output, read_snippet}`、非空 `sourceRef` / `observedCue` /
   `opKey`；可选字段类型也由 core 校验（noveltySignal 只允许五个 0..1 数字）。
-- 只写 `am_encounter` + 1 条 `am_audit`（`action='encounter_noticed'`, actor=`provider`,
-  `policyVersion`, note=`sourceKind=...`）。**不**写 `am_record` / `am_evidence` /
-  `am_touch` / `am_inquiry` / `am_question` / `am_interest`；**没有**搜索或 index 调用。
+- 只写 `aw_encounter` + 1 条 `aw_audit`（`action='encounter_noticed'`, actor=`provider`,
+  `policyVersion`, note=`sourceKind=...`）。**不**写 `aw_record` / `aw_evidence` /
+  `aw_touch` / `aw_inquiry` / `aw_question` / `aw_interest`；**没有**搜索或 index 调用。
 - `contextSnippet` / `observedCue` 按 untrusted cue 原文存储，不提升为 Evidence；
   审计 note 只放枚举/id，不放原文。
 
@@ -112,8 +112,8 @@ sparkEncounter({ opKey, encounterId, curious, herWords, whyNow, gap,
   `handle.internal.open_question`、`encounter-service.sparkEncounter` 全部走这一个
   函数；encounter-service 不再有自己的日限检查或计数（没有第二条账）。
 - helper 读两种 durable 证据（OR，同一 gate）：
-  1. 当日 `am_question` 中 `origin='encounter'` 的 `createdAt` 落在窗口内；
-  2. 当日 `am_audit.action='encounter_sparked'`（由 writeService 在每次成功
+  1. 当日 `aw_question` 中 `origin='encounter'` 的 `createdAt` 落在窗口内；
+  2. 当日 `aw_audit.action='encounter_sparked'`（由 writeService 在每次成功
      encounter open 时写：新题 `deduped=false`，复用既有 live question 的
      `deduped=true` 也写，因此 dedupe 也占当日额度）。
 - 因此同一 UTC 日第二次，从任意入口（writeService / handle.write / 内部入口 /
@@ -160,14 +160,14 @@ sweepExpired({ now?, opKey? } | Time)
 //  | { ok:false, code, detail, expired:[], skipped:[], errors:[], scanned:0, replayed:false }
 ```
 
-- 只扫 `state='noticed'` 的 `am_encounter`；`now >= ttlAt`（等号算到期）→
+- 只扫 `state='noticed'` 的 `aw_encounter`；`now >= ttlAt`（等号算到期）→
   `state='expired'`, `updatedAt=now`，各写一条 `encounter_expired` 审计；
   `sparked` / `ignored` 不动。不写任何长期对象 / Evidence / Touch / question。
 - 坏 `ttlAt` 逐行隔离：该行进 `skipped`，`errors` 带 `{encounterId, code:'INVALID',
   field:'ttlAt'}`；同行健康到期照常。**不**因一行坏数据回滚整轮。
 - 幂等沿用 M15-01 `curiosity_decay` 风格：显式 `opKey` 同 payload 回放、改 payload
   → `STALE`；不传 opKey 时 `encounter_ttl_sweep:auto:<sha256(payload)>`。**完全没有
-  状态变化的 sweep 抛内部回滚信号：不留 am_idempotency 行**（避免每个新 now 的
+  状态变化的 sweep 抛内部回滚信号：不留 aw_idempotency 行**（避免每个新 now 的
   no-op scan 扩表）。有变化的一轮写一条 safe receipt（ids/codes/numbers only）。
 - 不创建定时器；`now` 由调用方（provider 维护轮）给。`scanned` = 本轮看到的
   `noticed` 行数。
@@ -182,7 +182,7 @@ sweepExpired({ now?, opKey? } | Time)
 | `encounter_ignored` | NOT_CURIOUS / NO_HER_WORDS / 显式 ignore |
 | `encounter_expired` | TTL sweep 或到期时 spark / ignore |
 
-全部 `objectType='am_encounter'`、带 `policyVersion`、note 只有枚举/id（无 herWords、
+全部 `objectType='aw_encounter'`、带 `policyVersion`、note 只有枚举/id（无 herWords、
 observedCue、contextSnippet 原文）。
 
 ## Provider / handle 内部入口（全部重验 Session Gate + 全局 pause）
@@ -204,20 +204,20 @@ args.context)`，再由 provider 强制 `channelId='owner:desk'`（spark 的
 open_question 请求）；释放 session / dispose / 非 owner:desk / global pause →
 `NOT_OWNER`，不写。**encounter 的内部入口从不调用 handle.write 的 `indexAfterWrite`，
 也不触发 indexer catchUp**（有测试 spy 验证 catchUp=0、scheduler.runs=0）。
-manifest.tools 仍只有 assocmem_touch（design 未给 M15-06 工具名；未改）。
+manifest.tools 仍只有 assocweave_touch（design 未给 M15-06 工具名；未改）。
 
 ## 测试（`test/encounter-service.test.mjs`，26 条，真 Repository + `openDb(':memory:')`）
 
 1. `record_encounter` 字段/noticed/TTL now+24h/occurredAt 不影响 TTL/audit/无长期写入/
    可选默认（缺省 occurredAt=now, snippet=null, keys=[], novelty 全零）。
 2. 必填 sourceKind/sourceRef/observedCue 缺失或空白、未知 sourceKind、缺 opKey、
-   可选字段类型错 → INVALID；无行、无 audit、无 am_idempotency（失败回滚占位）。
+   可选字段类型错 → INVALID；无行、无 audit、无 aw_idempotency（失败回滚占位）。
 3. record opKey 回放同 encounter、改 payload → STALE、原 payload 仍可回放；新 key 新行。
 4. TTL sweep 边界（T−1ms 不到期；=ttlAt 到期）、expired 后重放、后续无变化。
 5. spark TTL 边界（T−1ms 可 spark；=ttlAt → EXPIRED+expired、无 question）；
    expired 后不能复活。
 6. sweep 只动 noticed；sparked/ignored 不动。
-7. sweep 幂等：no-op 不增 am_idempotency、显式 no-op 不留回执、显式 opKey 回放/STALE、
+7. sweep 幂等：no-op 不增 aw_idempotency、显式 no-op 不留回执、显式 opKey 回放/STALE、
    坏 ttlAt 行隔离（healthy 照常到期）。
 8. spark 成功：question origin='encounter' / originRef=originEncounterId / 字段透传、
    Interest、encounter→sparked、两条 encounter audit、question_opened、无长期/证据/
@@ -280,7 +280,7 @@ encounter-service.test.mjs，R6 加测 6 + 复验 2 条）。
    spark / ignore 触到到期时也会就地置 expired（保证过期不能 spark），无 sweep 也不漏。
 3. `noveltySignal` / `entityKeys` 只存储，未做 novelty 排名 / 候选 listing
    （M15-06 验收不要求；没有新的 Novelty Gate 候选接口）。
-4. 每日上限用 `am_audit` 的 encounter_sparked 行 + am_question 的 origin 计数，
+4. 每日上限用 `aw_audit` 的 encounter_sparked 行 + aw_question 的 origin 计数，
    没有新增配额表/迁移。若以后清理 audit（如 M2-03 清理策略），deduped-spark 的
    当日计数会丢失；届时可改为显式配额 key 或保留最小审计。
 5. `ignoreEncounter` 为方便状态机测试的显式入口（design 签名只列 record_encounter）。

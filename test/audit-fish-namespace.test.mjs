@@ -6,12 +6,12 @@ import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { Repository } from '../src/storage/repository.mjs';
-import { createAssociativeMemoryProvider } from '../src/provider/associative-memory-provider.mjs';
+import { createAssocWeaveProvider } from '../src/provider/assoc-weave-provider.mjs';
 import { CAPABILITIES_SNAPSHOT } from '../src/contract/contract-shape.mjs';
 import { newCuriosityRecord } from '../src/core/lifecycle.mjs';
 import { installHostBridge } from '../src/plugin/host-bridge.mjs';
 import { createFishHostPolicy } from '../src/plugin/fish-host-policy.mjs';
-import { findAssociativeMemoryContractPath } from '../src/contract/fish-contract-loader.mjs';
+import { findAssocWeaveContractPath } from '../src/contract/fish-contract-loader.mjs';
 
 const NOW = '2026-12-31T00:00:00.000Z';
 const DESK = 'owner:desk';
@@ -46,7 +46,7 @@ function attach(provider, desc) {
 test('AUD-01: distinct owner or identity gets physically separate records, indexes, ledger, control and transfer', async (t) => {
   const dir = temp(t);
   const filename = path.join(dir, 'memory.sqlite');
-  const provider = createAssociativeMemoryProvider({ databasePath: filename, now: () => NOW, transferBackupDirectory: path.join(dir, 'backups') });
+  const provider = createAssocWeaveProvider({ databasePath: filename, now: () => NOW, transferBackupDirectory: path.join(dir, 'backups') });
   t.after(() => provider.close());
   const a = attach(provider, descriptor('dsh-fish:one', 'owner-a'));
   const b = attach(provider, descriptor('dsh-fish:one', 'owner-b'));
@@ -85,7 +85,7 @@ test('AUD-01: distinct owner or identity gets physically separate records, index
 
 test('AUD-01: restart/reversed registration order does not reassign persistent Fish libraries', async (t) => {
   const filename = path.join(temp(t), 'memory.sqlite');
-  let provider = createAssociativeMemoryProvider({ databasePath: filename, now: () => NOW });
+  let provider = createAssocWeaveProvider({ databasePath: filename, now: () => NOW });
   const aDesc = descriptor('dsh-fish:a', 'same-owner');
   const bDesc = descriptor('dsh-fish:b', 'same-owner');
   const a = attach(provider, aDesc);
@@ -95,7 +95,7 @@ test('AUD-01: restart/reversed registration order does not reassign persistent F
   await Promise.all([a.internal.index.whenIdle(), b.internal.index.whenIdle()]);
   provider.close();
 
-  provider = createAssociativeMemoryProvider({ databasePath: filename, now: () => NOW });
+  provider = createAssocWeaveProvider({ databasePath: filename, now: () => NOW });
   t.after(() => provider.close());
   const b2 = attach(provider, bDesc);
   const a2 = attach(provider, aDesc);
@@ -111,19 +111,19 @@ test('AUD-01: legacy data needs explicit adoption and database identity cannot s
   const record = newCuriosityRecord({ id: 'legacy-record', now: NOW, gist: '原来的鱼的记忆', herWords: '亲历内容' });
   delete record.evidenceIds;
   repo.insertRecord(record); repo.close();
-  assert.throws(() => createAssociativeMemoryProvider({ databasePath: filename }), /Unbound legacy/);
+  assert.throws(() => createAssocWeaveProvider({ databasePath: filename }), /Unbound legacy/);
   const aDesc = descriptor('dsh-fish:legacy', 'original-owner');
-  const provider = createAssociativeMemoryProvider({ databasePath: filename, now: () => NOW, legacyIdentity: aDesc });
+  const provider = createAssocWeaveProvider({ databasePath: filename, now: () => NOW, legacyIdentity: aDesc });
   const b = attach(provider, descriptor('dsh-fish:new', 'other-owner'));
   const a = attach(provider, aDesc);
   assert.equal(await b.read({ ...SCOPE, id: record.id }), null);
   assert.ok(await a.read({ ...SCOPE, id: record.id }));
   provider.close();
-  assert.throws(() => createAssociativeMemoryProvider({ databasePath: filename, legacyIdentity: { id: 'dsh-fish:new', ownerId: 'other-owner' } }), /already bound/);
+  assert.throws(() => createAssocWeaveProvider({ databasePath: filename, legacyIdentity: { id: 'dsh-fish:new', ownerId: 'other-owner' } }), /already bound/);
 });
 
 test('workspace isolation: outer workspace session and mixed message batch denied; Fish-owned work context allowed', async (t) => {
-  const provider = createAssociativeMemoryProvider({ databasePath: ':memory:', now: () => NOW });
+  const provider = createAssocWeaveProvider({ databasePath: ':memory:', now: () => NOW });
   t.after(() => provider.close());
   const desc = descriptor('dsh-fish:work-capable', 'owner-a');
   const h = attach(provider, desc);
@@ -187,7 +187,7 @@ test('workspace isolation: ambiguous Fish session or outside workspace does not 
 });
 
 test('AUD-03: real Fish audience fails closed when its privacy ledger fails, and cannot be borrowed across Fish roots', async (t) => {
-  const contractPath = findAssociativeMemoryContractPath();
+  const contractPath = findAssocWeaveContractPath();
   assert.ok(contractPath, 'real contract required');
   const realShared = await import(pathToFileURL(path.join(path.dirname(contractPath), 'shared.js')).href);
   const config = { memory: { prefetch: true }, privacy: {} };

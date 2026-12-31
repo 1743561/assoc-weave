@@ -2,7 +2,7 @@
  * M15 gate G1 + G3 — provider/handle production wiring.
  *
  * G1: an owner:desk recall / write round lazily runs curiosity_decay, the
- *     Encounter TTL sweep and contradiction expireDue; the am_meta
+ *     Encounter TTL sweep and contradiction expireDue; the aw_meta
  *     watermarks throttle it (rolling ~1h lazy, one low-peak UTC day sweep).
  *     No timer exists anywhere in src.
  * G3: begin_inquiry / record_evidence auto-populate the provider turn
@@ -13,7 +13,7 @@
  *     successful begin_inquiry.
  *
  * Every DB here is a real Repository over an in-memory SQLite connection;
- * the provider under test is the real createAssociativeMemoryProvider / createHandle.
+ * the provider under test is the real createAssocWeaveProvider / createHandle.
  */
 
 import test from 'node:test';
@@ -22,7 +22,7 @@ import assert from 'node:assert/strict';
 import { CAPABILITIES_SNAPSHOT } from '../src/contract/contract-shape.mjs';
 import { POLICY_VERSION } from '../src/core/constants.mjs';
 import { newCuriosityRecord } from '../src/core/lifecycle.mjs';
-import { createAssociativeMemoryProvider } from '../src/provider/associative-memory-provider.mjs';
+import { createAssocWeaveProvider } from '../src/provider/assoc-weave-provider.mjs';
 import { MAINTENANCE_META } from '../src/provider/maintenance-scheduler.mjs';
 import { openDb } from '../src/storage/sqlite.mjs';
 import { Repository } from '../src/storage/repository.mjs';
@@ -77,7 +77,7 @@ function makeWorld(t, options = {}) {
   const repo = new Repository(db, { now: () => clock.now });
   t.after(() => repo.close());
   const newId = (prefix) => `${prefix}_gapwire_${++seq}`;
-  const provider = createAssociativeMemoryProvider({
+  const provider = createAssocWeaveProvider({
     repository: repo,
     now: () => clock.now,
     newId,
@@ -197,7 +197,7 @@ function seedQuestion(repo, overrides = {}) {
 // G1 — automatic lazy maintenance on a normal owner:desk round
 // ---------------------------------------------------------------------------
 
-test('G1 auto lazy: an owner:desk recall triggers due decay exactly once, then the am_meta watermark throttles it until the next hour', async (t) => {
+test('G1 auto lazy: an owner:desk recall triggers due decay exactly once, then the aw_meta watermark throttles it until the next hour', async (t) => {
   const w = makeWorld(t);
   addCuriosity(w.repo, 'rec_g1_local_old', { lastTouchedAt: '2027-05-01T00:00:00.000Z' });
   const auditsBefore = w.repo.findAudits({}).length;
@@ -990,7 +990,7 @@ test('R8-1 clock rollback: a backward provider clock does not lock the lazy wate
   assert.equal(w.repo.getMeta(MAINTENANCE_META.LAZY_AT), w.clock.now);
 });
 
-test('B3 cold start: the first owner:desk recall IS a lazy maintenance round (time-derived decay + am_meta allowed; touch fields unchanged), while 50 injections stay exactly read-only', async (t) => {
+test('B3 cold start: the first owner:desk recall IS a lazy maintenance round (time-derived decay + aw_meta allowed; touch fields unchanged), while 50 injections stay exactly read-only', async (t) => {
   const w = makeWorld(t);
   addCuriosity(w.repo, 'rec_cold_old', { lastTouchedAt: '2027-05-01T00:00:00.000Z' });
   // Truly cold: no prior handle.write / recall has warmed the watermark.
@@ -1002,7 +1002,7 @@ test('B3 cold start: the first owner:desk recall IS a lazy maintenance round (ti
   assert.equal(recalled.ok, true);
   const after = w.repo.getRecord('rec_cold_old');
   // Maintenance exception: recall is a lazy maintenance round, so the
-  // absolute-age decay and the am_meta watermark may change on a cold recall.
+  // absolute-age decay and the aw_meta watermark may change on a cold recall.
   assert.equal(after.curiosityState, 'dormant');
   assert.equal(w.repo.getMeta(MAINTENANCE_META.LAZY_AT), T0);
   // ...but the touch fields never do.

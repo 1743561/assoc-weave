@@ -6,7 +6,7 @@
  * Opens SQLite with `readOnly: true`; never writes the DB. Writes only the
  * review packet + meta JSON to --out (default: a temp directory outside the
  * project). This is a real-data pilot for the owner's blind review; it is NOT
- * associative-memory am_record and does not close X-08.
+ * assoc-weave aw_record and does not close X-08.
  *
  * Usage:
  *   node scripts/x08-sample-harness.mjs [--db <path>] [--out <dir>] [--size 20]

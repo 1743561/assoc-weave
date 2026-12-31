@@ -18,14 +18,14 @@ import path from 'node:path';
 import { openDb } from '../src/storage/sqlite.mjs';
 import { Repository } from '../src/storage/repository.mjs';
 import { newCuriosityRecord } from '../src/core/lifecycle.mjs';
-import { createAssociativeMemoryProvider, PROVIDER_ID } from '../src/provider/associative-memory-provider.mjs';
-import { createFakeAssociativeMemoryService } from '../src/contract/fake-associative-memory-service.mjs';
-import { loadAssociativeMemoryContract } from '../src/contract/fish-contract-loader.mjs';
+import { createAssocWeaveProvider, PROVIDER_ID } from '../src/provider/assoc-weave-provider.mjs';
+import { createFakeAssocWeaveService } from '../src/contract/fake-assoc-weave-service.mjs';
+import { loadAssocWeaveContract } from '../src/contract/fish-contract-loader.mjs';
 import { CAPABILITIES_SNAPSHOT } from '../src/contract/contract-shape.mjs';
 import { createTransferService } from '../src/services/transfer-service.mjs';
 import { validateMetricEvent } from '../src/telemetry/metrics.mjs';
 
-const loaded = await loadAssociativeMemoryContract();
+const loaded = await loadAssocWeaveContract();
 const contractTest = (name, fn) => {
   if (loaded) return test(name, fn);
   return test(name, () => assert.fail('M0 contract gate: real fish memory contract module is missing'));
@@ -46,14 +46,14 @@ async function createHarness(t) {
   const dir = mkdtempSync(path.join(os.tmpdir(), 'fm-bh-m2r2-'));
   t.after(() => removeTree(dir, { recursive: true, force: true }));
   let idSeq = 0;
-  const provider = createAssociativeMemoryProvider({
+  const provider = createAssocWeaveProvider({
     repository: repo,
     now: () => T0,
     newId: (prefix) => `${prefix}_bh2_${++idSeq}`,
     transferBackupDirectory: path.join(dir, 'transfer-backups'),
   });
   t.after(() => provider.close());
-  const service = await createFakeAssociativeMemoryService({
+  const service = await createFakeAssocWeaveService({
     loaded,
     ownerId: 'bh2-owner',
     sessions: SESSIONS,
@@ -109,7 +109,7 @@ function ownerDescriptor(ownerId, sessionId) {
 }
 
 // ---------------------------------------------------------------------------
-// BH-M2R2-01 (HIGH, functional): a associative-memory provider can never be the
+// BH-M2R2-01 (HIGH, functional): a assoc-weave provider can never be the
 // TARGET of a transfer. fish 1.3.5 lib/memory-transaction.js calls
 // source.freeze() only (line 19) and then target.backup(snapshot, journal.id)
 // / target.stage(snapshot, journal.id) with no ctx (lines 29,34). This
@@ -248,7 +248,7 @@ contractTest('BH M2R2-03: settings.deleteRecord bypasses transfer-frozen and mut
 test('BH M2R2-04: a second owner handle on the same repository can rollback the first owner\'s frozen transfer', async (t) => {
   const repo = new Repository(openDb(':memory:'), { now: () => T0 });
   t.after(() => repo.close());
-  const provider = createAssociativeMemoryProvider({ repository: repo, now: () => T0 });
+  const provider = createAssocWeaveProvider({ repository: repo, now: () => T0 });
   t.after(() => provider.close());
   let seq = 0;
   const nextId = (prefix) => `${prefix}_bh2o_${++seq}`;
@@ -298,7 +298,7 @@ contractTest('BH M2R2-05: freeze -> backup (no exportSnapshot) accepts an arbitr
   const snapshot = h.handle.transfer.exportSnapshot(OWNER);
   assert.equal(snapshot.schema, 'dsh.memory-snapshot');
   // Roll back through a raw service so the handle's post-rollback index
-  // catch-up (which legitimately updates am_meta index_* keys) does not make
+  // catch-up (which legitimately updates aw_meta index_* keys) does not make
   // the already-exported snapshot's contentHash stale for this probe.
   const raw = createTransferService({
     repository: h.repo,

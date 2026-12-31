@@ -180,7 +180,7 @@ test('X-01: a safety anchor returns an immediate owner notice with content; the 
   assert.ok(notice.message.includes('撤销'));
   assert.equal(harness.repo.findAudits({ action: 'anchor_safety_notified' }).length, 1);
 
-  // The durable am_meta notice row must not duplicate the readable body.
+  // The durable aw_meta notice row must not duplicate the readable body.
   const rawMeta = harness.repo.getMeta(`anchor_safety_notice.v1:${recordId}`);
   assert.equal(rawMeta.includes(SAFETY_GIST), false);
   assert.equal(rawMeta.includes(SAFETY_SOURCE), false);

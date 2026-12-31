@@ -4,20 +4,20 @@
  * 依据 design v1.1 / architecture v1.1 / 任务表 M1-06:
  *   - 记忆清单 / 搜索：gist、herWords、来源（question / evidence / anchor）、
  *     confidence、curiosityState、最近 touch、sensitivity、paused 等。
- *   - 单条暂停 / 恢复：只改 am_record.paused，不是删除；不改 lastTouchedAt /
- *     touchCount / curiosityState，不写 am_touch。
- *   - 删除（forget）/ 撤回（retract）：删除写 am_tombstone 并置 state=forgotten；
+ *   - 单条暂停 / 恢复：只改 aw_record.paused，不是删除；不改 lastTouchedAt /
+ *     touchCount / curiosityState，不写 aw_touch。
+ *   - 删除（forget）/ 撤回（retract）：删除写 aw_tombstone 并置 state=forgotten；
  *     撤回只置 state=retracted。取消 recall / read 可见性。正文抹除 / FTS /
  *     向量 / 回执清理是 M2-03，不在本最小控制面里。
  *   - why remembered：从 record 追 fromQuestionId → question → appraisal →
- *     am_record_evidence → evidence → am_touch，并列出相关 am_audit。
+ *     aw_record_evidence → evidence → aw_touch，并列出相关 aw_audit。
  *   - DoNotMention：add / list / revoke（scope、target、source、expiresAt）。
  *     recall / read 已按 active + scope + expiry 硬过滤；撤销或到期恢复可见。
- *   - 全局暂停：am_meta 的 'control.global_paused'（'1'/'0'，只用现有
+ *   - 全局暂停：aw_meta 的 'control.global_paused'（'1'/'0'，只用现有
  *     getMeta/setMeta，不动 schema）。自动 read / write 在 control-flags 中
  *     读这个 flag 并 fail closed；控制面本身不读它，所以暂停期间仍可列出、
  *     恢复、删除。
- *   - 每个控制变更写一条 am_audit（actor='owner'，before/after 只存 sha256，
+ *   - 每个控制变更写一条 aw_audit（actor='owner'，before/after 只存 sha256，
  *     note 只含枚举，不含 herWords / gist / quote / term 原文）。
  *
  * ---------------------------------------------------------------------------
@@ -72,16 +72,16 @@
  *                                  action ∈ accept / doNotMention / doNotRemember / delete
  *                                  → 委托 sensitive-card 服务；审计由它写
  *
- * 审计动作名见 CONTROL_AUDIT。删除写 am_tombstone(action='forget')，撤回不写。
+ * 审计动作名见 CONTROL_AUDIT。删除写 aw_tombstone(action='forget')，撤回不写。
  * M1-06 故意不做：完整设置页 / UI、正文物理抹除 / FTS / 向量清理（M2-03）、
  * 单条 pause 的 session 级新增语义（设计只有 record.paused 与全局暂停）。
  *
  * M1-07 控制面：listSensitiveCards / getSensitiveCard / resolveSensitiveCard
  * 先在这里做 owner 鉴权，再委托给共享的 sensitive-card 服务
  * （opts.sensitiveCards，或 opts.writeService.sensitiveCards；都没有时懒建一个
- * 同 store 的 writeService 用它自动创建的 card 服务）。卡片状态在 am_meta
+ * 同 store 的 writeService 用它自动创建的 card 服务）。卡片状态在 aw_meta
  * （sensitive_card.v1:<id>）。四按钮的审计由 sensitive-card 服务写
- * （objectType=am_sensitive_card；note 只有枚举 / id，无原文）。
+ * （objectType=aw_sensitive_card；note 只有枚举 / id，无原文）。
  */
 
 import { createHash, randomUUID } from 'node:crypto';
@@ -336,7 +336,7 @@ export function createControlService(options = {}) {
   /**
    * Return the card service. Production passes the same instance writeService
    * uses; standalone control-service tests may omit it, in which case we build
-   * one over the same store (shared am_meta / am_idempotency state). Never
+   * one over the same store (shared aw_meta / aw_idempotency state). Never
    * throws: a missing / incompatible store simply makes card methods UNAVAILABLE.
    */
   function sensitiveCardsForControl() {
@@ -617,7 +617,7 @@ export function createControlService(options = {}) {
     auditChange(tx, {
       at,
       action: CONTROL_AUDIT.RECORD_PAUSED,
-      objectType: 'am_record',
+      objectType: 'aw_record',
       objectId: recordId,
       before: record,
       after: updated,
@@ -650,7 +650,7 @@ export function createControlService(options = {}) {
     auditChange(tx, {
       at,
       action: CONTROL_AUDIT.RECORD_RESUMED,
-      objectType: 'am_record',
+      objectType: 'aw_record',
       objectId: recordId,
       before: record,
       after: updated,
@@ -684,7 +684,7 @@ export function createControlService(options = {}) {
     auditChange(tx, {
       at,
       action: desired ? CONTROL_AUDIT.RECORD_PINNED : CONTROL_AUDIT.RECORD_UNPINNED,
-      objectType: 'am_record',
+      objectType: 'aw_record',
       objectId: recordId,
       before: record,
       after: updated,
@@ -709,7 +709,7 @@ export function createControlService(options = {}) {
 
   // -----------------------------------------------------------------------
   // X-01 safety-anchor notice: list -> acknowledge -> revoke (owner only).
-  // The durable notice state is small am_meta JSON (ids/status/timestamps);
+  // The durable notice state is small aw_meta JSON (ids/status/timestamps);
   // the readable notice content is always derived from the canonical record.
   // -----------------------------------------------------------------------
   function safetyNoticeIdOf(request) {
@@ -792,7 +792,7 @@ export function createControlService(options = {}) {
     auditChange(tx, {
       at,
       action: CONTROL_AUDIT.ANCHOR_SAFETY_ACKNOWLEDGED,
-      objectType: 'am_record',
+      objectType: 'aw_record',
       objectId: recordId,
       before: current ?? { status: 'pending' },
       after: next,
@@ -850,7 +850,7 @@ export function createControlService(options = {}) {
     auditChange(tx, {
       at,
       action: CONTROL_AUDIT.ANCHOR_SAFETY_REVOKED,
-      objectType: 'am_record',
+      objectType: 'aw_record',
       objectId: recordId,
       before: current ?? { status },
       after: next,
@@ -965,7 +965,7 @@ export function createControlService(options = {}) {
     auditChange(tx, {
       at,
       action: CONTROL_AUDIT.RECORD_FORGOTTEN,
-      objectType: 'am_record',
+      objectType: 'aw_record',
       objectId: recordId,
       before: record,
       after: updated,
@@ -977,7 +977,7 @@ export function createControlService(options = {}) {
     const fts = removeRecordFromFts(tx, recordId);
     // BH3 (FM-03): scrub the event ledger's raw text copy (project/ingest)
     // in the SAME transaction as the record/tombstone scrub, before the
-    // residual scan measures what is left in am_meta.
+    // residual scan measures what is left in aw_meta.
     scrubEventLedgerTextForRecord(tx, recordId);
     const residual = measureDeletionResidual(tx, recordId, { bodyTexts });
     rememberDeletionResidual(tx, recordId, at, residual);
@@ -1032,7 +1032,7 @@ export function createControlService(options = {}) {
     auditChange(tx, {
       at,
       action: CONTROL_AUDIT.RECORD_RETRACTED,
-      objectType: 'am_record',
+      objectType: 'aw_record',
       objectId: recordId,
       before: record,
       after: updated,
@@ -1259,7 +1259,7 @@ export function createControlService(options = {}) {
     auditChange(tx, {
       at,
       action: CONTROL_AUDIT.DO_NOT_MENTION_ADDED,
-      objectType: 'am_do_not_mention',
+      objectType: 'aw_do_not_mention',
       objectId: id,
       before: null,
       after: row,
@@ -1293,7 +1293,7 @@ export function createControlService(options = {}) {
     auditChange(tx, {
       at,
       action: CONTROL_AUDIT.DO_NOT_MENTION_REVOKED,
-      objectType: 'am_do_not_mention',
+      objectType: 'aw_do_not_mention',
       objectId: id,
       before: row,
       after: updated,
@@ -1338,7 +1338,7 @@ export function createControlService(options = {}) {
   }
 
   // -----------------------------------------------------------------------
-  // Global pause (am_meta only; control plane itself stays available)
+  // Global pause (aw_meta only; control plane itself stays available)
   // -----------------------------------------------------------------------
   function changeGlobal(tx, request, paused) {
     if (request.reason !== undefined && request.reason !== null && typeof request.reason !== 'string') {
@@ -1352,7 +1352,7 @@ export function createControlService(options = {}) {
     auditChange(tx, {
       at,
       action: paused ? CONTROL_AUDIT.GLOBAL_PAUSED : CONTROL_AUDIT.GLOBAL_RESUMED,
-      objectType: 'am_meta',
+      objectType: 'aw_meta',
       objectId: GLOBAL_PAUSE_META_KEY,
       before: { key: GLOBAL_PAUSE_META_KEY, value: previous },
       after: { key: GLOBAL_PAUSE_META_KEY, value: paused ? GLOBAL_PAUSED_VALUE : GLOBAL_RUNNING_VALUE },
@@ -1427,7 +1427,7 @@ export function createControlService(options = {}) {
   // -----------------------------------------------------------------------
   // M1-07 sensitive cards (owner control surface for the write-before card).
   // Owner auth is checked here; the delegated card service also checks its
-  // own channel. Card state lives in am_meta (sensitive_card.v1:<id>).
+  // own channel. Card state lives in aw_meta (sensitive_card.v1:<id>).
   // -----------------------------------------------------------------------
   function listSensitiveCards(request) {
     const req = isPlainObject(request) ? request : {};

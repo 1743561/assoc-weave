@@ -78,7 +78,7 @@ if (!Number.isInteger(port) || port < 0 || port > 65535) {
 }
 
 const memory = args.includes('--memory');
-const defaultDb = path.join(root, '.settings-ui', 'associative-memory-settings-ui.sqlite');
+const defaultDb = path.join(root, '.settings-ui', 'assoc-weave-settings-ui.sqlite');
 const databasePath = memory ? ':memory:' : (valueOf('--db') ?? defaultDb);
 if (!memory && databasePath !== ':memory:') {
   mkdirSync(path.dirname(path.resolve(databasePath)), { recursive: true });

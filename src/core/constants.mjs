@@ -66,4 +66,4 @@ export const DEFAULT_IMPORTANCE = 0.5;
 export const DEFAULT_CONFIDENCE = 0.3;
 export const DEFAULT_STORAGE_STRENGTH = 0.5;
 export const DEFAULT_RETRIEVAL_STRENGTH = 1.0;
-export const POLICY_VERSION = 'associative-memory-v1.1-m0';
+export const POLICY_VERSION = 'assoc-weave-v1.1-m0';

@@ -25,7 +25,7 @@
  *     `lastTouchedAt`, touch counters, strengths and all wording stay intact.
  *     There is no delete and no retrievalStrength curve yet (curve is TBD
  *     in the design, so this layer does not invent one).
- *   - A state change gets one `am_audit` row (hashes + ids only). A no-op
+ *   - A state change gets one `aw_audit` row (hashes + ids only). A no-op
  *     scan writes no audit and no state.
  *   - Malformed `expiresAt`/`validTo`/`lastTouchedAt` values are isolated
  *     per record: that record is skipped (and gets a `record_decay_skipped`
@@ -47,7 +47,7 @@
  *   Same opKey + different payload -> `{ok:false, code:'STALE'}`.
  *   A scan that performs no write at all (no state transition and no new
  *   skip audit) rolls its placeholder back, so repeated no-op maintenance
- *   with fresh `now` values does not grow am_idempotency.
+ *   with fresh `now` values does not grow aw_idempotency.
  *
  * API:
  *   createCuriosityDecay({ repository, now?, newId?, policyVersion?,
@@ -325,7 +325,7 @@ export function createCuriosityDecay(options = {}) {
       at: now,
       actor: 'provider',
       action,
-      objectType: 'am_record',
+      objectType: 'aw_record',
       objectId,
       beforeHash: sha256(before),
       afterHash: sha256(after),
@@ -337,14 +337,14 @@ export function createCuriosityDecay(options = {}) {
   /**
    * One skip audit per unchanged bad record/field. A scan with only the same
    * already-audited bad row counts as a no-write scan and keeps no new
-   * am_idempotency row.
+   * aw_idempotency row.
    */
   function recordSkip(tx, { now, policy, record, field, code }) {
     const beforeHash = sha256(record);
     const note = `field=${field};code=${code}`;
     if (typeof tx.findAudits === 'function') {
       const prior = tx.findAudits({
-        objectType: 'am_record',
+        objectType: 'aw_record',
         objectId: record.id,
         action: CURIOSITY_DECAY_AUDIT.SKIPPED,
       });
@@ -357,7 +357,7 @@ export function createCuriosityDecay(options = {}) {
       at: now,
       actor: 'provider',
       action: CURIOSITY_DECAY_AUDIT.SKIPPED,
-      objectType: 'am_record',
+      objectType: 'aw_record',
       objectId: record.id,
       beforeHash,
       afterHash: null,
@@ -518,7 +518,7 @@ export function createCuriosityDecay(options = {}) {
           (tx) => {
             const scan = decayInTransaction(tx, { now, nowMs, policy });
             // No state/audit write: let the transaction (including its
-            // am_idempotency placeholder) roll back. A fresh `now` with
+            // aw_idempotency placeholder) roll back. A fresh `now` with
             // nothing to do must not add one receipt row per scan.
             if (!scan.wrote) throw new NoChangeRollback(scan.result);
             return scan.result;

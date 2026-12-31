@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { CAPABILITIES_SNAPSHOT } from '../src/contract/contract-shape.mjs';
-import { createAssociativeMemoryProvider } from '../src/provider/associative-memory-provider.mjs';
+import { createAssocWeaveProvider } from '../src/provider/assoc-weave-provider.mjs';
 import { openDb } from '../src/storage/sqlite.mjs';
 import { Repository } from '../src/storage/repository.mjs';
 import { PROVIDER_CLUE_MARKER } from '../src/services/projection.mjs';
@@ -108,7 +108,7 @@ function makeWiring(t, providerOptions = {}) {
   const db = openDb(':memory:');
   const repo = new Repository(db, { now: () => NOW });
   t.after(() => repo.close());
-  const provider = createAssociativeMemoryProvider({
+  const provider = createAssocWeaveProvider({
     repository: repo,
     now: () => NOW,
     ...providerOptions,
@@ -293,7 +293,7 @@ test('acceptance: 50 real handle.internal.projectForStep projections never chang
   assert.deepEqual(repo.listMeta(), metaBefore);
 });
 
-test('provider wiring: timeoutMs/clock from createAssociativeMemoryProvider reaches the recall service (empty UNAVAILABLE)', async (t) => {
+test('provider wiring: timeoutMs/clock from createAssocWeaveProvider reaches the recall service (empty UNAVAILABLE)', async (t) => {
   let ticks = 0;
   const { repo, handle } = makeWiring(t, {
     recallTimeoutMs: 1,

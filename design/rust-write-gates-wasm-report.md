@@ -5,7 +5,7 @@
 
 ## 1. 替换范围
 
-- 新增 Rust crate：`rust/associative-memory-core-gates/`
+- 新增 Rust crate：`rust/assoc-weave-core-gates/`
   - `Cargo.toml`（零依赖，`crate-type=cdylib`）
   - `src/lib.rs`：Rust/WASM ABI — `alloc`/`dealloc`/`visible_text`/`gate_curiosity`/`gate_anchor`
   - `src/unicode_table.rs`：由既有 JS Unicode 正则 `[\s\p{Cf}\p{M}\p{Cc}\p{Cs}\p{Cn}\p{Co}]` 生成的 802 条非可见标量区间表（保证与 JS 语义逐点一致）
@@ -31,12 +31,12 @@
 
 ## 3. 替换到记忆系统
 
-- 工作区沙盒 `associative-memory` 与 pack 沙盒已同步 `src/core/text.mjs`、`src/core/write-gates.mjs`、`src/wasm/write-gates-wasm.mjs`、Rust crate 源与构建脚本。
-- **已同步到 desktop profile 活插件** `...associative-memory-harness-pack-20261229-extracted\harness-plugin\dsh-plugin-associative-memory` 的 `src/`（备份 `.isolated/live-plugin-backup-before-rust-wasm-20261230`）。活插件 `plugin-shell-smoke` 与直接 gate 检查通过。
+- 工作区沙盒 `assoc-weave` 与 pack 沙盒已同步 `src/core/text.mjs`、`src/core/write-gates.mjs`、`src/wasm/write-gates-wasm.mjs`、Rust crate 源与构建脚本。
+- **已同步到 desktop profile 活插件** `...assoc-weave-harness-pack-20261229-extracted\harness-plugin\dsh-plugin-assoc-weave` 的 `src/`（备份 `.isolated/live-plugin-backup-before-rust-wasm-20261230`）。活插件 `plugin-shell-smoke` 与直接 gate 检查通过。
 - **注意**：DSH 当前运行进程未重启；新 WASM 替换代码在磁盘上的活插件里，需重载/重启 DSH 后才在真实进程生效（与之前 host bridge 一样）；本轮未重启、未改真实 profile/config/DB。
 - 构建复现（需 Rust toolchain + wasm32 target；本轮已临时安装 rustup stable 到用户目录）：
   ```powershell
-  cd rust\associative-memory-core-gates
+  cd rust\assoc-weave-core-gates
   cargo build --release --target wasm32-unknown-unknown
   cd ..\..
   node scripts/build-rust-wasm.mjs

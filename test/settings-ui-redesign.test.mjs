@@ -5,9 +5,9 @@ import vm from 'node:vm';
 import { renderSettingsPage, SETTINGS_PAGE_TITLE } from '../src/ui/settings-page.mjs';
 import { settingsViewParams } from '../src/ui/settings-view-params.mjs';
 import { createSettingsUiServer } from '../src/ui/settings-server.mjs';
-import { loadAssociativeMemoryContract } from '../src/contract/fish-contract-loader.mjs';
+import { loadAssocWeaveContract } from '../src/contract/fish-contract-loader.mjs';
 
-const loaded = await loadAssociativeMemoryContract();
+const loaded = await loadAssocWeaveContract();
 const contractTest = loaded ? test : (name, fn) => test(name, { skip: 'real fish memory contract missing' }, fn);
 const T0 = '2026-12-27T04:00:00.000Z';
 
@@ -58,7 +58,7 @@ function bootPage(html, pageFetch, { hash = '', modal = false } = {}) {
   };
   const sandbox = { document, window, URLSearchParams, fetch: pageFetch, setTimeout, clearTimeout, Blob, URL, Date };
   vm.createContext(sandbox);
-  vm.runInContext(script[1], sandbox, { filename: 'associative-memory-settings-page.js' });
+  vm.runInContext(script[1], sandbox, { filename: 'assoc-weave-settings-page.js' });
   const click = (uiName, id = '') => {
     assert.equal(typeof clickHandler, 'function', 'click handler registered');
     clickHandler({
@@ -93,7 +93,7 @@ function jsonResponse(status, body) {
 
 test('settings UI redesign: four hash-routed groups, semantic controls, responsive/a11y hooks', () => {
   const html = renderSettingsPage({ token: 'fixture-token' });
-  assert.equal(SETTINGS_PAGE_TITLE, 'Associative Memory · 主人设置与审计');
+  assert.equal(SETTINGS_PAGE_TITLE, 'AssocWeave · 主人设置与审计');
   for (const group of ['overview', 'memory', 'privacy', 'audit']) {
     assert.ok(html.includes('data-nav="' + group + '"'), 'nav ' + group);
     assert.ok(html.includes('id="panel-' + group + '"'), 'panel ' + group);

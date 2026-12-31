@@ -1,5 +1,5 @@
 /**
- * DSH host bridge for the associative-memory provider shell (provider-private, 2026-12-30).
+ * DSH host bridge for the assoc-weave provider shell (provider-private, 2026-12-30).
  *
  * fish 1.3.5 gives a provider a fishMemory service and a descriptor with
  * read-only `sessionContext` / `beforeMemoryStep` / `contextForStep`, but the
@@ -12,7 +12,7 @@
  *     calls `descriptor.beforeMemoryStep` (fish binds the session and calls the
  *     not-yet-wired handle.ingest placeholder), then
  *     `handle.internal.projectForStep`, and injects the returned provider text
- *     as a user message sourced `plugin:dsh-fish-associative-memory` (fish skips that
+ *     as a user message sourced `plugin:dsh-fish-assoc-weave` (fish skips that
  *     prefix when ingesting, so it is never fed back). Any failure returns the
  *     original decision unchanged;
  *   - FM-04: BEFORE calling projectForStep it re-asks the HOST for the current
@@ -21,9 +21,9 @@
  *     automatic projection. A missing/throwing/invalid policy or verdict
  *     skips the injection (fail closed); the host's beforeMemoryStep (session
  *     binding + ingest) still runs.
- *   - registers the `assocmem_touch` DSH tool (fish's own approvedTools
+ *   - registers the `assocweave_touch` DSH tool (fish's own approvedTools
  *     whitelist still decides whether the model sees it), forwarding to the
- *     gated `handle.internal.assocmem_touch` with the execution's session id
+ *     gated `handle.internal.assocweave_touch` with the execution's session id
  *     and the descriptor's read-only sessionContext.
  *
  * No I/O, no timers, no dependencies; everything is in-memory host glue.
@@ -117,7 +117,7 @@ function touchResultSchema() {
  */
 export function buildTouchTool(getConsumer) {
   return {
-    name: 'assocmem_touch',
+    name: 'assocweave_touch',
     description:
       '记一次对已经展示过的记忆的 curiosity touch（成功才续期；via=explore 需要本轮的 inquiry/evidence；'
       + 'via=self_recall 只接受本轮凭线索想起的记录）。只由宿主按会话授权调用。',
@@ -149,7 +149,7 @@ export function buildTouchTool(getConsumer) {
         }
         const consumer = getConsumer(sessionId);
         if (!consumer) {
-          return { ok: false, code: 'NOT_OWNER', reason: 'no associative-memory consumer', applied: false, replayed: false };
+          return { ok: false, code: 'NOT_OWNER', reason: 'no assoc-weave consumer', applied: false, replayed: false };
         }
         let context = null;
         try {
@@ -170,7 +170,7 @@ export function buildTouchTool(getConsumer) {
         if (typeof input.attemptId !== 'string' || input.attemptId.length === 0) {
           input.attemptId = String(exec?.callId || randomUUID());
         }
-        const out = await consumer.handle.internal.assocmem_touch(input);
+        const out = await consumer.handle.internal.assocweave_touch(input);
         return jsonSafe(out);
       } catch (error) {
         return {
@@ -194,14 +194,14 @@ export function buildTouchTool(getConsumer) {
 export function buildSubjectiveChoiceTool(getConsumer, audienceAllowed) {
   const string = { type: 'string' };
   return {
-    name: 'assocmem_choose',
+    name: 'assocweave_choose',
     description: '仅当你自己想留下、理解或继续探索某段经历时使用。可先 open_question，随后 appraise_and_commit，明确说出自己的 curious=true/false 与 herWords。没有记忆配额，也不必因为主人说了一件事就记住；不要假称好奇。不能代主人设锚点，敏感记忆仍须主人确认。',
     parameters: {
       type: 'object',
       properties: {
         action: { type: 'string', enum: ['open_question', 'appraise_and_commit'] },
         questionId: string,
-        shortTermId: {type:'string',description:'可选：从 assocmem_recent 主动选择的短期候选，仅用于 appraise_and_commit'},
+        shortTermId: {type:'string',description:'可选：从 assocweave_recent 主动选择的短期候选，仅用于 appraise_and_commit'},
         herWords: { type: 'string', description: '你的原话，而不是复述整段会话' },
         whyInteresting: string,
         whyNow: string,
@@ -230,7 +230,7 @@ export function buildSubjectiveChoiceTool(getConsumer, audienceAllowed) {
         if (context?.channelId!=='owner:desk') return {ok:false, code:'NOT_OWNER'};
         if (!isPlainObject(args) || !['open_question','appraise_and_commit'].includes(args.action)
             || typeof args.herWords!=='string' || args.herWords.length>8000) return {ok:false,code:'INVALID'};
-        const request={opKey:'assocmem-choose:'+String(exec.callId || randomUUID()),herWords:args.herWords};
+        const request={opKey:'assocweave-choose:'+String(exec.callId || randomUUID()),herWords:args.herWords};
         // Forward only explicitly supported fields. No identity, scores,
         // confidence, anchorKind, evidence or owner confirmation from args.
         const fields=args.action==='open_question'
@@ -254,8 +254,8 @@ export function buildSubjectiveChoiceTool(getConsumer, audienceAllowed) {
  * imply that a record should be written or automatically change confidence. */
 export function buildShortTermTool(getConsumer,audienceAllowed){
   return {
-    name:'assocmem_recent',
-    description:'仅当你自己愿意回顾最近经历时使用。list 可按虚拟性格关注顺序 attention 或纯时间 recent 查看；性格提示不是命令。可用 get 查看候选或 discard/clear 放下它们。若你自己想保留，先 open_question 再 assocmem_choose(appraise_and_commit, shortTermId)，写出自己的判断。未选择内容自动过期，不是长期记忆。',
+    name:'assocweave_recent',
+    description:'仅当你自己愿意回顾最近经历时使用。list 可按虚拟性格关注顺序 attention 或纯时间 recent 查看；性格提示不是命令。可用 get 查看候选或 discard/clear 放下它们。若你自己想保留，先 open_question 再 assocweave_choose(appraise_and_commit, shortTermId)，写出自己的判断。未选择内容自动过期，不是长期记忆。',
     parameters:{type:'object',properties:{action:{type:'string',enum:['list','get','discard','clear']},id:{type:'string'},query:{type:'string'},order:{type:'string',enum:['attention','recent']},limit:{type:'integer',minimum:1,maximum:32},offset:{type:'integer',minimum:0}},required:['action'],additionalProperties:false},
     output:{schema:{type:'object',properties:{ok:{type:'boolean'},items:{type:'array',items:{type:'object'}},item:{type:'object'},profile:{type:'object'},code:{type:'string'},discarded:{type:['boolean','integer']},total:{type:'integer'},nextOffset:{type:['integer','null']}},required:['ok']},
       render(_args,value){return [{type:'text',text:JSON.stringify(value??{ok:false})}];}},
@@ -278,7 +278,7 @@ export function buildShortTermTool(getConsumer,audienceAllowed){
  * Install the host bridge on a provider instance.
  *
  * @param {object} ctx Cordis plugin context (on/inject/tools/logger optional)
- * @param {object} provider createAssociativeMemoryProvider() result
+ * @param {object} provider createAssocWeaveProvider() result
  * @param {{
  *   logger?: { warn?: Function, info?: Function },
  *   hostPolicy?: {
@@ -291,7 +291,7 @@ export function buildShortTermTool(getConsumer,audienceAllowed){
 export function installHostBridge(ctx, provider, options = {}) {
   const logger = options.logger ?? ctx?.logger;
   const warn = (message) => {
-    try { logger?.warn?.(`associative-memory bridge: ${message}`); } catch { /* ignore */ }
+    try { logger?.warn?.(`assoc-weave bridge: ${message}`); } catch { /* ignore */ }
   };
   let closed = false;
   const disposers = [];
@@ -376,7 +376,7 @@ export function installHostBridge(ctx, provider, options = {}) {
       const audience = typeof options.audienceVerdict === 'function' ? options.audienceVerdict
         : policy ? policy.audienceVerdict ?? policy.audience : audienceSource;
       if (typeof audience !== 'function') return false;
-      const verdict=await audience(payload,{sessionId,consumer:consumer.identity,tool:'assocmem_choose'});
+      const verdict=await audience(payload,{sessionId,consumer:consumer.identity,tool:'assocweave_choose'});
       return verdict?.ownerOnly===true;
     } catch { return false; }
   }
@@ -538,9 +538,9 @@ export function installHostBridge(ctx, provider, options = {}) {
         id: randomUUID(),
         role: 'user',
         source: {
-          kind: 'plugin:dsh-fish-associative-memory',
+          kind: 'plugin:dsh-fish-assoc-weave',
           form: 'memory-projection',
-          provider: typeof provider.manifest?.provider === 'string' ? provider.manifest.provider : 'associative-memory-m1',
+          provider: typeof provider.manifest?.provider === 'string' ? provider.manifest.provider : 'assoc-weave-m1',
           ...(typeof out.turnId === 'string' && out.turnId.length > 0 ? { turnId: out.turnId } : {}),
         },
         content: [{ type: 'text', text: out.text }],

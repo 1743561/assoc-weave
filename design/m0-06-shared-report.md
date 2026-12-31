@@ -1,6 +1,6 @@
 # M0-06 报告 — shared / generation 读数与真实 shared fail-closed
 
-> 2026-12-29 · 任务原文：`../../design/associative-memory-tasks-v1.1.md` M0-06（原 `associative-memory-tasks-v1.0.md` 同名行）。
+> 2026-12-29 · 任务原文：`../../design/assoc-weave-tasks-v1.1.md` M0-06（原 `assoc-weave-tasks-v1.0.md` 同名行）。
 > 性质：**只读实测**。没有改 fish 源码、真实 profile、真实 fish 数据或 `memory.backend`；只读安装了 fish 1.3.5 与 DSH 0.3.0-rc.2 的代码。
 > 结论：**fish 1.3.5 没有可读 `privacy.sharedSession` 或 generation 的公开接口；shared 判定当前只到 `owner:desk-only` fallback。** 不宣称“已判 shared”。DEC-08 仍待主人拍板。
 

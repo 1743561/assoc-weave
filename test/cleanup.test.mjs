@@ -78,7 +78,7 @@ function createHarness(t, { file = false } = {}) {
   let dir = null;
   let dbPath = null;
   if (file) {
-    dir = mkdtempSync(path.join(os.tmpdir(), 'associative-memory-m2-03-'));
+    dir = mkdtempSync(path.join(os.tmpdir(), 'assoc-weave-m2-03-'));
     dbPath = path.join(dir, 'memory.sqlite');
   }
   let db = openDb(dbPath ?? ':memory:');
@@ -191,7 +191,7 @@ function textOfAll(db, sql) {
 }
 
 function bodyAppearsInSearchableSurfaces(db, texts) {
-  const tables = ['am_record', 'am_audit', 'am_idempotency', 'am_meta', 'am_tombstone'];
+  const tables = ['aw_record', 'aw_audit', 'aw_idempotency', 'aw_meta', 'aw_tombstone'];
   for (const table of tables) {
     const text = textOfAll(db, `SELECT * FROM ${table}`);
     for (const body of texts) {
@@ -319,7 +319,7 @@ test('M2-03: repeat forget (same or new opKey) is idempotent; receipts and audit
   // Replay does not write a second audit or a second tombstone.
   const tombstone = h.repo.getTombstone(seeded.recordId);
   assert.equal(tombstone.action, 'forget');
-  assert.equal(h.db.prepare('SELECT COUNT(*) AS n FROM am_tombstone').get().n, 1);
+  assert.equal(h.db.prepare('SELECT COUNT(*) AS n FROM aw_tombstone').get().n, 1);
 
   const receipt = h.repo.getIdempotency('idem-forget');
   assert.equal(receipt.pending, false);
@@ -336,10 +336,10 @@ test('M2-03: repeat forget (same or new opKey) is idempotent; receipts and audit
 
   // The whole receipt/audit/meta text has no forgotten body.
   assert.equal(bodyAppearsInSearchableSurfaces(h.db, [GIST, WORDS]), null);
-  const allAudits = textOfAll(h.db, 'SELECT * FROM am_audit');
+  const allAudits = textOfAll(h.db, 'SELECT * FROM aw_audit');
   assert.equal(allAudits.includes(GIST), false);
   assert.equal(allAudits.includes(WORDS), false);
-  const allReceipts = textOfAll(h.db, 'SELECT * FROM am_idempotency');
+  const allReceipts = textOfAll(h.db, 'SELECT * FROM aw_idempotency');
   assert.equal(allReceipts.includes(GIST), false);
   assert.equal(allReceipts.includes(WORDS), false);
 });
@@ -412,7 +412,7 @@ test('M2-03: if the tombstone write fails, the canonical scrub and the FTS delet
 
   h.db.exec(`
     CREATE TRIGGER block_tombstone_insert
-    BEFORE INSERT ON am_tombstone
+    BEFORE INSERT ON aw_tombstone
     BEGIN
       SELECT RAISE(ABORT, 'synthetic tombstone failure');
     END;
@@ -644,17 +644,17 @@ test('M2-03: deletion_residual detects a leftover copy on every searchable surfa
   report = h.cleanup.deletionResidual(seeded.recordId, { bodyTexts: [GIST, WORDS] });
   assert.equal(report.checks.audit, 1);
   assert.ok(report.residual > 0);
-  h.db.prepare("DELETE FROM am_audit WHERE id = 'bad-audit-leak'").run();
+  h.db.prepare("DELETE FROM aw_audit WHERE id = 'bad-audit-leak'").run();
 
   // 2) a manual receipt leak
   h.db.prepare(
-    `INSERT INTO am_idempotency (op_key, method, payload_hash, result_json, created_at)
+    `INSERT INTO aw_idempotency (op_key, method, payload_hash, result_json, created_at)
      VALUES ('bad-receipt-leak', 'test', 'hash', ?, ?)`,
   ).run(JSON.stringify({ recordId: seeded.recordId, gist: GIST }), NOW);
   report = h.cleanup.deletionResidual(seeded.recordId, { bodyTexts: [GIST, WORDS] });
   assert.equal(report.checks.receipts, 1);
   assert.ok(report.residual > 0);
-  h.db.prepare("DELETE FROM am_idempotency WHERE op_key = 'bad-receipt-leak'").run();
+  h.db.prepare("DELETE FROM aw_idempotency WHERE op_key = 'bad-receipt-leak'").run();
 
   // 3) a manual meta (e.g. stale sensitive-card draft) leak
   h.repo.setMeta('test_leak_meta', JSON.stringify({ preview: WORDS }));
@@ -706,7 +706,7 @@ test('M2-03: rows forgotten before this change (body + FTS still present) are sc
   h.indexer.catchUp();
   // Simulate a DB written by the M1 forget path: state=forgotten + tombstone,
   // body untouched, FTS row untouched.
-  h.db.prepare("UPDATE am_record SET state = 'forgotten' WHERE id = ?").run(legacy.recordId);
+  h.db.prepare("UPDATE aw_record SET state = 'forgotten' WHERE id = ?").run(legacy.recordId);
   h.repo.insertTombstone({
     recordId: legacy.recordId,
     action: 'forget',
@@ -730,7 +730,7 @@ test('M2-03: rows forgotten before this change (body + FTS still present) are sc
   // Another legacy row: explicit repair scan (no control call, no tombstone).
   const legacy2 = seedRecord(h, { key: 'legacy2', gist: BEE_GIST, herWords: BEE_WORDS });
   h.indexer.catchUp();
-  h.db.prepare("UPDATE am_record SET state = 'forgotten' WHERE id = ?").run(legacy2.recordId);
+  h.db.prepare("UPDATE aw_record SET state = 'forgotten' WHERE id = ?").run(legacy2.recordId);
   const swept = h.cleanup.scrubLegacyForgotten();
   assert.equal(swept.ok, true);
   assert.deepEqual(swept.scrubbed, [legacy2.recordId]);
@@ -750,7 +750,7 @@ test('M2-03: rows forgotten before this change (body + FTS still present) are sc
 // ---------------------------------------------------------------------------
 
 test('M2-03: backup rotation keeps the newest N within maxAgeDays and never touches unrelated files', (t) => {
-  const dir = mkdtempSync(path.join(os.tmpdir(), 'associative-memory-m2-03-rotate-'));
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'assoc-weave-m2-03-rotate-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const nowMs = Date.parse(NOW);
   const put = (name, ageDays, content = name) => {
@@ -761,35 +761,35 @@ test('M2-03: backup rotation keeps the newest N within maxAgeDays and never touc
     return file;
   };
 
-  put('associative-memory-backup-a.sqlite', 1);
-  put('associative-memory-backup-b.sqlite', 2);
-  put('associative-memory-backup-c.sqlite', 3);
-  put('associative-memory-backup-d.sqlite', 40);
+  put('assoc-weave-backup-a.sqlite', 1);
+  put('assoc-weave-backup-b.sqlite', 2);
+  put('assoc-weave-backup-c.sqlite', 3);
+  put('assoc-weave-backup-d.sqlite', 40);
   put('notes.txt', 0, 'do not delete me');
   put('other-backup.sqlite', 0, 'do not delete me either');
 
   const dry = rotateBackupFiles({ directory: dir, keep: 2, maxAgeDays: 30, now: NOW, dryRun: true });
   assert.equal(dry.ok, true);
-  assert.deepEqual([...dry.kept].sort(), ['associative-memory-backup-a.sqlite', 'associative-memory-backup-b.sqlite']);
-  assert.deepEqual([...dry.removed].sort(), ['associative-memory-backup-c.sqlite', 'associative-memory-backup-d.sqlite']);
-  assert.equal(existsSync(path.join(dir, 'associative-memory-backup-c.sqlite')), true, 'dryRun does not delete');
+  assert.deepEqual([...dry.kept].sort(), ['assoc-weave-backup-a.sqlite', 'assoc-weave-backup-b.sqlite']);
+  assert.deepEqual([...dry.removed].sort(), ['assoc-weave-backup-c.sqlite', 'assoc-weave-backup-d.sqlite']);
+  assert.equal(existsSync(path.join(dir, 'assoc-weave-backup-c.sqlite')), true, 'dryRun does not delete');
 
   const result = rotateBackupFiles({ directory: dir, keep: 2, maxAgeDays: 30, now: NOW });
   assert.equal(result.ok, true);
-  assert.deepEqual([...result.kept].sort(), ['associative-memory-backup-a.sqlite', 'associative-memory-backup-b.sqlite']);
+  assert.deepEqual([...result.kept].sort(), ['assoc-weave-backup-a.sqlite', 'assoc-weave-backup-b.sqlite']);
   const names = readdirSync(dir).sort();
   assert.deepEqual(names, [
-    'associative-memory-backup-a.sqlite',
-    'associative-memory-backup-b.sqlite',
+    'assoc-weave-backup-a.sqlite',
+    'assoc-weave-backup-b.sqlite',
     'notes.txt',
     'other-backup.sqlite',
   ]);
 
   // Age-only removal: a backup inside the count window but older than the
   // retention age still goes.
-  const aged = mkdtempSync(path.join(os.tmpdir(), 'associative-memory-m2-03-aged-'));
+  const aged = mkdtempSync(path.join(os.tmpdir(), 'assoc-weave-m2-03-aged-'));
   t.after(() => rmSync(aged, { recursive: true, force: true }));
-  for (const [name, age] of [['associative-memory-backup-new.sqlite', 1], ['associative-memory-backup-old.sqlite', 45]]) {
+  for (const [name, age] of [['assoc-weave-backup-new.sqlite', 1], ['assoc-weave-backup-old.sqlite', 45]]) {
     const file = path.join(aged, name);
     writeFileSync(file, 'x', 'utf8');
     const stamp = new Date(nowMs - age * 86_400_000);
@@ -797,8 +797,8 @@ test('M2-03: backup rotation keeps the newest N within maxAgeDays and never touc
   }
   const agedResult = rotateBackupFiles({ directory: aged, keep: 5, maxAgeDays: 30, now: NOW });
   assert.equal(agedResult.ok, true);
-  assert.deepEqual(agedResult.kept, ['associative-memory-backup-new.sqlite']);
-  assert.deepEqual(agedResult.removed, ['associative-memory-backup-old.sqlite']);
+  assert.deepEqual(agedResult.kept, ['assoc-weave-backup-new.sqlite']);
+  assert.deepEqual(agedResult.removed, ['assoc-weave-backup-old.sqlite']);
 
   // Invalid arguments are result objects, not silent deletes.
   assert.equal(rotateBackupFiles({ directory: dir, keep: -1 }).ok, false);
@@ -813,7 +813,7 @@ test('M2-03: backup rotation keeps the newest N within maxAgeDays and never touc
 function readBackupRecord(file, recordId) {
   const db = openDb(file);
   try {
-    return db.prepare('SELECT * FROM am_record WHERE id = ?').get(recordId);
+    return db.prepare('SELECT * FROM aw_record WHERE id = ?').get(recordId);
   } finally {
     closeDb(db);
   }
@@ -825,7 +825,7 @@ function sha256File(file) {
 
 test('M2-03: createBackup is owner-gated, produces a valid SQLite snapshot, rotates by retention, and never claims old backups are instantly empty', (t) => {
   const h = createHarness(t, { file: true });
-  const backupDir = mkdtempSync(path.join(os.tmpdir(), 'associative-memory-m2-03-backups-'));
+  const backupDir = mkdtempSync(path.join(os.tmpdir(), 'assoc-weave-m2-03-backups-'));
   t.after(() => rmSync(backupDir, { recursive: true, force: true }));
   const seeded = seedRecord(h, { key: 'backup', gist: GIST, herWords: WORDS });
   h.indexer.catchUp();
@@ -983,7 +983,7 @@ test('M2-03: exportData is owner-only, excludes forgotten + DoNotMention records
 });
 
 // ---------------------------------------------------------------------------
-// 13. migration 002: in-place am_record rebuild keeps data + FKs and relaxes
+// 13. migration 002: in-place aw_record rebuild keeps data + FKs and relaxes
 //     ONLY the forgotten body checks.
 // ---------------------------------------------------------------------------
 
@@ -1015,7 +1015,7 @@ test('M2-03: an anchor record can be forgotten too: gist is erased while the anc
 });
 
 test('M2-03: migration 002 upgrades a populated 001 DB in place, keeps rows/FKs, and only forgotten rows may have empty gist / null her_words', (t) => {
-  const dir = mkdtempSync(path.join(os.tmpdir(), 'associative-memory-m2-03-mig-'));
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'assoc-weave-m2-03-mig-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const only001 = path.join(dir, 'migrations-001');
   mkdirSync(only001);
@@ -1040,53 +1040,53 @@ test('M2-03: migration 002 upgrades a populated 001 DB in place, keeps rows/FKs,
       VALUES (?, ?, 'explore', 0, 'self_report', ?, ?, NULL, ?, ?)`)
       .run('touch-mig', 'r-active', NOW, 'mig-touch-op', NOW, NOW);
 
-    assert.deepEqual(applyMigrations(db), { applied: [2, 3], schemaVersion: 3 });
-    assert.equal(db.prepare('SELECT COUNT(*) AS n FROM am_record').get().n, 2);
-    assert.equal(db.prepare("SELECT gist FROM am_record WHERE id = 'r-active'").get().gist, '仍活着的记录');
-    assert.equal(db.prepare("SELECT gist FROM am_record WHERE id = 'r-old-forgotten'").get().gist, GIST,
+    assert.deepEqual(applyMigrations(db), { applied: [2, 3, 4], schemaVersion: 4 });
+    assert.equal(db.prepare('SELECT COUNT(*) AS n FROM aw_record').get().n, 2);
+    assert.equal(db.prepare("SELECT gist FROM aw_record WHERE id = 'r-active'").get().gist, '仍活着的记录');
+    assert.equal(db.prepare("SELECT gist FROM aw_record WHERE id = 'r-old-forgotten'").get().gist, GIST,
       'the migration copies old rows; scrubLegacyForgotten handles pre-M2-03 forgotten bodies');
-    assert.equal(db.prepare("SELECT COUNT(*) AS n FROM am_tombstone WHERE record_id = 'r-old-forgotten'").get().n, 1);
-    assert.equal(db.prepare("SELECT COUNT(*) AS n FROM am_touch WHERE id = 'touch-mig'").get().n, 1);
+    assert.equal(db.prepare("SELECT COUNT(*) AS n FROM aw_tombstone WHERE record_id = 'r-old-forgotten'").get().n, 1);
+    assert.equal(db.prepare("SELECT COUNT(*) AS n FROM aw_touch WHERE id = 'touch-mig'").get().n, 1);
     assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
     assert.deepEqual(db.prepare('PRAGMA integrity_check').all().map((row) => row.integrity_check), ['ok']);
     const fmTables = db.prepare(
-      "SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'am_%'",
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'aw_%'",
     ).all();
     assert.equal(fmTables.length, 16, 'migration must not add canonical tables');
     const indexes = db.prepare(
-      "SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'am_record' AND sql IS NOT NULL ORDER BY name",
+      "SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'aw_record' AND sql IS NOT NULL ORDER BY name",
     ).all().map((row) => row.name);
     assert.deepEqual(indexes, [
-      'idx_am_record_anchor_kind_review',
-      'idx_am_record_entry_state_curiosity_touched',
-      'idx_am_record_from_question',
-      'idx_am_record_state_expires',
+      'idx_aw_record_anchor_kind_review',
+      'idx_aw_record_entry_state_curiosity_touched',
+      'idx_aw_record_from_question',
+      'idx_aw_record_state_expires',
     ]);
 
     // CHECKs still enforce non-empty bodies for non-forgotten rows...
     assert.throws(
-      () => db.prepare("UPDATE am_record SET gist = '' WHERE id = 'r-active'").run(),
+      () => db.prepare("UPDATE aw_record SET gist = '' WHERE id = 'r-active'").run(),
       /CHECK constraint failed/,
     );
     assert.throws(
-      () => db.prepare("UPDATE am_record SET her_words = NULL WHERE id = 'r-active'").run(),
+      () => db.prepare("UPDATE aw_record SET her_words = NULL WHERE id = 'r-active'").run(),
       /CHECK constraint failed/,
     );
     // ...but a forgotten row may be scrubbed (state + body in one UPDATE).
-    db.prepare("UPDATE am_record SET state = 'forgotten', gist = '', her_words = NULL WHERE id = 'r-active'").run();
-    assert.equal(db.prepare("SELECT gist FROM am_record WHERE id = 'r-active'").get().gist, '');
+    db.prepare("UPDATE aw_record SET state = 'forgotten', gist = '', her_words = NULL WHERE id = 'r-active'").run();
+    assert.equal(db.prepare("SELECT gist FROM aw_record WHERE id = 'r-active'").get().gist, '');
     // A brand-new forgotten row with an empty body is valid; an active one is not.
-    db.prepare(`INSERT INTO am_record
+    db.prepare(`INSERT INTO aw_record
       (id, entry, gist, her_words, confidence, state, valid_from, last_touched_at, policy_version, created_at, updated_at)
       VALUES ('r-new-forgotten', 'curiosity', '', NULL, 0.5, 'forgotten', ?, ?, 'v1.1', ?, ?)`)
       .run(NOW, NOW, NOW, NOW);
-    assert.throws(() => db.prepare(`INSERT INTO am_record
+    assert.throws(() => db.prepare(`INSERT INTO aw_record
       (id, entry, gist, her_words, confidence, state, valid_from, last_touched_at, policy_version, created_at, updated_at)
       VALUES ('r-bad-active', 'curiosity', '', NULL, 0.5, 'active', ?, ?, 'v1.1', ?, ?)`)
       .run(NOW, NOW, NOW, NOW), /CHECK constraint failed/);
     // FK RESTRICT still holds for child rows.
     assert.throws(
-      () => db.prepare("DELETE FROM am_record WHERE id = 'r-old-forgotten'").run(),
+      () => db.prepare("DELETE FROM aw_record WHERE id = 'r-old-forgotten'").run(),
       /FOREIGN KEY constraint failed/,
     );
   } finally {
@@ -1141,7 +1141,7 @@ test('M2-03: a one-character body gives deletion_residual 0 after forget (ids/ha
   assert.equal(report.checks.audit, 1);
   assert.ok(report.residual > 0);
 
-  h.db.prepare("DELETE FROM am_audit WHERE id = 'short-body-audit-leak'").run();
+  h.db.prepare("DELETE FROM aw_audit WHERE id = 'short-body-audit-leak'").run();
   report = h.cleanup.deletionResidual('short-body-record', { bodyTexts: ['a', 'b'] });
   assert.equal(report.residual, 0);
 });

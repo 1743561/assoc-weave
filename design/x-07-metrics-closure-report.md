@@ -1,6 +1,6 @@
 # X-07 第五轮报告 — encounter_distraction_rate / touch_side_effects 接入；dependency_autonomy 仍等 X-08
 
-> 2026-12-29 · 任务行：`../../design/associative-memory-tasks-v1.1.md` X-07；承接 `design/x-07-metrics-report.md`（不改旧报告）。
+> 2026-12-29 · 任务行：`../../design/assoc-weave-tasks-v1.1.md` X-07；承接 `design/x-07-metrics-report.md`（不改旧报告）。
 > 结论：**`encounter_distraction_rate` 与 `touch_side_effects` 从 `NOT_WIRED` 接入为 `PARTIAL`；`dependency_autonomy` 仍 `NOT_WIRED`／`schema_only`（等 X-08 真人问卷与计数，不编造数据）。wiring 现为 18 PARTIAL / 1 NOT_WIRED。** X-07 仍 `[~]`（只余 `dependency_autonomy`，被 X-08 真人数阻塞；已实现部分均本地/隔离，不宣称实机）。
 > 唯一事实源：`src/telemetry/metrics.mjs` 的 `METRIC_DICTIONARY[*].wiring`；旧文档里的“16 PARTIAL / 3 NOT_WIRED”为历史口径。
 

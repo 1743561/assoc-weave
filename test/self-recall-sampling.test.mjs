@@ -99,7 +99,7 @@ test('X-02 sampling: deterministic 5%/10% buckets, seed-reproducible, and 0/1 cl
   assert.throws(() => sampleSelfRecallTouches('not-an-array'), /touches must be an array/);
 });
 
-test('X-02 sampling: the store wrapper reads am_touch only and never writes', () => {
+test('X-02 sampling: the store wrapper reads aw_touch only and never writes', () => {
   const calls = [];
   const rows = [sampleTouch(1), sampleTouch(2), sampleTouch(3, { success: false })];
   const store = {

@@ -1,7 +1,7 @@
 {
   "schema": "m15-gate-evidence/v1",
   "task": "M15-11",
-  "project": "associative-memory",
+  "project": "assoc-weave",
   "generatedAt": "2026-12-27T19:06:53.8429643+08:00",
   "gate": {
     "verdict": "PASS",
@@ -17,7 +17,7 @@
     "residualNotes": [
       "G2（未验，范围注记）：M0-06/07 真实 shared/generation、pre-tool hook、真实 web transport、真实 host 注册/tool dispatch/owner confirm、默认 native committed 断言仍未验证；M0 gate 仍未过。只能 owner:desk-only fallback（sharedAccessEnabled:false、sharedKnown:false），不得宣称 shared 判定或全部检索受控。",
       "G4（残余未验）：sqlite-vec 可用路径/向量表/embedding 未实现（本机仅 FTS5+keyword fallback 已验；邻接表 fallback 也未找到）；anchor reviewAt 复核队列未实现（M2-04）；mode 的 tone/tool 白名单未接；M15-04 的 evidenceIds hydration 已修，跨 mode evidence link 已有新测。",
-      "B3 口径注记（非 gap）：普通 owner:desk recall 是 lazy 维护轮：cold-start/到期的第一次 recall 允许 time-derived curiosityState/水位变化，并写 lazy_at/sweep_day，但 lastTouchedAt/touchCount/touchKinds/am_touch 不变。50 次 projectForStep 纯注入仍全等；已 warm 无 due 的 50 次 recall 全等。旧“50 次自动 recall 完全不改 curiosityState”的绝对口径不再适用。",
+      "B3 口径注记（非 gap）：普通 owner:desk recall 是 lazy 维护轮：cold-start/到期的第一次 recall 允许 time-derived curiosityState/水位变化，并写 lazy_at/sweep_day，但 lastTouchedAt/touchCount/touchKinds/aw_touch 不变。50 次 projectForStep 纯注入仍全等；已 warm 无 due 的 50 次 recall 全等。旧“50 次自动 recall 完全不改 curiosityState”的绝对口径不再适用。",
       "继承注记：M1 old round1 repro 仍 exit1（旧行为），npm run test:isolated 45/45 spawn EPERM（沙箱环境，README 有记）。全量 npm test (isolation none) 614/614 为基线。"
     ],
     "rationale": "最终冻结 614/614 exit 0（45 test files）；独立 review 二轮复验 614/614，B1–B5 修并转绿；G1 自动维护、G3 接线、G4 evidence retract、G5 committed M1.5 e2e 已闭合。判 M15-11 PASS（本地/隔离实现层）。G2 M0-06/07 真 host/shared/vec 与 G4 reviewAt/tone-tool 为残余注记，不能宣称 M0 过或实机接入。允许 M2 仅隔离/本地继续。"
@@ -25,7 +25,7 @@
   "environment": {
     "node": "v24.22.2",
     "npm": "11.19.1",
-    "cwd": "D:/Documents/deepseek-harness/default-workspace/associative-memory",
+    "cwd": "D:/Documents/deepseek-harness/default-workspace/assoc-weave",
     "platform": "win32",
     "realProfileTouched": false
   },
@@ -49,7 +49,7 @@
         "bytes": 2245
       },
       {
-        "path": "src/contract/fake-associative-memory-service.mjs",
+        "path": "src/contract/fake-assoc-weave-service.mjs",
         "sha256": "728D1FFF76438BB7A85979EF731729CC66C5393611D0C199ED3E8CE921B31EBF",
         "mtime": "2026-12-27T13:52:36.2348614+08:00",
         "bytes": 14377
@@ -133,7 +133,7 @@
         "bytes": 3810
       },
       {
-        "path": "src/provider/associative-memory-provider.mjs",
+        "path": "src/provider/assoc-weave-provider.mjs",
         "sha256": "90264A5B54611B1815D431E0C1D3BF8DC9A7CFD770B6FE806F9DA58904A09E98",
         "mtime": "2026-12-27T19:00:02.1771318+08:00",
         "bytes": 31887
@@ -928,7 +928,7 @@
       "pass": 4,
       "fail": 0,
       "wallMs": 540,
-      "note": "4 committed e2e, 559 static assert calls; real file SQLite Repository + real createAssociativeMemoryProvider; transport stub is M0-07 boundary."
+      "note": "4 committed e2e, 559 static assert calls; real file SQLite Repository + real createAssocWeaveProvider; transport stub is M0-07 boundary."
     },
     "m15GapsProviderWiring": {
       "command": "node --test ... test/m15-gaps-provider-wiring.test.mjs",
@@ -1324,7 +1324,7 @@
       "evidence": [
         "test/touch-service.test.mjs:819+ 50 real handle.internal.projectForStep; records/touches/audits/meta equal; shown record then rejected INJECTED_THIS_TURN",
         "recall.test:378-422; projection.test:363-432; projection-wiring.test:253-294",
-        "m15-gaps-provider-wiring B3 cold start: first owner:desk recall is lazy maintenance round (time-derived decay+watermark allowed; lastTouchedAt/touchCount/touchKinds/am_touch unchanged); 50 projectForStep stays exactly read-only"
+        "m15-gaps-provider-wiring B3 cold start: first owner:desk recall is lazy maintenance round (time-derived decay+watermark allowed; lastTouchedAt/touchCount/touchKinds/aw_touch unchanged); 50 projectForStep stays exactly read-only"
       ],
       "note": "B3 scope clarified: auto recall is lazy maintenance; no touch fields change. Does not prove self-initiated recall."
     },
@@ -1431,7 +1431,7 @@
     {
       "id": "B3-scope",
       "state": "PASS with clarified scope",
-      "detail": "owner:desk recall is a lazy maintenance round: cold-start/due first recall may time-derive curiosityState/watermark and write lazy_at/sweep_day, while lastTouchedAt/touchCount/touchKinds/am_touch unchanged. 50 projectForStep injections remain exact read-only; warm/no-due 50 recalls equal."
+      "detail": "owner:desk recall is a lazy maintenance round: cold-start/due first recall may time-derive curiosityState/watermark and write lazy_at/sweep_day, while lastTouchedAt/touchCount/touchKinds/aw_touch unchanged. 50 projectForStep injections remain exact read-only; warm/no-due 50 recalls equal."
     },
     {
       "id": "inherited",
@@ -1443,7 +1443,7 @@
     {
       "id": "G1",
       "closed": true,
-      "how": "maintenance-scheduler + handle.recall/write autoMaintenanceAfterRound; am_meta lazy_at/sweep_day watermark; UTC 02–05 daily sweep; combined TTL sweep + contradiction expireDue; m15-gaps-provider-wiring #1–#5; e2e #1/#2."
+      "how": "maintenance-scheduler + handle.recall/write autoMaintenanceAfterRound; aw_meta lazy_at/sweep_day watermark; UTC 02–05 daily sweep; combined TTL sweep + contradiction expireDue; m15-gaps-provider-wiring #1–#5; e2e #1/#2."
     },
     {
       "id": "G3",

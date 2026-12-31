@@ -16,7 +16,7 @@ import {
   MEMORY_VERSION_SNAPSHOT,
 } from '../src/contract/contract-shape.mjs';
 import { createIndexer, INDEX_AUDIT_ACTIONS, INDEX_META } from '../src/indexer/indexer.mjs';
-import { createAssociativeMemoryProvider } from '../src/provider/associative-memory-provider.mjs';
+import { createAssocWeaveProvider } from '../src/provider/assoc-weave-provider.mjs';
 import { Repository } from '../src/storage/repository.mjs';
 import { openDb } from '../src/storage/sqlite.mjs';
 
@@ -25,7 +25,7 @@ const T0_MS = Date.parse(T0);
 const isoAt = (ms) => new Date(T0_MS + ms).toISOString();
 
 function tempStore(t, { now = () => T0 } = {}) {
-  const dir = mkdtempSync(path.join(os.tmpdir(), 'associative-memory-m15-03-'));
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'assoc-weave-m15-03-'));
   const file = path.join(dir, 'memory.sqlite');
   let db = openDb(file);
   let repo = new Repository(db, { now });
@@ -94,7 +94,7 @@ function ftsRows(db) {
 /** The canonical snapshot a rebuild must reproduce: live, non-tombstoned rows. */
 function canonicalIndexRows(repo, db) {
   const tombstoned = new Set(
-    db.prepare('SELECT record_id AS recordId FROM am_tombstone').all().map((row) => row.recordId),
+    db.prepare('SELECT record_id AS recordId FROM aw_tombstone').all().map((row) => row.recordId),
   );
   return repo
     .findRecords({})
@@ -143,7 +143,7 @@ function makeIndexDescriptor() {
 // Full rebuild from canonical
 // ---------------------------------------------------------------------------
 
-test('M15-03: rebuild from canonical is deterministic/idempotent and leaves canonical + exactly 16 am_* tables intact', (t) => {
+test('M15-03: rebuild from canonical is deterministic/idempotent and leaves canonical + exactly 16 aw_* tables intact', (t) => {
   const store = tempStore(t);
   addRecord(store.repo, 'r1', {
     gist: '渡鸦能记住人脸',
@@ -200,7 +200,7 @@ test('M15-03: rebuild from canonical is deterministic/idempotent and leaves cano
 
   // The derived table must not change the canonical table count/migration.
   const fmTables = store.db
-    .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'am_%' ORDER BY name")
+    .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'aw_%' ORDER BY name")
     .all()
     .map((row) => row.name);
   assert.equal(fmTables.length, 16);
@@ -208,7 +208,7 @@ test('M15-03: rebuild from canonical is deterministic/idempotent and leaves cano
   assert.equal(store.repo.getMeta('schema_version'), '1');
   assert.equal(
     store.db.prepare('SELECT COUNT(*) AS n FROM schema_migrations').get().n,
-    3,
+    4,
   );
 
   // search uses the rebuilt FTS5 index and finds both languages/token paths.
@@ -315,7 +315,7 @@ test('M15-03: catchUp incrementally indexes insert/update/state changes and only
 // Tombstone / deletion
 // ---------------------------------------------------------------------------
 
-test('M15-03: am_tombstone, forgotten state and raw deletion remove index hits; tombstoned rows never leak while stale', (t) => {
+test('M15-03: aw_tombstone, forgotten state and raw deletion remove index hits; tombstoned rows never leak while stale', (t) => {
   const store = tempStore(t);
   const indexer = makeIndexer(store);
   addRecord(store.repo, 'r1', { gist: '墓碑 渡鸦能记住人脸', herWords: '墓碑 原话', state: 'active' });
@@ -351,7 +351,7 @@ test('M15-03: am_tombstone, forgotten state and raw deletion remove index hits; 
 
   // Deleting the canonical row entirely leaves an orphan FTS row that the
   // next reconciliation removes.
-  store.db.exec("DELETE FROM am_record WHERE id = 'r3'");
+  store.db.exec("DELETE FROM aw_record WHERE id = 'r3'");
   assert.equal(indexer.getStatus().pending, 1);
   caught = indexer.catchUp();
   assert.deepEqual(caught.removed, ['r3']);
@@ -460,7 +460,7 @@ test('M15-03: no sqlite-vec -> no load, clear fallback report, FTS5 + keyword se
 // index_lag / index_retry and retry after a failed index transaction
 // ---------------------------------------------------------------------------
 
-test('M15-03: index_lag / index_retry live in am_meta, failed indexing leaves canonical committed, the next catchUp retries', (t) => {
+test('M15-03: index_lag / index_retry live in aw_meta, failed indexing leaves canonical committed, the next catchUp retries', (t) => {
   const store = tempStore(t);
   let clock = T0_MS;
   const indexer = createIndexer({
@@ -496,11 +496,11 @@ test('M15-03: index_lag / index_retry live in am_meta, failed indexing leaves ca
   const watermarkBefore = store.repo.getMeta(INDEX_META.watermark);
 
   // Simulate an index-side failure (not a canonical failure): a trigger on
-  // am_meta aborts the success-meta write at the end of the index transaction,
+  // aw_meta aborts the success-meta write at the end of the index transaction,
   // so the FTS insert and the watermark write roll back together.
   store.db.exec(`
-    CREATE TRIGGER am_test_fail_index_watermark
-    BEFORE UPDATE ON am_meta
+    CREATE TRIGGER aw_test_fail_index_watermark
+    BEFORE UPDATE ON aw_meta
     WHEN NEW.key = 'index_watermark'
     BEGIN
       SELECT RAISE(ABORT, 'injected index failure');
@@ -536,7 +536,7 @@ test('M15-03: index_lag / index_retry live in am_meta, failed indexing leaves ca
   assert.equal(indexer.search('渡鸦').hits[0].recordId, 'r1');
 
   // Remove the injected failure: the next catchUp is the retry and succeeds.
-  store.db.exec('DROP TRIGGER am_test_fail_index_watermark');
+  store.db.exec('DROP TRIGGER aw_test_fail_index_watermark');
   clock = 4000;
   const retried = indexer.catchUp();
   assert.equal(retried.ok, true);
@@ -561,7 +561,7 @@ test('M15-03: index_lag / index_retry live in am_meta, failed indexing leaves ca
 test('M15-03 provider wiring: committed writes auto-index, maintenance/search are gated, 50 recalls stay read-only', async (t) => {
   const store = tempStore(t, { now: () => T0 });
   let seq = 0;
-  const provider = createAssociativeMemoryProvider({
+  const provider = createAssocWeaveProvider({
     repository: store.repo,
     now: () => T0,
     newId: (prefix) => `${prefix}_idx_${++seq}`,
@@ -927,7 +927,7 @@ test('M15-03 post-write catch-up is deferred and single-flight; an async overlap
     metrics: () => realIndexer.metrics(),
   };
   let seq = 0;
-  const provider = createAssociativeMemoryProvider({
+  const provider = createAssocWeaveProvider({
     repository: store.repo,
     now: () => T0,
     newId: (prefix) => `${prefix}_sched_${++seq}`,
@@ -1016,8 +1016,8 @@ test('M15-03 post-write catch-up is deferred and single-flight; an async overlap
   // Failure on the deferred path: audit + last_error + handle.lastError stay
   // queryable, canonical is committed, and the write result is still ok.
   store.db.exec(`
-    CREATE TRIGGER am_test_fail_auto_index_watermark
-    BEFORE UPDATE ON am_meta
+    CREATE TRIGGER aw_test_fail_auto_index_watermark
+    BEFORE UPDATE ON aw_meta
     WHEN NEW.key = 'index_watermark'
     BEGIN
       SELECT RAISE(ABORT, 'injected auto index failure');
@@ -1061,7 +1061,7 @@ test('M15-03 post-write catch-up is deferred and single-flight; an async overlap
 
   // Remove the trigger and use the gated maintenance retry: it succeeds and
   // the pending anchor becomes visible. index_retry stays cumulative.
-  store.db.exec('DROP TRIGGER am_test_fail_auto_index_watermark');
+  store.db.exec('DROP TRIGGER aw_test_fail_auto_index_watermark');
   const retried = handle.internal.maintenance.runIndex(scope);
   assert.equal(retried.ok, true);
   assert.equal(handle.internal.maintenance.indexStatus(scope).pending, 0);

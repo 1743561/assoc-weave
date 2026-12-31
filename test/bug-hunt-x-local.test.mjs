@@ -12,7 +12,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { createAssociativeMemoryProvider } from '../src/provider/associative-memory-provider.mjs';
+import { createAssocWeaveProvider } from '../src/provider/assoc-weave-provider.mjs';
 import { openDb } from '../src/storage/sqlite.mjs';
 import { Repository } from '../src/storage/repository.mjs';
 import { CAPABILITIES_SNAPSHOT } from '../src/contract/contract-shape.mjs';
@@ -58,7 +58,7 @@ function makeDescriptor() {
 function makeWorld(t, providerOptions = {}) {
   const repo = new Repository(openDb(':memory:'), { now: () => T0 });
   t.after(() => repo.close());
-  const provider = createAssociativeMemoryProvider({
+  const provider = createAssocWeaveProvider({
     repository: repo,
     now: () => T0,
     ...providerOptions,

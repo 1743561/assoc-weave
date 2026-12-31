@@ -14,9 +14,9 @@ import os from 'node:os';
 import path from 'node:path';
 
 import { createFishHostPolicy } from '../src/plugin/fish-host-policy.mjs';
-import { findAssociativeMemoryContractPath } from '../src/contract/fish-contract-loader.mjs';
+import { findAssocWeaveContractPath } from '../src/contract/fish-contract-loader.mjs';
 
-const contractPath = findAssociativeMemoryContractPath();
+const contractPath = findAssocWeaveContractPath();
 const fishTest = contractPath
   ? test
   : (name, fn) => test(name, { skip: 'installed fish shared.js missing' }, fn);

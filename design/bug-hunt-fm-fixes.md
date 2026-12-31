@@ -7,7 +7,7 @@
 验证命令：
 
 ```powershell
-cd associative-memory
+cd assoc-weave
 node --test --test-concurrency=1 --test-isolation=none test/bug-hunt-fm-fixes.test.mjs
 # tests 5 / pass 0 / fail 5
 npm test
@@ -35,7 +35,7 @@ FM-03 新增的 event ledger：它仍不是"失败即不推进游标"的可靠�
 
 - 未 `bindSession` 的 handle 调 `project(event)`，实测返回
   `{ok:false, code:'NOT_OWNER', reason:'not-bound'}`；按上游 replay 形状 `await` 后写游标时，
-  `event_ledger.v1:<eventId>` 为 null、`am_record` 为 0，事件永久丢失（`memory-sync.json`
+  `event_ledger.v1:<eventId>` 为 null、`aw_record` 为 0，事件永久丢失（`memory-sync.json`
   已越过它）。
 - `test/bug-hunt-fm-fixes.test.mjs` 的 BH1 断言此路径必须 reject；当前失败（没有异常）。
 - 既有 FM-03 回归只注入了 `repo.insertRecord` 抛错，没有覆盖 gate 拒绝路径。
@@ -55,12 +55,12 @@ FM-03 新增的 event ledger：它仍不是"失败即不推进游标"的可靠�
   maintenance 等）都显式检查该标志；`write-service.mjs:462` 也在全局暂停时拒绝。
 - `src/services/event-ledger.mjs:263-274` 直接 `newCuriosityRecord(...)` +
   `repository.insertRecord(record)`，没有经过 `writeService` 的敏感分类/敏感卡门：
-  `sensitivity` 落成默认 `none`、`state:'provisional'`、无 `am_record_evidence` 关联。
+  `sensitivity` 落成默认 `none`、`state:'provisional'`、无 `aw_record_evidence` 关联。
 
 **复现（BH2/BH5）**
 
 - 绑定会话后调用 `internal.control.pauseGlobal`（ok:true）再 `project(event)`：一条
-  `am_record` 和一条 event ledger 照常写入（BH5 断言应 0 条 / 应 reject，当前失败）。
+  `aw_record` 和一条 event ledger 照常写入（BH5 断言应 0 条 / 应 reject，当前失败）。
 - `project` 的正文取既有测试用的敏感句 `最近总是焦虑失眠，情绪很低落。`：
   `classifySensitivity({herWords:...})` 返回 `{sensitive:true, categories:['emotion']}`，
   但落库记录 `sensitivity:'none'`、`gist/heWords` 为原文；`index.whenIdle()` 后
@@ -79,15 +79,15 @@ ledger 作为无正文候选，等主人接受后再物化 record/evidence）。
 
 **证据**
 
-- `event-ledger.mjs:275-292` 把完整 `text` 作为 `event_ledger.v1:<eventId>` 的 am_meta
+- `event-ledger.mjs:275-292` 把完整 `text` 作为 `event_ledger.v1:<eventId>` 的 aw_meta
   值写入。全仓只有 `event-ledger.mjs` / handle / provider 引用此前缀；`control-service.mjs`
-  的 `deleteInner`（906-987）只更新 am_record、tombstone、FTS、deletion_residual 状态，
+  的 `deleteInner`（906-987）只更新 aw_record、tombstone、FTS、deletion_residual 状态，
   完全不碰该 meta。
 - 复现（BH3）：project 一条合成正文 → `deleteRecord` ok:true → 扫描 `repo.listMeta()`，
   `event_ledger.v1:evt_bh_forget_0001` 的整个 JSON 仍含原文；`forget` 回执为
   `deletion_residual:1, deletion_residual_status:'complete_scan_residual'`；
   新 opKey 复查仍是 `previous_scan_residual_unverified:1`。
-- 这不是 24h 敏感卡那种有 TTL 的暂存；没有 TTL、没有清理 API，会随 am_meta 进入
+- 这不是 24h 敏感卡那种有 TTL 的暂存；没有 TTL、没有清理 API，会随 aw_meta 进入
   transfer 快照/备份。
 
 **建议**：forget 同事务按 `recordId` 找到 ledger 行，删除/覆盖 `text`（保留 eventId、
@@ -101,7 +101,7 @@ payloadHash、recordId 等定位字段即可），或一开始就不复制正文
 
 **证据**
 
-- FM-11 新增 `record_index_dirty` 由 am_record UPDATE（state 等）、tombstone INSERT 触发器
+- FM-11 新增 `record_index_dirty` 由 aw_record UPDATE（state 等）、tombstone INSERT 触发器
   入队（`indexer.mjs:133-147`）。`control-service.deleteInner` 的 `updateRecord(state:
   'forgotten')` + `insertTombstone` 因此入队；但该路径没有 FM-11 的
   `indexAfterWrite`/`indexScheduler.schedule()`（只在 handle.write/project/ingest 的 3 个调用点），
@@ -124,11 +124,11 @@ control 的 wrapper 里在成功后 schedule）；或至少在 `getStatus()` 发
 
 ## 其他低风险观察（未单列 repro）
 
-- **FM-11 热路径仍读全量 am_meta**：`indexer.mjs:327-333` 的 `readMeta()` 是
-  `SELECT key, value FROM am_meta`（无 WHERE），`getStatus()` 每次都调用。
+- **FM-11 热路径仍读全量 aw_meta**：`indexer.mjs:327-333` 的 `readMeta()` 是
+  `SELECT key, value FROM aw_meta`（无 WHERE），`getStatus()` 每次都调用。
   FM-03 的 `event_ledger.v1:*` 全是正文 JSON，FM-02 的 `transfer.backup.*` /
   `transfer.target-original.*` 是整库快照；数据放大后这条"廉价"路径仍是 O(ledger+snapshot)。
-  建议只查 `key LIKE 'index_%'` 的水位字段。当前测试只计 `FROM am_record` 的扫描，看不到
+  建议只查 `key LIKE 'index_%'` 的水位字段。当前测试只计 `FROM aw_record` 的扫描，看不到
   这项放大。
 - **FM-05**：`handle.mjs:1924-1947` 的 `runSensitiveCardSweep(input)` 接收并忽略
   `input.now`，直接 `cardSweepService.sweepExpired()`（用卡服务内建时钟）。生产同钟时

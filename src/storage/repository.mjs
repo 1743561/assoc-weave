@@ -5,7 +5,7 @@
 // belong to the service layer. All row objects use the camelCase names from
 // the design; SQLite columns stay snake_case. JSON columns are serialized on
 // write and parsed on read. Time columns are TEXT and are stored as ISO-8601
-// strings (callers supply them; only am_idempotency.created_at uses the
+// strings (callers supply them; only aw_idempotency.created_at uses the
 // injected/ambient clock).
 import { createHash, randomUUID } from 'node:crypto';
 import { MemoryRuleError } from '../core/errors.mjs';
@@ -73,7 +73,7 @@ function hashPayload(payload) {
 
 // ---- safe idempotency receipts -------------------------------------------
 //
-// am_idempotency.result_json carries only ids / short codes / digests and
+// aw_idempotency.result_json carries only ids / short codes / digests and
 // numbers or flags. It must never hold MemoryRecord/Appraisal/Question text
 // (herWords, gist, quote, candidate, gap, ...). The default projection below
 // is a key whitelist; callers may pass their own `summarizeResult`, which is
@@ -201,10 +201,10 @@ function assertNoBodyFields(value, ancestors = new Set()) {
 
 // Each descriptor lists every SELECT-able column. `json`/`booleans` name the
 // camelCase fields that need a value conversion. `readOnly` marks generated
-// columns (am_record.learned_at) that may be read but never written.
+// columns (aw_record.learned_at) that may be read but never written.
 const DEFS = {
   interest: {
-    table: 'am_interest',
+    table: 'aw_interest',
     pk: 'id',
     columns: {
       id: 'id',
@@ -220,7 +220,7 @@ const DEFS = {
     json: ['fromEventIds'],
   },
   question: {
-    table: 'am_question',
+    table: 'aw_question',
     pk: 'id',
     columns: {
       id: 'id',
@@ -244,7 +244,7 @@ const DEFS = {
     json: ['gap', 'cost'],
   },
   inquiry: {
-    table: 'am_inquiry',
+    table: 'aw_inquiry',
     pk: 'id',
     columns: {
       id: 'id',
@@ -264,7 +264,7 @@ const DEFS = {
     json: ['budget', 'used', 'steps'],
   },
   evidence: {
-    table: 'am_evidence',
+    table: 'aw_evidence',
     pk: 'id',
     columns: {
       id: 'id',
@@ -288,7 +288,7 @@ const DEFS = {
     },
   },
   appraisal: {
-    table: 'am_appraisal',
+    table: 'aw_appraisal',
     pk: 'id',
     columns: {
       id: 'id',
@@ -311,7 +311,7 @@ const DEFS = {
     booleans: ['curious', 'resolved'],
   },
   record: {
-    table: 'am_record',
+    table: 'aw_record',
     pk: 'id',
     columns: {
       id: 'id',
@@ -355,7 +355,7 @@ const DEFS = {
     readOnly: ['learnedAt'],
   },
   touch: {
-    table: 'am_touch',
+    table: 'aw_touch',
     pk: 'id',
     columns: {
       id: 'id',
@@ -375,7 +375,7 @@ const DEFS = {
     booleans: ['success'],
   },
   contradiction: {
-    table: 'am_contradiction',
+    table: 'aw_contradiction',
     pk: 'id',
     columns: {
       id: 'id',
@@ -392,7 +392,7 @@ const DEFS = {
     json: ['recordIds', 'evidenceIds'],
   },
   associationEdge: {
-    table: 'am_association_edge',
+    table: 'aw_association_edge',
     pk: 'id',
     columns: {
       id: 'id',
@@ -408,7 +408,7 @@ const DEFS = {
     },
   },
   encounter: {
-    table: 'am_encounter',
+    table: 'aw_encounter',
     pk: 'id',
     columns: {
       id: 'id',
@@ -427,7 +427,7 @@ const DEFS = {
     json: ['entityKeys', 'noveltySignal'],
   },
   doNotMention: {
-    table: 'am_do_not_mention',
+    table: 'aw_do_not_mention',
     pk: 'id',
     columns: {
       id: 'id',
@@ -443,7 +443,7 @@ const DEFS = {
     json: ['target'],
   },
   audit: {
-    table: 'am_audit',
+    table: 'aw_audit',
     pk: 'id',
     columns: {
       id: 'id',
@@ -459,7 +459,7 @@ const DEFS = {
     },
   },
   tombstone: {
-    table: 'am_tombstone',
+    table: 'aw_tombstone',
     pk: 'recordId',
     columns: {
       recordId: 'record_id',
@@ -532,7 +532,7 @@ function quoteIdent(identifier) {
 }
 
 /**
- * Persistent repository for the 16 canonical am_* tables.
+ * Persistent repository for the 16 canonical aw_* tables.
  *
  * Construction takes a database filename (normal production use) or an
  * already-open DatabaseSync from sqlite.openDb(). When given a filename the
@@ -541,7 +541,7 @@ function quoteIdent(identifier) {
  * close() closes it. There is no general SQL/query escape hatch; the narrow
  * getRawConnection() accessor exists only for trusted in-process derived-index
  * maintenance (M15-03 Indexer), which needs the same connection for its own
- * FTS5 table and am_meta observability keys.
+ * FTS5 table and aw_meta observability keys.
  */
 export class Repository {
   #db;
@@ -606,8 +606,8 @@ export class Repository {
    * connection for derived-index maintenance (src/indexer/indexer.mjs).
    * This is infrastructure, not a canonical data API: it transfers neither
    * ownership nor the right to close the handle, and callers must not use it
-   * to write canonical am_* rows. The indexer only creates/replaces its
-   * derived `record_index_fts` table and writes `index_*` am_meta metrics.
+   * to write canonical aw_* rows. The indexer only creates/replaces its
+   * derived `record_index_fts` table and writes `index_*` aw_meta metrics.
    * @returns {import('node:sqlite').DatabaseSync}
    */
   getRawConnection() {
@@ -661,7 +661,7 @@ export class Repository {
       }
     }
 
-    const savepoint = `am_repository_sp_${++this.#savepointSeq}`;
+    const savepoint = `aw_repository_sp_${++this.#savepointSeq}`;
     db.exec(`SAVEPOINT ${savepoint}`);
     this.#txDepth += 1;
     try {
@@ -737,7 +737,7 @@ export class Repository {
       const db = this.#requireDb();
       const existing = db
         .prepare(
-          'SELECT method, payload_hash AS payloadHash, result_json AS resultJson FROM am_idempotency WHERE op_key = ?',
+          'SELECT method, payload_hash AS payloadHash, result_json AS resultJson FROM aw_idempotency WHERE op_key = ?',
         )
         .get(opKey);
 
@@ -758,7 +758,7 @@ export class Repository {
         // which the normal single-transaction path never produces.
       } else {
         db.prepare(
-          `INSERT INTO am_idempotency (op_key, method, payload_hash, result_json, created_at)
+          `INSERT INTO aw_idempotency (op_key, method, payload_hash, result_json, created_at)
            VALUES (?, ?, ?, NULL, ?)`,
         ).run(opKey, method, payloadHash, createdAt);
       }
@@ -799,7 +799,7 @@ export class Repository {
       if (json === undefined) throw invalid('executeOperation: summary must be JSON-serializable');
       const normalized = JSON.parse(json);
 
-      db.prepare('UPDATE am_idempotency SET result_json = ? WHERE op_key = ?').run(json, opKey);
+      db.prepare('UPDATE aw_idempotency SET result_json = ? WHERE op_key = ?').run(json, opKey);
       return { replayed: false, result: normalized };
     });
   }
@@ -810,7 +810,7 @@ export class Repository {
       .prepare(
         `SELECT op_key AS opKey, method, payload_hash AS payloadHash,
                 result_json AS resultJson, created_at AS createdAt
-         FROM am_idempotency WHERE op_key = ?`,
+         FROM aw_idempotency WHERE op_key = ?`,
       )
       .get(opKey);
     if (!row) return null;
@@ -966,7 +966,7 @@ export class Repository {
   /**
    * Find a not-yet-closed question for the same interest.
    * Pass `interestId`, or both `herWords` and `whyInteresting` (exact match
-   * across all am_interest rows). Default states are open/in_check, the
+   * across all aw_interest rows). Default states are open/in_check, the
    * schema's "live" pair; pass `states` (e.g. with 'parked') to widen.
    */
   findLiveQuestionByInterest(filter = {}) {
@@ -997,7 +997,7 @@ export class Repository {
       interestIds = [filter.interestId];
     } else if (typeof filter.herWords === 'string' && typeof filter.whyInteresting === 'string') {
       interestIds = db
-        .prepare('SELECT id FROM am_interest WHERE her_words = ? AND why_interesting = ? ORDER BY rowid')
+        .prepare('SELECT id FROM aw_interest WHERE her_words = ? AND why_interesting = ? ORDER BY rowid')
         .all(filter.herWords, filter.whyInteresting)
         .map((row) => row.id);
     } else {
@@ -1007,7 +1007,7 @@ export class Repository {
     }
     if (interestIds.length === 0) return null;
 
-    const sql = `SELECT * FROM am_question
+    const sql = `SELECT * FROM aw_question
       WHERE interest_id IN (${interestIds.map(() => '?').join(', ')})
         AND state IN (${states.map(() => '?').join(', ')})
       ORDER BY rowid ASC LIMIT 1`;
@@ -1054,10 +1054,10 @@ export class Repository {
       if (ids.length === 0) return [];
       const placeholders = ids.map(() => '?').join(', ');
       rows = db
-        .prepare(`SELECT ${columns} FROM am_record WHERE id IN (${placeholders})`)
+        .prepare(`SELECT ${columns} FROM aw_record WHERE id IN (${placeholders})`)
         .all(...ids);
     } else {
-      let sql = `SELECT ${columns} FROM am_record ORDER BY rowid ASC`;
+      let sql = `SELECT ${columns} FROM aw_record ORDER BY rowid ASC`;
       const params = [];
       if (Number.isInteger(limit) && limit >= 0) {
         sql += ' LIMIT ?';
@@ -1111,7 +1111,7 @@ export class Repository {
     return this.transaction(() => {
       const db = this.#requireDb();
       const insert = db.prepare(
-        'INSERT OR IGNORE INTO am_record_evidence (record_id, evidence_id) VALUES (?, ?)',
+        'INSERT OR IGNORE INTO aw_record_evidence (record_id, evidence_id) VALUES (?, ?)',
       );
       for (const evidenceId of ids) insert.run(recordId, evidenceId);
       return this.listRecordEvidence(recordId);
@@ -1126,7 +1126,7 @@ export class Repository {
   unlinkEvidence(recordId, evidenceId) {
     return this.transaction(() => {
       const result = this.#requireDb()
-        .prepare('DELETE FROM am_record_evidence WHERE record_id = ? AND evidence_id = ?')
+        .prepare('DELETE FROM aw_record_evidence WHERE record_id = ? AND evidence_id = ?')
         .run(recordId, evidenceId);
       return result.changes > 0;
     });
@@ -1134,7 +1134,7 @@ export class Repository {
 
   listRecordEvidence(recordId) {
     const rows = this.#requireDb()
-      .prepare('SELECT evidence_id AS evidenceId FROM am_record_evidence WHERE record_id = ? ORDER BY rowid')
+      .prepare('SELECT evidence_id AS evidenceId FROM aw_record_evidence WHERE record_id = ? ORDER BY rowid')
       .all(recordId);
     return rows.map((row) => row.evidenceId);
   }
@@ -1142,8 +1142,8 @@ export class Repository {
   listEvidenceForRecord(recordId) {
     const rows = this.#requireDb()
       .prepare(
-        `SELECT e.* FROM am_evidence e
-         JOIN am_record_evidence re ON re.evidence_id = e.id
+        `SELECT e.* FROM aw_evidence e
+         JOIN aw_record_evidence re ON re.evidence_id = e.id
          WHERE re.record_id = ? ORDER BY re.rowid`,
       )
       .all(recordId);
@@ -1159,8 +1159,8 @@ export class Repository {
   listRecordsForEvidence(evidenceId) {
     const rows = this.#requireDb()
       .prepare(
-        `SELECT r.* FROM am_record r
-         JOIN am_record_evidence re ON re.record_id = r.id
+        `SELECT r.* FROM aw_record r
+         JOIN aw_record_evidence re ON re.record_id = r.id
          WHERE re.evidence_id = ? ORDER BY re.rowid`,
       )
       .all(evidenceId);
@@ -1205,7 +1205,7 @@ export class Repository {
   getTombstone(recordId) { return this.#get('tombstone', recordId); }
 
   getMeta(key) {
-    const row = this.#requireDb().prepare('SELECT value FROM am_meta WHERE key = ?').get(key);
+    const row = this.#requireDb().prepare('SELECT value FROM aw_meta WHERE key = ?').get(key);
     return row ? row.value : null;
   }
 
@@ -1217,7 +1217,7 @@ export class Repository {
     this.transaction(() => {
       this.#requireDb()
         .prepare(
-          `INSERT INTO am_meta (key, value) VALUES (?, ?)
+          `INSERT INTO aw_meta (key, value) VALUES (?, ?)
            ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
         )
         .run(key, value);
@@ -1227,7 +1227,7 @@ export class Repository {
 
   listMeta() {
     return Object.fromEntries(
-      this.#requireDb().prepare('SELECT key, value FROM am_meta ORDER BY key').all()
+      this.#requireDb().prepare('SELECT key, value FROM aw_meta ORDER BY key').all()
         .map((row) => [row.key, row.value]),
     );
   }

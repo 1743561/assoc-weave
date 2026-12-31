@@ -652,7 +652,7 @@ export function createInquiryService(options = {}) {
         at: now,
         actor: 'her',
         action: INQUIRY_SERVICE_AUDIT.QUESTION_STATE_CHANGED,
-        objectType: 'am_question',
+        objectType: 'aw_question',
         objectId: question.id,
         note: `from=${String(question.state)};to=in_check;inquiryId=${inquiryId}`,
       });
@@ -664,7 +664,7 @@ export function createInquiryService(options = {}) {
           at: now,
           actor: 'her',
           action: INQUIRY_SERVICE_AUDIT.INTEREST_STATE_CHANGED,
-          objectType: 'am_interest',
+          objectType: 'aw_interest',
           objectId: interest.id,
           note: `from=${String(interest.state)};to=probing;inquiryId=${inquiryId}`,
         });
@@ -673,7 +673,7 @@ export function createInquiryService(options = {}) {
         at: now,
         actor: 'her',
         action: INQUIRY_SERVICE_AUDIT.STARTED,
-        objectType: 'am_inquiry',
+        objectType: 'aw_inquiry',
         objectId: inquiryId,
         note: `trigger=${request.trigger};questionId=${question.id};auto=${isAuto ? 'true' : 'false'}`,
       });
@@ -840,7 +840,7 @@ export function createInquiryService(options = {}) {
         at: now,
         actor: 'her',
         action: INQUIRY_SERVICE_AUDIT.EVIDENCE_RECORDED,
-        objectType: 'am_evidence',
+        objectType: 'aw_evidence',
         objectId: evidenceId,
         note: `kind=${request.kind};verification=${verification};questionId=${request.questionId}`,
       });
@@ -906,7 +906,7 @@ export function createInquiryService(options = {}) {
           at: now,
           actor: 'provider',
           action: INQUIRY_SERVICE_AUDIT.STEP_RECORDED,
-          objectType: 'am_inquiry',
+          objectType: 'aw_inquiry',
           objectId: inquiry.id,
           note: `kind=${stepKindOf(kind)};seq=${seq};ok=false;blocked=true`,
         });
@@ -1041,7 +1041,7 @@ export function createInquiryService(options = {}) {
       at: now,
       actor: 'provider',
       action: INQUIRY_SERVICE_AUDIT.STEP_RECORDED,
-      objectType: 'am_inquiry',
+      objectType: 'aw_inquiry',
       objectId: inquiry.id,
       note: `kind=${stepKindOf(kind)};seq=${seq};ok=${failure === null ? 'true' : 'false'}`,
     });

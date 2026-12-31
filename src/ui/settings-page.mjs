@@ -4,7 +4,7 @@
  * This is the fallback UI for the sandbox: a single self-contained HTML page
  * served by src/ui/settings-server.mjs on 127.0.0.1. It is NOT a DSH settings
  * slot plugin. The page only talks to the local settings-server routes
- * (/api/view, /api/action), which use the real createAssociativeMemoryProvider /
+ * (/api/view, /api/action), which use the real createAssocWeaveProvider /
  * handle.internal.settings with a Session-Gate owner:desk handle.
  *
  * The page never decides permissions: every button calls the server, and the
@@ -18,7 +18,7 @@
  * assets or dependencies; CSP stays default-src 'none'.
  */
 
-export const SETTINGS_PAGE_TITLE = 'Associative Memory · 主人设置与审计';
+export const SETTINGS_PAGE_TITLE = 'AssocWeave · 主人设置与审计';
 
 function escapeHtml(value) {
   return String(value ?? '')
@@ -250,7 +250,7 @@ export function renderSettingsPage(options = {}) {
   <div class="topbar-inner">
     <div class="title-row">
       <div>
-        <p class="eyebrow">Associative Memory · Owner Console</p>
+        <p class="eyebrow">AssocWeave · Owner Console</p>
         <h1>${title}</h1>
         <p class="sub">本地主人控制台 · 仅本机回环地址 · owner:desk 权限 · 不需要安装 DSH 即可打开</p>
       </div>
@@ -1041,10 +1041,10 @@ export function renderSettingsPage(options = {}) {
   }
 
   function storePendingRequestId(id) {
-    try { if (id) window.sessionStorage.setItem('associative-memory.settings.pendingDisconnect', id); else window.sessionStorage.removeItem('associative-memory.settings.pendingDisconnect'); } catch (error) { /* storage may be unavailable */ }
+    try { if (id) window.sessionStorage.setItem('assoc-weave.settings.pendingDisconnect', id); else window.sessionStorage.removeItem('assoc-weave.settings.pendingDisconnect'); } catch (error) { /* storage may be unavailable */ }
   }
   function readPendingRequestId() {
-    try { return window.sessionStorage.getItem('associative-memory.settings.pendingDisconnect') || null; } catch (error) { return null; }
+    try { return window.sessionStorage.getItem('assoc-weave.settings.pendingDisconnect') || null; } catch (error) { return null; }
   }
 
   function findMemoryRecord(id) {
@@ -1295,7 +1295,7 @@ export function renderSettingsPage(options = {}) {
       var a = document.createElement('a');
       var stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\\..*$/, '').replace('T', '-');
       a.href = url;
-      a.download = 'associative-memory-export-' + stamp + '.json';
+      a.download = 'assoc-weave-export-' + stamp + '.json';
       a.rel = 'noopener';
       if (document.body && document.body.appendChild) document.body.appendChild(a);
       a.click();

@@ -9,7 +9,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { createAssociativeMemoryProvider } from '../src/provider/associative-memory-provider.mjs';
+import { createAssocWeaveProvider } from '../src/provider/assoc-weave-provider.mjs';
 import { openDb } from '../src/storage/sqlite.mjs';
 import { Repository } from '../src/storage/repository.mjs';
 import { CAPABILITIES_SNAPSHOT } from '../src/contract/contract-shape.mjs';
@@ -51,7 +51,7 @@ function makeWorld(t) {
   const clock = { now: T0 };
   const repo = new Repository(openDb(':memory:'), { now: () => clock.now });
   t.after(() => repo.close());
-  const provider = createAssociativeMemoryProvider({ repository: repo, now: () => clock.now });
+  const provider = createAssocWeaveProvider({ repository: repo, now: () => clock.now });
   t.after(() => provider.close());
   const handle = provider.registerConsumer(makeDescriptor());
   assert.equal(handle.bindSession(SESSION, { channelId: OWNER }).ok, true);

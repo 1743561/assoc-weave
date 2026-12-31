@@ -125,7 +125,7 @@ import { toEpochMs, toIsoTime } from '../core/time.mjs';
 import { EXPORT_FORMAT } from './cleanup-service.mjs';
 import { GLOBAL_PAUSE_META_KEY, isGlobalAutoPaused } from './control-flags.mjs';
 
-export const SETTINGS_VIEW_SCHEMA = 'associative-memory-settings-view.v1';
+export const SETTINGS_VIEW_SCHEMA = 'assoc-weave-settings-view.v1';
 
 export const SETTINGS_CODES = Object.freeze({
   NOT_OWNER: 'NOT_OWNER',
@@ -889,7 +889,7 @@ export function createSettingsService(options = {}) {
       at,
       actor: 'owner',
       action: SETTINGS_AUDIT.ANCHOR_REVIEWED,
-      objectType: 'am_record',
+      objectType: 'aw_record',
       objectId: recordId,
       beforeHash: sha256(record),
       afterHash: sha256(updated),

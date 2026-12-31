@@ -1,7 +1,7 @@
 /**
  * M1-03 — real fishMemory provider adapter (owner:desk only).
  *
- * `createAssociativeMemoryProvider({ repository | databasePath, ... })` returns the
+ * `createAssocWeaveProvider({ repository | databasePath, ... })` returns the
  * provider object fish registers:
  *
  *   provider.manifest                          fish 1.3.5 compatible manifest
@@ -39,7 +39,7 @@
  * entries (associate / record_understanding).
  *
  * M15-06 Encounter: one shared `encounterService` over the same repository and
- * write service. record_encounter writes only am_encounter; spark delegates to
+ * write service. record_encounter writes only aw_encounter; spark delegates to
  * writeService.openQuestion(origin='encounter') under its curiosity gate and a
  * per-UTC-day cap; the TTL sweep is reached through the gated
  * handle.internal.maintenance.runEncounterSweep / provider
@@ -118,23 +118,23 @@ import { createMaintenanceScheduler } from './maintenance-scheduler.mjs';
 import { createTelemetryCollector } from '../telemetry/collector.mjs';
 import { createNamespacedProvider } from './namespace-router.mjs';
 
-export const PROVIDER_ID = 'associative-memory-m1';
+export const PROVIDER_ID = 'assoc-weave-m1';
 export const BACKEND_ID = PROVIDER_ID;
 /** Default scan deadline for recall; prevents an unbounded synchronous scan. */
 export const DEFAULT_RECALL_TIMEOUT_MS = 500;
 
 /** M15-02 provider-private tool proposal (fish manifest.tools). */
-export const ASSOCIATIVE_MEMORY_PRIVATE_TOOLS = Object.freeze(['assocmem_touch']);
+export const ASSOC_WEAVE_PRIVATE_TOOLS = Object.freeze(['assocweave_touch']);
 
 /** Manifest: 12 capability snapshot, private touch tool proposal, legal provider id. */
-export const ASSOCIATIVE_MEMORY_M1_MANIFEST = Object.freeze({
+export const ASSOC_WEAVE_M1_MANIFEST = Object.freeze({
   protocol: MEMORY_PROTOCOL_SNAPSHOT,
   version: MEMORY_VERSION_SNAPSHOT,
   provider: PROVIDER_ID,
   backend: BACKEND_ID,
-  label: 'Associative Memory',
+  label: 'AssocWeave',
   capabilities: CAPABILITIES_SNAPSHOT,
-  tools: ASSOCIATIVE_MEMORY_PRIVATE_TOOLS,
+  tools: ASSOC_WEAVE_PRIVATE_TOOLS,
 });
 
 function assertRepositoryShape(repository) {
@@ -145,7 +145,7 @@ function assertRepositoryShape(repository) {
     || typeof repository.getQuestion !== 'function'
   ) {
     throw new TypeError(
-      'createAssociativeMemoryProvider: repository must be a Repository-compatible store',
+      'createAssocWeaveProvider: repository must be a Repository-compatible store',
     );
   }
 }
@@ -198,7 +198,7 @@ function assertRepositoryShape(repository) {
  *   telemetry?: object | null,
  * }} [options]
  */
-export function createAssociativeMemoryProvider(options = {}) {
+export function createAssocWeaveProvider(options = {}) {
   return createNamespacedProvider(options, createSingleNamespaceProvider);
 }
 
@@ -230,7 +230,7 @@ function createSingleNamespaceProvider(options = {}) {
   } else {
     if (typeof opts.databasePath !== 'string' || opts.databasePath.length === 0) {
       throw new TypeError(
-        'createAssociativeMemoryProvider requires options.repository or a non-empty options.databasePath',
+        'createAssocWeaveProvider requires options.repository or a non-empty options.databasePath',
       );
     }
     if (opts.now === undefined) repository = new Repository(opts.databasePath);
@@ -261,7 +261,7 @@ function createSingleNamespaceProvider(options = {}) {
     telemetryFactory = () => opts.telemetry;
   } else {
     throw new TypeError(
-      'createAssociativeMemoryProvider: telemetry must be a factory, an emit()/snapshot() object, or null',
+      'createAssocWeaveProvider: telemetry must be a factory, an emit()/snapshot() object, or null',
     );
   }
   function ownerTelemetryFor(ownerId) {
@@ -331,7 +331,7 @@ function createSingleNamespaceProvider(options = {}) {
   let startupSensitiveCardSweep = null;
   if (transferPhaseBlocksSweep(repository)) {
     // A transfer journal in any non-terminal phase freezes canonical state;
-    // mutating am_meta (cards/audit) here would invalidate the frozen snapshot
+    // mutating aw_meta (cards/audit) here would invalidate the frozen snapshot
     // content digest / hash verification.
     startupSensitiveCardSweep = {
       ok: true,
@@ -370,7 +370,7 @@ function createSingleNamespaceProvider(options = {}) {
       || typeof opts.encounterService.sweepExpired !== 'function')
   ) {
     throw new TypeError(
-      'createAssociativeMemoryProvider: encounterService must expose recordEncounter() and sweepExpired()',
+      'createAssocWeaveProvider: encounterService must expose recordEncounter() and sweepExpired()',
     );
   }
   const encounterCapable = typeof repository.findEncounters === 'function'
@@ -401,7 +401,7 @@ function createSingleNamespaceProvider(options = {}) {
     opts.curiosityDecay !== undefined
     && (opts.curiosityDecay === null || typeof opts.curiosityDecay.run !== 'function')
   ) {
-    throw new TypeError('createAssociativeMemoryProvider: curiosityDecay must expose run()');
+    throw new TypeError('createAssocWeaveProvider: curiosityDecay must expose run()');
   }
   // Keep compatibility with small Repository-shaped test stores that only
   // implement the M1 methods: without the record scan/update/audit surface the
@@ -466,7 +466,7 @@ function createSingleNamespaceProvider(options = {}) {
   }
 
   // G1: provider-shared maintenance scheduler. Its state is the persisted
-  // am_meta watermark (one rolling lazy interval, one low-peak UTC-day sweep);
+  // aw_meta watermark (one rolling lazy interval, one low-peak UTC-day sweep);
   // no timer is created. The handle still owns every authorization check.
   let maintenanceScheduler = opts.maintenanceScheduler;
   if (maintenanceScheduler === undefined) {
@@ -485,7 +485,7 @@ function createSingleNamespaceProvider(options = {}) {
     || typeof maintenanceScheduler !== 'object'
     || typeof maintenanceScheduler.plan !== 'function'
   ) {
-    throw new TypeError('createAssociativeMemoryProvider: maintenanceScheduler must expose plan()');
+    throw new TypeError('createAssocWeaveProvider: maintenanceScheduler must expose plan()');
   }
 
   // M15-03: derived-index maintenance over the same repository/connection.
@@ -502,7 +502,7 @@ function createSingleNamespaceProvider(options = {}) {
       || typeof opts.indexer.catchUp !== 'function'
       || typeof opts.indexer.search !== 'function')
   ) {
-    throw new TypeError('createAssociativeMemoryProvider: indexer must expose catchUp() and search()');
+    throw new TypeError('createAssocWeaveProvider: indexer must expose catchUp() and search()');
   }
   let indexer = null;
   if (opts.indexer !== undefined) {
@@ -520,8 +520,8 @@ function createSingleNamespaceProvider(options = {}) {
   }
 
   const manifest = Object.freeze(opts.manifest ?? (opts.subjectiveEncoding === true
-    ? { ...ASSOCIATIVE_MEMORY_M1_MANIFEST, tools: Object.freeze([...ASSOCIATIVE_MEMORY_PRIVATE_TOOLS, 'assocmem_choose', ...(shortTermEnabled ? ['assocmem_recent'] : [])]) }
-    : ASSOCIATIVE_MEMORY_M1_MANIFEST));
+    ? { ...ASSOC_WEAVE_M1_MANIFEST, tools: Object.freeze([...ASSOC_WEAVE_PRIVATE_TOOLS, 'assocweave_choose', ...(shortTermEnabled ? ['assocweave_recent'] : [])]) }
+    : ASSOC_WEAVE_M1_MANIFEST));
   /** @type {Set<object>} */
   const handles = new Set();
   /** @type {Set<object>} */
@@ -864,7 +864,7 @@ function createSingleNamespaceProvider(options = {}) {
    * maintenance round through a live handle's gated
    * `internal.maintenance.runMaintenance`: curiosity_decay + Encounter TTL
    * sweep + contradiction expireDue. The call is throttle-aware via the
-   * persisted am_meta watermarks (lazy once per rolling interval, daily
+   * persisted aw_meta watermarks (lazy once per rolling interval, daily
    * low-peak sweep); `{force:true}` runs the round now. It inherits the same
    * owner:desk Session-Gate authorization and global-pause checks through the
    * handle. `input` is a Time or the same request object the handle entry
@@ -1134,7 +1134,7 @@ function createSingleNamespaceProvider(options = {}) {
 /**
  * FM-05 / transfer-freeze guard: a fish transfer journal in any non-terminal
  * phase (prepared/backed-up/staged/source-removed/activated) freezes the
- * canonical state. Sensitive-card sweep mutates am_meta (card JSON + audit),
+ * canonical state. Sensitive-card sweep mutates aw_meta (card JSON + audit),
  * which would break the transfer snapshot content hash; skip it until the
  * journal reaches complete/rolled-back.
  */
@@ -1172,7 +1172,7 @@ function resolveProviderSharedPolicy(opts) {
   if (opts.sharedPolicy !== undefined && opts.sharedPolicy !== null) {
     if ((typeof opts.sharedPolicy !== 'object' && typeof opts.sharedPolicy !== 'function')
       || typeof opts.sharedPolicy.check !== 'function') {
-      throw new TypeError('createAssociativeMemoryProvider: sharedPolicy must expose check()');
+      throw new TypeError('createAssocWeaveProvider: sharedPolicy must expose check()');
     }
     return opts.sharedPolicy;
   }

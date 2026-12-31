@@ -1,6 +1,6 @@
 # X-07 报告 — 指标字典、分母 fixture 与生产埋点（部分接入）
 
-> 2026-12-27 第三轮 + 2026-12-28 第四轮（21:30/21:35/21:38 review 修正 + 8 个原 NOT_WIRED 接入）· 任务原文 `../../design/associative-memory-tasks-v1.1.md:152`；架构 §10（`../../design/associative-memory-architecture-v1.0.md:278-297`）。
+> 2026-12-27 第三轮 + 2026-12-28 第四轮（21:30/21:35/21:38 review 修正 + 8 个原 NOT_WIRED 接入）· 任务原文 `../../design/assoc-weave-tasks-v1.1.md:152`；架构 §10（`../../design/assoc-weave-architecture-v1.0.md:278-297`）。
 > 当前结论：**字典 + 分母纯函数 + fixture 已交；生产埋点已部分接入（PARTIAL），不是全部 NOT_WIRED，也不是全接**。
 > 16 个指标 `PARTIAL`、3 个仍 `NOT_WIRED`（事实源：`METRIC_DICTIONARY[*].wiring`）。只有 `deletion_residual=0` 与 `touch_side_effects=0` 是硬验收；其它都是观察，不硬验收。
 
@@ -16,10 +16,10 @@
 
 | 文件 | 改动 |
 |---|---|
-| `src/telemetry/collector.mjs`（新） | `createTelemetryCollector({now?,maxEvents?})`：用 `validateMetricEvent` 逐条校验后入**有界内存环**；无 I/O、无网络、无 timer；`emitTelemetry` 吞掉异常，绝不影响业务结果。`summarizeTelemetry(events)` 只从事件推导 `summary`。`counts`/`summary` 是 lifetime（含 evicted），`events` 是窗口，`window.summary` 是窗口汇总。`emitTelemetry` 在生产者侧把非 slug join id 规范成 `h_<sha256前32hex>`（不丢样本、不泄露原文）。`TELEMETRY_SCHEMA='associative-memory-telemetry.v1'`，`TELEMETRY_WIRING='PARTIAL'`。 |
+| `src/telemetry/collector.mjs`（新） | `createTelemetryCollector({now?,maxEvents?})`：用 `validateMetricEvent` 逐条校验后入**有界内存环**；无 I/O、无网络、无 timer；`emitTelemetry` 吞掉异常，绝不影响业务结果。`summarizeTelemetry(events)` 只从事件推导 `summary`。`counts`/`summary` 是 lifetime（含 evicted），`events` 是窗口，`window.summary` 是窗口汇总。`emitTelemetry` 在生产者侧把非 slug join id 规范成 `h_<sha256前32hex>`（不丢样本、不泄露原文）。`TELEMETRY_SCHEMA='assoc-weave-telemetry.v1'`，`TELEMETRY_WIRING='PARTIAL'`。 |
 | `src/provider/handle.mjs` | 新增可选 `telemetry` 依赖；在真实路径发事件：`handle.write`（write gate/anchor/auto-open contradiction）、`projectForStep`（callback admitted/dropped）、`curiosity_touch`（touch_applied，读 before 状态）、`runDecay`（decay_transition）、encounter（noticed/outcome/sweep）、`contradictionCall`（open/close）。新增 gated 只读入口 **`handle.internal.metrics`** / `metricsSnapshot` / `telemetry.snapshot`；**必须显式 sessionId+context**（无参/错误 session/release 后 NOT_OWNER）；anchor pending 标 `pending_sensitive`。 |
 | `src/services/recall-service.mjs` | 接受 `opts.telemetry`；真实 `recall()` 后发 `recall_candidate`、`mode_route`（仅 request.turnId 存在时）；候选循环命中 DNM 时发 `dnm_filtered`。 |
-| `src/provider/associative-memory-provider.mjs` | 默认**按 descriptor.ownerId 建独立 in-memory collector**（owner 隔离），传入该 owner 的 recall bridge 与 `createHandle`；`opts.telemetry:null` 关闭，可传 factory `(ownerId)=>collector`。不改任何业务返回值。 |
+| `src/provider/assoc-weave-provider.mjs` | 默认**按 descriptor.ownerId 建独立 in-memory collector**（owner 隔离），传入该 owner 的 recall bridge 与 `createHandle`；`opts.telemetry:null` 关闭，可传 factory `(ownerId)=>collector`。不改任何业务返回值。 |
 | `src/telemetry/metrics.mjs` | 增加 `PARTIAL`/`NOT_WIRED` wiring 字段（16 个 PARTIAL）；事件名白名单加入 `callback_admitted`、`decay_transition`、`dnm_filtered`（共 39 个唯一名）。 |
 | `test/telemetry-wiring.test.mjs`（新，**8 tests**） | 真 Provider + in-memory Repository：collector 校验/环/evict-lifetime、长跑 600 条后 summary=603 / events=2；`handle.write` write gate pass/reject；per-owner 隔离（B 看不到 A 的 recordId/opKey）；`projectForStep` recall/mode/callback admitted+dropped/DNM filter；decay/touch/encounter/contradiction 事件与 summary；无参/错误 session/release 后 NOT_OWNER；**recall distinct set capped / encounter counters**；`record_understanding` → callback_said/hit；readouts（provenance/anchor/index）、forget_cleanup、tool_share。 |
 | `test/metrics-fixture.test.mjs` | wiring 断言改为 16 个 PARTIAL + 3 个 NOT_WIRED（17 tests，原分母 fixture 不变）。 |
@@ -46,7 +46,7 @@
 
 **第四轮 readouts（不是 event；无 id/正文；provider-wide 聚合，事件计数仍 per-owner）**：`readouts.provenanceCoverage`（non-forgotten records + evidence → provenanceCoverage）、`readouts.anchorStats`（anchor fields + anchor_reviewed audits → anchorStats）、`readouts.index`（indexer.metrics()；`index_lag`/`index_retry`）。`summary.deletionResidual` 来自 forget_cleanup 事件；`summary.callbacks.{said,evaluated,hits,awaiting,hitRate}` 来自 callback_said；`summary.toolShare` 来自 mode_route（尊重 selfInitiated/userRequested）。`callback_hit` = callback_said.hit `followed`（她自报，不是 post-output trace/user annotation，仍诊断）。
 
-**读入口**：`handle.internal.metrics({...scope})`（别名 `metricsSnapshot`、`telemetry.snapshot`）**必须显式 sessionId+context**，走 Session Gate + owner:desk + global-pause 检查；**不再沿用 maintenance 的无参 bound-session fallback**，无 sessionId / 错误 session / 释放后都 `ok:false, code:NOT_OWNER`。返回 **per-owner collector 的** `{ok,schema:'associative-memory-telemetry.v1',generatedAt,wiring:'PARTIAL',counters,counts,summary,summaryScope:'lifetime',window,events}` + 第四轮 `readouts`（provider-wide 计数、无 id/正文：`provenanceCoverage`、`anchorStats`、`index`）。无写入、无 HTTP／外网 exporter。
+**读入口**：`handle.internal.metrics({...scope})`（别名 `metricsSnapshot`、`telemetry.snapshot`）**必须显式 sessionId+context**，走 Session Gate + owner:desk + global-pause 检查；**不再沿用 maintenance 的无参 bound-session fallback**，无 sessionId / 错误 session / 释放后都 `ok:false, code:NOT_OWNER`。返回 **per-owner collector 的** `{ok,schema:'assoc-weave-telemetry.v1',generatedAt,wiring:'PARTIAL',counters,counts,summary,summaryScope:'lifetime',window,events}` + 第四轮 `readouts`（provider-wide 计数、无 id/正文：`provenanceCoverage`、`anchorStats`、`index`）。无写入、无 HTTP／外网 exporter。
 
 **summary 由增量聚合维护（与纯函数同口径，不再存全事件）**：`writeGate`、`recall.{candidates,distinctRecords}`、`modeRoutes`、`callbacks.{admitted,dropped,said,evaluated,hits,awaiting,hitRate}`、`touch.{applied,byAttestation,byVia,revives,byFromState,sampling}`、`decay`、`dnm.filtered`、`encounter.spark`、`contradictions.{opened,closed}`、`deletionResidual`、`toolShare`。**`counts`/`summary` 是 lifetime（含 evicted 事件）；`events` 是 maxEvents 窗口（唯一的事件副本）；`window.summary` 是窗口汇总。** 完整字段见字典 §5。
 
@@ -85,7 +85,7 @@
 ## 4. 上一轮 review 修正（保留）
 
 - ① 上一轮把「19/19 NOT_WIRED」写清；**本轮为部分接入**（16 个 PARTIAL / 3 个 NOT_WIRED，见 §2/§3）。`NOT_WIRED` 不是「已经全接」；`test/metrics-fixture.test.mjs` 只是口径 fixture，真实事件/readout 由 `test/telemetry-wiring.test.mjs` 证。
-- ② 50 次注入 fixture 不再是 clone 自比：`test/metrics-fixture.test.mjs` 用真 `createAssociativeMemoryProvider` + in-memory Repository 走 `handle.internal.projectForStep` ×50，真 repo 快照 `touchSideEffects=0`；另保留一个合成快照纯函数 diff 单测（明确不是验收）。既有 `test/touch-service.test.mjs:819-866` 仍绿。
+- ② 50 次注入 fixture 不再是 clone 自比：`test/metrics-fixture.test.mjs` 用真 `createAssocWeaveProvider` + in-memory Repository 走 `handle.internal.projectForStep` ×50，真 repo 快照 `touchSideEffects=0`；另保留一个合成快照纯函数 diff 单测（明确不是验收）。既有 `test/touch-service.test.mjs:819-866` 仍绿。
 - ③ `validateMetricEvent` 已加枚举闭集白名单、`metric` 白名单、ASCII id slug（拒绝中文/空白/超长）、布尔/hex 校验、至少一个 join id/sampleId；bug-hunt BH-M2R2-06 已修并转绿。
 - ④ X-01：此前独立 review 把 `x-audit-closure-report.md` 的 CLOSED 打回；x-audit-closure 组先改判 PARTIAL，**21:15 又补 `handle.update` pin/unpin 与 safety notice/ack/revoke、3 测并改判 CLOSED**（见该报告头；本卡未改它）。任务母表快照仍 `[~]`，由 lead 复核回填。
 

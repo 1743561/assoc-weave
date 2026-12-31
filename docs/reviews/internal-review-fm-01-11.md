@@ -1,6 +1,6 @@
-# associative-memory 内部审查问题清单
+# assoc-weave 内部审查问题清单
 
-**审查版本：** [`1743561/associative-memory` · `d9a28907eba4d227392f49f8a28001043c014ed5`][commit]  
+**审查版本：** [`1743561/assoc-weave` · `d9a28907eba4d227392f49f8a28001043c014ed5`][commit]  
 **核查环境：** Windows、Node.js `v24.22.2`、npm 发布的 `@ssamurias/dsh-fish@1.3.5`。使用临时目录、合成记录及隔离数据库；未安装到真实 DSH profile，未读取真实记忆库，未改插件源码。
 
 **结论：11 项问题，其中 P1 5 项、P2 6 项。** 最优先修迁移错误回执和目标端回滚，其次修新事件同步、自动注入的隐私判断和敏感草稿清理。标准测试重新跑过 **787 通过、0 失败、0 跳过**；下列专项核查覆盖的是标准测试没有验到的默认打包配置、失败回执、非空目标库及控制面行为。
@@ -36,7 +36,7 @@
 
 ### FM-02｜目标激活会覆盖原库，并删除数据库内迁移备份 — 已复现
 
-- **证据：** [目标端备份][transfer-backup]保存的是**传入快照**，没有先保存目标原状态。没有备份目录时，备份写入 `am_meta`；[激活][transfer-restore]调用 `clearCanonicalTables(..., { keepTransferMeta: false })` 后才恢复传入数据，目标原记录和 `transfer.backup.*` 都被清掉。激活还删除暂存快照；[本地回滚][transfer-rollback]仍尝试从日志指向的备份位置读数据。
+- **证据：** [目标端备份][transfer-backup]保存的是**传入快照**，没有先保存目标原状态。没有备份目录时，备份写入 `aw_meta`；[激活][transfer-restore]调用 `clearCanonicalTables(..., { keepTransferMeta: false })` 后才恢复传入数据，目标原记录和 `transfer.backup.*` 都被清掉。激活还删除暂存快照；[本地回滚][transfer-rollback]仍尝试从日志指向的备份位置读数据。
 - **实测：** 目标初始有 1 条合成记录。`backup → stage → activate` 均成功，原目标记录消失，只剩 1 条传入记录；`transfer.backup.*` 从 1 条变 0 条。再调用 provider 本地回滚，返回 `UNAVAILABLE: verified backup snapshot is missing; rollback blocked`。
 - **影响：** 非空目标库可被覆盖且无法用这条回滚链恢复。上游如果另有源端备份，可能恢复传入数据，但该备份不等于被覆盖的目标原库。
 - **修复及验收：** 默认拒绝覆盖非空目标，或在确认覆盖前分别持久化「目标原库」与「传入快照」，将恢复材料与激活时重建的业务表隔离。用非空目标、无外部备份目录、激活后重启的组合验证确实能恢复原目标状态。
@@ -55,7 +55,7 @@
 
 ### FM-05｜敏感草稿超过 24 小时仍留在 SQLite — 已复现
 
-- **证据：** [敏感卡暂存][card-store]把完整 `writeRequest` 和预览写入 `am_meta`，默认 TTL 为 24 小时。卡服务的[读卡、列卡和清扫][card-sweep]会处理超时；provider 的[常规维护批次][maintenance]只调用衰减、Encounter、矛盾处理，未调用敏感卡清扫。
+- **证据：** [敏感卡暂存][card-store]把完整 `writeRequest` 和预览写入 `aw_meta`，默认 TTL 为 24 小时。卡服务的[读卡、列卡和清扫][card-sweep]会处理超时；provider 的[常规维护批次][maintenance]只调用衰减、Encounter、矛盾处理，未调用敏感卡清扫。
 - **实测：** `2026-12-30 12:00 UTC` 暂存合成卡，到期 `2026-12-31 12:00 UTC`。把时钟移至 `2027-01-03 12:00 UTC`，强制运行维护，结果为成功，但原始库中卡仍是 `pending`，`writeRequest` 仍在；打开设置视图后才转 `expired` 并清掉草稿。
 - **影响：** 24 小时是卡的逻辑有效期，不是草稿在盘上的保留上限。长期不打开设置页、不读取这张卡时，正文会继续保留。
 - **修复及验收：** 在已存在的启动恢复或低频维护路径接上可观测的过期清扫，不让清理依赖打开设置页。用文件库测：关闭并过期后重启，即使没有打开设置页，也应在约定时限内清掉草稿。
@@ -76,8 +76,8 @@
 
 ### FM-08｜重复“遗忘”把仍存在的残留报成 `0` — 已复现
 
-- **证据：** [`deleteInner()`][control-forget]第一次保留清除前的正文作为查找依据；使用新操作键再次删除已遗忘记录时，`gist/herWords` 已空。此时 [`measureDeletionResidual()`][residual-scan]会跳过回执、审计和 `am_meta` 的正文扫描，但仍返回数值。
-- **实测：** 在隔离库预置一份合成正文残留。首次删除返回 `ok: true, deletion_residual: 1`；新操作键重试返回 `ok: true, deletion_residual: 0`；向诊断显式提供相同合成文本复查，仍返回 `residual: 1`，残留仍在 `am_meta`。
+- **证据：** [`deleteInner()`][control-forget]第一次保留清除前的正文作为查找依据；使用新操作键再次删除已遗忘记录时，`gist/herWords` 已空。此时 [`measureDeletionResidual()`][residual-scan]会跳过回执、审计和 `aw_meta` 的正文扫描，但仍返回数值。
+- **实测：** 在隔离库预置一份合成正文残留。首次删除返回 `ok: true, deletion_residual: 1`；新操作键重试返回 `ok: true, deletion_residual: 0`；向诊断显式提供相同合成文本复查，仍返回 `residual: 1`，残留仍在 `aw_meta`。
 - **修复及验收：** 区分「完整扫描为零」「缺少依据，只做了结构检查」；保留可用于定位的非正文标识或残留处置状态。用首次删除、同键重放、新键复查、进程重启四条路径验收，不能把未扫描显示成已清干净。
 
 ### FM-09｜插件关闭时没有释放它自己打开的 SQLite — 已复现
@@ -107,35 +107,35 @@
 
 **建议修复顺序：** `FM-01/02` 保住迁移和恢复 → `FM-03/04/05` 避免同步漏记和隐私控制落空 → `FM-06/07/08` 补齐用户能操作、结果可验证的控制面 → `FM-09/10/11` 处理长期运行。
 
-[commit]: https://github.com/1743561/associative-memory/commit/d9a28907eba4d227392f49f8a28001043c014ed5
-[plugin]: https://github.com/1743561/associative-memory/blob/d9a28907eba4d227392f49f8a28001043c014ed5/harness/dsh-plugin-associative-memory/index.mjs#L25-L54
-[provider-transfer]: https://github.com/1743561/associative-memory/blob/d9a28907eba4d227392f49f8a28001043c014ed5/src/provider/associative-memory-provider.mjs#L647-L669
-[provider-close]: https://github.com/1743561/associative-memory/blob/d9a28907eba4d227392f49f8a28001043c014ed5/src/provider/associative-memory-provider.mjs#L695-L746
-[provider-handles]: https://github.com/1743561/associative-memory/blob/d9a28907eba4d227392f49f8a28001043c014ed5/src/provider/associative-memory-provider.mjs#L442-L500
-[transfer-backup]: https://github.com/1743561/associative-memory/blob/d9a28907eba4d227392f49f8a28001043c014ed5/src/services/transfer-service.mjs#L1120-L1179
-[transfer-restore]: https://github.com/1743561/associative-memory/blob/d9a28907eba4d227392f49f8a28001043c014ed5/src/services/transfer-service.mjs#L1350-L1398
-[transfer-rollback]: https://github.com/1743561/associative-memory/blob/d9a28907eba4d227392f49f8a28001043c014ed5/src/services/transfer-service.mjs#L1480-L1507
-[transfer-test]: https://github.com/1743561/associative-memory/blob/d9a28907eba4d227392f49f8a28001043c014ed5/test/transfer-service.test.mjs#L82-L107
-[handle-transfer]: https://github.com/1743561/associative-memory/blob/d9a28907eba4d227392f49f8a28001043c014ed5/src/provider/handle.mjs#L2914-L2933
-[handle-ingest]: https://github.com/1743561/associative-memory/blob/d9a28907eba4d227392f49f8a28001043c014ed5/src/provider/handle.mjs#L2673-L2693
-[handle-dispose]: https://github.com/1743561/associative-memory/blob/d9a28907eba4d227392f49f8a28001043c014ed5/src/provider/handle.mjs#L2960-L2973
+[commit]: https://github.com/1743561/assoc-weave/commit/d9a28907eba4d227392f49f8a28001043c014ed5
+[plugin]: https://github.com/1743561/assoc-weave/blob/d9a28907eba4d227392f49f8a28001043c014ed5/harness/dsh-plugin-assoc-weave/index.mjs#L25-L54
+[provider-transfer]: https://github.com/1743561/assoc-weave/blob/d9a28907eba4d227392f49f8a28001043c014ed5/src/provider/assoc-weave-provider.mjs#L647-L669
+[provider-close]: https://github.com/1743561/assoc-weave/blob/d9a28907eba4d227392f49f8a28001043c014ed5/src/provider/assoc-weave-provider.mjs#L695-L746
+[provider-handles]: https://github.com/1743561/assoc-weave/blob/d9a28907eba4d227392f49f8a28001043c014ed5/src/provider/assoc-weave-provider.mjs#L442-L500
+[transfer-backup]: https://github.com/1743561/assoc-weave/blob/d9a28907eba4d227392f49f8a28001043c014ed5/src/services/transfer-service.mjs#L1120-L1179
+[transfer-restore]: https://github.com/1743561/assoc-weave/blob/d9a28907eba4d227392f49f8a28001043c014ed5/src/services/transfer-service.mjs#L1350-L1398
+[transfer-rollback]: https://github.com/1743561/assoc-weave/blob/d9a28907eba4d227392f49f8a28001043c014ed5/src/services/transfer-service.mjs#L1480-L1507
+[transfer-test]: https://github.com/1743561/assoc-weave/blob/d9a28907eba4d227392f49f8a28001043c014ed5/test/transfer-service.test.mjs#L82-L107
+[handle-transfer]: https://github.com/1743561/assoc-weave/blob/d9a28907eba4d227392f49f8a28001043c014ed5/src/provider/handle.mjs#L2914-L2933
+[handle-ingest]: https://github.com/1743561/assoc-weave/blob/d9a28907eba4d227392f49f8a28001043c014ed5/src/provider/handle.mjs#L2673-L2693
+[handle-dispose]: https://github.com/1743561/assoc-weave/blob/d9a28907eba4d227392f49f8a28001043c014ed5/src/provider/handle.mjs#L2960-L2973
 [upstream-tx]: https://cdn.jsdelivr.net/npm/@ssamurias/dsh-fish@1.3.5/lib/memory-transaction.js
 [upstream-provider]: https://cdn.jsdelivr.net/npm/@ssamurias/dsh-fish@1.3.5/lib/memory-provider.js
-[host-projection]: https://github.com/1743561/associative-memory/blob/d9a28907eba4d227392f49f8a28001043c014ed5/src/plugin/host-bridge.mjs#L248-L301
-[shared-fallback]: https://github.com/1743561/associative-memory/blob/d9a28907eba4d227392f49f8a28001043c014ed5/src/services/shared-policy.mjs#L149-L188
-[card-store]: https://github.com/1743561/associative-memory/blob/d9a28907eba4d227392f49f8a28001043c014ed5/src/services/sensitive-card.mjs#L920-L947
-[card-sweep]: https://github.com/1743561/associative-memory/blob/d9a28907eba4d227392f49f8a28001043c014ed5/src/services/sensitive-card.mjs#L1259-L1352
-[maintenance]: https://github.com/1743561/associative-memory/blob/d9a28907eba4d227392f49f8a28001043c014ed5/src/provider/handle.mjs#L1508-L1538
-[control-page]: https://github.com/1743561/associative-memory/blob/d9a28907eba4d227392f49f8a28001043c014ed5/src/services/control-service.mjs#L525-L582
-[settings-view]: https://github.com/1743561/associative-memory/blob/d9a28907eba4d227392f49f8a28001043c014ed5/src/services/settings-service.mjs#L1108-L1179
-[settings-cards]: https://github.com/1743561/associative-memory/blob/d9a28907eba4d227392f49f8a28001043c014ed5/src/services/settings-service.mjs#L1252-L1257
-[settings-memory-ui]: https://github.com/1743561/associative-memory/blob/d9a28907eba4d227392f49f8a28001043c014ed5/src/ui/settings-page.mjs#L238-L265
-[standalone-actions]: https://github.com/1743561/associative-memory/blob/d9a28907eba4d227392f49f8a28001043c014ed5/src/ui/settings-server.mjs#L331-L450
-[dsh-actions]: https://github.com/1743561/associative-memory/blob/d9a28907eba4d227392f49f8a28001043c014ed5/src/plugin/settings-ui-bridge.mjs#L184-L293
-[control-forget]: https://github.com/1743561/associative-memory/blob/d9a28907eba4d227392f49f8a28001043c014ed5/src/services/control-service.mjs#L876-L949
-[residual-scan]: https://github.com/1743561/associative-memory/blob/d9a28907eba4d227392f49f8a28001043c014ed5/src/services/cleanup-service.mjs#L527-L583
-[recall-status]: https://github.com/1743561/associative-memory/blob/d9a28907eba4d227392f49f8a28001043c014ed5/src/services/recall-service.mjs#L587-L631
-[index-analyze]: https://github.com/1743561/associative-memory/blob/d9a28907eba4d227392f49f8a28001043c014ed5/src/indexer/indexer.mjs#L428-L487
-[projection-metrics]: https://github.com/1743561/associative-memory/blob/d9a28907eba4d227392f49f8a28001043c014ed5/src/provider/handle.mjs#L294-L336
-[cleanup-boundary]: https://github.com/1743561/associative-memory/blob/d9a28907eba4d227392f49f8a28001043c014ed5/design/m2-03-cleanup-report.md#L223-L238
-[inquiry-transport]: https://github.com/1743561/associative-memory/blob/d9a28907eba4d227392f49f8a28001043c014ed5/src/services/inquiry-service.mjs#L946-L989
+[host-projection]: https://github.com/1743561/assoc-weave/blob/d9a28907eba4d227392f49f8a28001043c014ed5/src/plugin/host-bridge.mjs#L248-L301
+[shared-fallback]: https://github.com/1743561/assoc-weave/blob/d9a28907eba4d227392f49f8a28001043c014ed5/src/services/shared-policy.mjs#L149-L188
+[card-store]: https://github.com/1743561/assoc-weave/blob/d9a28907eba4d227392f49f8a28001043c014ed5/src/services/sensitive-card.mjs#L920-L947
+[card-sweep]: https://github.com/1743561/assoc-weave/blob/d9a28907eba4d227392f49f8a28001043c014ed5/src/services/sensitive-card.mjs#L1259-L1352
+[maintenance]: https://github.com/1743561/assoc-weave/blob/d9a28907eba4d227392f49f8a28001043c014ed5/src/provider/handle.mjs#L1508-L1538
+[control-page]: https://github.com/1743561/assoc-weave/blob/d9a28907eba4d227392f49f8a28001043c014ed5/src/services/control-service.mjs#L525-L582
+[settings-view]: https://github.com/1743561/assoc-weave/blob/d9a28907eba4d227392f49f8a28001043c014ed5/src/services/settings-service.mjs#L1108-L1179
+[settings-cards]: https://github.com/1743561/assoc-weave/blob/d9a28907eba4d227392f49f8a28001043c014ed5/src/services/settings-service.mjs#L1252-L1257
+[settings-memory-ui]: https://github.com/1743561/assoc-weave/blob/d9a28907eba4d227392f49f8a28001043c014ed5/src/ui/settings-page.mjs#L238-L265
+[standalone-actions]: https://github.com/1743561/assoc-weave/blob/d9a28907eba4d227392f49f8a28001043c014ed5/src/ui/settings-server.mjs#L331-L450
+[dsh-actions]: https://github.com/1743561/assoc-weave/blob/d9a28907eba4d227392f49f8a28001043c014ed5/src/plugin/settings-ui-bridge.mjs#L184-L293
+[control-forget]: https://github.com/1743561/assoc-weave/blob/d9a28907eba4d227392f49f8a28001043c014ed5/src/services/control-service.mjs#L876-L949
+[residual-scan]: https://github.com/1743561/assoc-weave/blob/d9a28907eba4d227392f49f8a28001043c014ed5/src/services/cleanup-service.mjs#L527-L583
+[recall-status]: https://github.com/1743561/assoc-weave/blob/d9a28907eba4d227392f49f8a28001043c014ed5/src/services/recall-service.mjs#L587-L631
+[index-analyze]: https://github.com/1743561/assoc-weave/blob/d9a28907eba4d227392f49f8a28001043c014ed5/src/indexer/indexer.mjs#L428-L487
+[projection-metrics]: https://github.com/1743561/assoc-weave/blob/d9a28907eba4d227392f49f8a28001043c014ed5/src/provider/handle.mjs#L294-L336
+[cleanup-boundary]: https://github.com/1743561/assoc-weave/blob/d9a28907eba4d227392f49f8a28001043c014ed5/design/m2-03-cleanup-report.md#L223-L238
+[inquiry-transport]: https://github.com/1743561/assoc-weave/blob/d9a28907eba4d227392f49f8a28001043c014ed5/src/services/inquiry-service.mjs#L946-L989

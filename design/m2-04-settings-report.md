@@ -2,7 +2,7 @@
 
 - 日期：2026-12-27（Asia/Shanghai）
 - 执行：m1-control-lead
-- 任务原文（`design/associative-memory-tasks-v1.0.md` M2-04）：主人界面：连接状态、记忆清单、
+- 任务原文（`design/assoc-weave-tasks-v1.0.md` M2-04）：主人界面：连接状态、记忆清单、
   暂停、删除／撤回、why remembered、DoNotMention 管理、全局暂停、anchor review 队列、
   审计记录、导出、断开；显示数据路径与 shared 限制；可访问与最小权限测试；不能伪造
   curious／touch。
@@ -18,7 +18,7 @@
 | `src/services/settings-service.mjs`（新） | M2-04 owner settings/audit 服务：`getViewModel` 等只读视图、anchor reviewAt 队列 + 复核、审计筛选、owner 导出、断开请求；全部 owner-only，复用 Session Gate authorize |
 | `test/settings-service.test.mjs`（新） | 10 条真 provider 集成测试（8 条验收 + 2 条 bug-hunt 回归；含真 Repository、fake fish service/descriptor、contract gate） |
 | `design/m2-04-settings-report.md`（新） | 本报告 |
-| `src/provider/associative-memory-provider.mjs`（改） | import settings service；每个 handle 用本 handle 的 gate 建 `settingsService`；`dataPath` 视图来源；传入 `createHandle` |
+| `src/provider/assoc-weave-provider.mjs`（改） | import settings service；每个 handle 用本 handle 的 gate 建 `settingsService`；`dataPath` 视图来源；传入 `createHandle` |
 | `src/provider/handle.mjs`（改） | `createHandle` 增加可选 `settingsService`；`handle.internal.settings`（非枚举、非 fish 契约） |
 | `README.md`（改） | 顶部 M2-04 小节、bug-hunt 修复、模块/挂接点与最新测试数 |
 
@@ -63,7 +63,7 @@ isEnabled?, now?, newId?, policyVersion?, providerId?, dataPath?, dataPathSource
 
 | 方法 | 结果 |
 |---|---|
-| `getViewModel(req)` / `viewModel` / `getSettingsView` / `settingsView` | 平铺 view-model（不是 `{value}` 信封）；`ok:true` 时字段：`schema='associative-memory-settings-view.v1'`, `generatedAt`, `now`, `connection`, `data`, `shared`, `counts`, `memory`, `anchorReview`, `doNotMention`, `audit`, `export`, `disconnect`, `capabilities`, `limitations`, `navigation`；纯 JSON（可 `JSON.stringify`）。**50 次调用不改 records/audits/meta/touches** |
+| `getViewModel(req)` / `viewModel` / `getSettingsView` / `settingsView` | 平铺 view-model（不是 `{value}` 信封）；`ok:true` 时字段：`schema='assoc-weave-settings-view.v1'`, `generatedAt`, `now`, `connection`, `data`, `shared`, `counts`, `memory`, `anchorReview`, `doNotMention`, `audit`, `export`, `disconnect`, `capabilities`, `limitations`, `navigation`；纯 JSON（可 `JSON.stringify`）。**50 次调用不改 records/audits/meta/touches** |
 | `getOverview(req)` / `overview` | 连接 + 数据路径 + shared + counts + capabilities/limitations（轻量） |
 | `connectionStatus(req)` / `getConnection` | `{ok, connection, data, shared, globalPaused}` |
 | `list / search / get / whyRemembered` | 委托 control（owner 同一 gate 再验）；已删记录 read/get/why 均不可见 |
@@ -87,7 +87,7 @@ pendingSensitiveCards, audits}`（records 不含 forgotten/tombstoned）。
 可传 `recordLimit` / `limit`）。
 `doNotMention`: `{doNotMentions, total}`；`audit`: `{audits,total,count,summary,limit,offset,descending}`
 （默认 view 取最新 20 条）。
-`export`: `{available, format:'associative-memory-export.v1', defaultRedacted:true, note}`。
+`export`: `{available, format:'assoc-weave-export.v1', defaultRedacted:true, note}`。
 `disconnect`: `{supported, requiresOwnerConfirmation:true, connected, note}`。
 `navigation`: `[{id,label}]` 9 个区（connection/data/shared/memory/doNotMention/anchorReview/
 audit/export/disconnect）；`capabilities`: 21 项能力名；`limitations`: 5 条限制文案。
@@ -123,10 +123,10 @@ audit/export/disconnect）；`capabilities`: 21 项能力名；`limitations`: 5 
 （`decision` 可省；带 `reviewAt` 时默认 `renew`）。
 - `decision:'renew'`：要求 `reviewAt` 合法且**严格晚于** `now`；只 `updateRecord
   {reviewAt, updatedAt}`（同一 reviewAt → `changed:false` 无审计）；写一条
-  `am_audit.action='anchor_reviewed'`, `actor='owner'`, `objectType='am_record'`,
+  `aw_audit.action='anchor_reviewed'`, `actor='owner'`, `objectType='aw_record'`,
   `objectId=recordId`, before/after sha256, `note='decision=renew;anchorKind=…'`。
   复核后该 anchor 离开 due 队列。**不改** state / confidence / curiosityState /
-  lastTouchedAt / touchCount / touchKinds；不写 am_touch。
+  lastTouchedAt / touchCount / touchKinds；不写 aw_touch。
 - `decision:'retract'` / `'release'` → 委托 control.retractRecord（`record_retracted` 审计，
   保留来源链，不写 tombstone）；`decision:'delete'` / `'forget'` → 委托
   control.deleteRecord（M2-03 清正文 + tombstone + `record_forgotten`）。
@@ -151,7 +151,7 @@ audit/export/disconnect）；`capabilities`: 21 项能力名；`limitations`: 5 
 
 `exportData(req)` / `export(req)` / `exportRecords(req)` 直接委托
 `cleanupService.exportData(req)`（owner 授权由 settings 与 cleanup 各自重验），并在成功后
-写一条 `am_audit.action='settings_exported'`, `actor='owner'`, `objectType='export'`,
+写一条 `aw_audit.action='settings_exported'`, `actor='owner'`, `objectType='export'`,
 `beforeHash=null`, `afterHash=sha256({format, exportedAt, redacted, count, counts})`,
 `note='records=N;redacted=…;omittedForgotten=…;omittedDoNotMention=…'`（无正文）。
 `exportJson(req)` 返回同一导出 payload 的 `json` 字符串（仍带 `records` 供调用）；一次
@@ -164,7 +164,7 @@ export 只写一条审计。
   （scope/expiry/revoke，含 term/record）与 forgotten/tombstoned 记录；
   `recordIds` 指向 forgotten 也返回空。
 - `counts`: `records, omittedForgotten, omittedDoNotMention, omittedScope`。
-- **不导出** tombstone / audit 行本身（保持库内）；**不把** `am_audit`/未知字段带出。
+- **不导出** tombstone / audit 行本身（保持库内）；**不把** `aw_audit`/未知字段带出。
   transfer 快照的 tombstone 与未知字段保真属 M2-02，不在本导出里。
 - non-owner → NOT_OWNER（不写 export 审计、不返回 records）。
 
@@ -174,7 +174,7 @@ export 只写一条审计。
 owner-only；`requestDisconnect` 进入 `executeOperation`（method
 `settings_disconnect_request`）。在事务内调用
 `descriptor.requestConnection({enabled:false})`，只拿到 fish 的 pending 请求
-（`{ok:true, pending:true, requestId}`）并写一条 `am_audit.action='disconnect_requested'`,
+（`{ok:true, pending:true, requestId}`）并写一条 `aw_audit.action='disconnect_requested'`,
 `objectType='connection'`, `objectId=descriptor.ownerId`, before/after sha256,
 `note='enabled=false;pending=…'`；**不调用** `descriptor.setEnabled`，不自行改 enabled。
 若 descriptor 没有 requestConnection / 返回 `{ok:false}` / 抛错 → UNAVAILABLE/INVALID，
@@ -189,7 +189,7 @@ export/disconnect/写动作）均 NOT_OWNER 且不返回数据；`handle.status(
 
 ## 8. 全局暂停语义
 
-- 全局暂停 flag 仍为 `am_meta['control.global_paused']`（`'1'/'0'`），由 control 写；
+- 全局暂停 flag 仍为 `aw_meta['control.global_paused']`（`'1'/'0'`），由 control 写；
   settings 的 `connection.globallyPaused` 读它，`automaticEnabled:false`。
 - 自动 recall/read/write 被 control-flags 阻断；settings 的 owner 读/治理动作是控制面，
   **仍可用**（view/list/audit/anchor/export/disconnect 均测试）；`counts` 不受影响。
@@ -197,8 +197,8 @@ export/disconnect/写动作）均 NOT_OWNER 且不返回数据；`handle.status(
 
 ## 9. 验收 ↔ 测试（`test/settings-service.test.mjs`，8 条验收 + §12 的 2 条回归 = 10 条）
 
-真 in-memory `Repository` + 真 `createAssociativeMemoryProvider` + 真 contract
-`createFakeAssociativeMemoryService`（contract-gated，和其他 contract 测试同规则）。
+真 in-memory `Repository` + 真 `createAssocWeaveProvider` + 真 contract
+`createFakeAssocWeaveService`（contract-gated，和其他 contract 测试同规则）。
 
 | 验收 | 测试 |
 |---|---|
@@ -316,7 +316,7 @@ bug hunter round1 抓到 3 条本组相关，已修 + 加回归（`test/settings
   按 skill 指示停止，没有绕过，也没有手改真实 profile。
   **后来改用隔离 DSH_HOME 的 `--profile web` + DSH 自带 CLI `dsh plugin --profile web add`
   成功装入了最小探针（见 §15）——不碰真实 profile，不需要 owner 批准。**
-- 另一条更本质：本沙盒的 `createAssociativeMemoryProvider()` 只在测试／本地脚本里生成 handle；
+- 另一条更本质：本沙盒的 `createAssocWeaveProvider()` 只在测试／本地脚本里生成 handle；
   真实 DSH host 没有注册 fishMemory provider（M0 gate 未过，默认 native），没有
   owner:desk ledger 绑定，也没有 `handle.internal.settings` 可供 DSH settings slot 调用。
   即使硬装 bundle，也只能是空壳或伪造 ledger —— 不做。
@@ -330,8 +330,8 @@ bug hunter round1 抓到 3 条本组相关，已修 + 加回归（`test/settings
 | 文件 | 内容 |
 |---|---|
 | `src/ui/settings-page.mjs`（新） | `renderSettingsPage({token})` → 自包含 HTML（CSS + 内联 JS，无外部资源）。页面：连接/数据路径/shared 限制、记忆清单（暂停/恢复/为什么记得/撤回/删除）、DoNotMention 添加/撤销、全局暂停/恢复、anchor 复核队列（续期/撤回）、审计筛选、导出、断开请求/本地确认、最近结果 JSON |
-| `src/ui/settings-server.mjs`（新） | `createSettingsUiServer({ repository|databasePath, now?, newId?, token?, host?='127.0.0.1', allowNonLoopback?, port?, ownerId?, sessionId?, dataPath?, seedDemo?, enabled? })` → `{ baseUrl, urlWithToken, token, port, host, server, repository, provider, service, descriptor, handle, settings, sessionId, context, owner, close() }`。真 `Repository` + 真 `createAssociativeMemoryProvider` + contract fake fish service（owner:desk ledger seam）+ `handle.internal.settings`。Node 内置 `node:http`，默认只绑 127.0.0.1；任何非 loopback host（含 0.0.0.0）需显式 `allowNonLoopback:true`，否则抛错，不静默放开 |
-| `scripts/m2-04-settings-server.mjs`（新） | CLI：`$env:M2_04_SETTINGS_TOKEN='<your token>'; node scripts/m2-04-settings-server.mjs [--port N] [--db path] [--host H] [--allow-non-loopback] [--no-seed] [--memory]`。token 只能由调用方经 env 或 `--token` 传入；**CLI 不生成、不打印、不写 token**（只打印 base URL）。默认 DB `associative-memory/.settings-ui/associative-memory-settings-ui.sqlite`；默认 0 端口（临时端口）；首次空库 `seedDemo`：1 条 curiosity + 1 条 anchor（reviewAt 改为过去 → 队列有 1 条 due） |
+| `src/ui/settings-server.mjs`（新） | `createSettingsUiServer({ repository|databasePath, now?, newId?, token?, host?='127.0.0.1', allowNonLoopback?, port?, ownerId?, sessionId?, dataPath?, seedDemo?, enabled? })` → `{ baseUrl, urlWithToken, token, port, host, server, repository, provider, service, descriptor, handle, settings, sessionId, context, owner, close() }`。真 `Repository` + 真 `createAssocWeaveProvider` + contract fake fish service（owner:desk ledger seam）+ `handle.internal.settings`。Node 内置 `node:http`，默认只绑 127.0.0.1；任何非 loopback host（含 0.0.0.0）需显式 `allowNonLoopback:true`，否则抛错，不静默放开 |
+| `scripts/m2-04-settings-server.mjs`（新） | CLI：`$env:M2_04_SETTINGS_TOKEN='<your token>'; node scripts/m2-04-settings-server.mjs [--port N] [--db path] [--host H] [--allow-non-loopback] [--no-seed] [--memory]`。token 只能由调用方经 env 或 `--token` 传入；**CLI 不生成、不打印、不写 token**（只打印 base URL）。默认 DB `assoc-weave/.settings-ui/assoc-weave-settings-ui.sqlite`；默认 0 端口（临时端口）；首次空库 `seedDemo`：1 条 curiosity + 1 条 anchor（reviewAt 改为过去 → 队列有 1 条 due） |
 | `test/settings-ui.test.mjs`（新） | 5 tests（4 条本组 + 1 条并行 lane safety notices）：token/page/API、全套 HTTP 操作流、权限/spoof/release/paused fail-closed、host opt-in + close 后无监听 + no-leak（真 server/fetch） |
 | `package.json`（改） | 加 `"ui:settings": "node scripts/m2-04-settings-server.mjs"` |
 | `design/m2-04-settings-report.md` / `README.md` | 本节、数字与入口 |
@@ -339,7 +339,7 @@ bug hunter round1 抓到 3 条本组相关，已修 + 加回归（`test/settings
 **入口（真实可访问）**：
 
 ```powershell
-cd associative-memory
+cd assoc-weave
 $env:M2_04_SETTINGS_TOKEN = '<your owner token>'   # 自选/随机；不要写进文件或日志
 npm run ui:settings -- --port 64321
 # 只打印 base URL（不含 token）；浏览器打开 <base>/?token=<your token>
@@ -347,7 +347,7 @@ npm run ui:settings -- --port 64321
 
 本轮曾在 64321 启动并实测（实例现已停止）：`GET /?token=...` → 200 / HTML 19.6KB；
 `GET /api/view`（X-Settings-Token）→ 200 / ok:true / records=2 / anchorReview.dueCount=1 /
-connected=true；无 token → 403。默认 DB 在 `.settings-ui/associative-memory-settings-ui.sqlite`。
+connected=true；无 token → 403。默认 DB 在 `.settings-ui/assoc-weave-settings-ui.sqlite`。
 页面只读／写它自己的隔离沙盒 DB，不碰真实 fish 数据。
 
 ### 13.3 HTTP 接口（本页）
@@ -434,7 +434,7 @@ connected=true；无 token → 403。默认 DB 在 `.settings-ui/associative-mem
    - `scripts/m2-04-settings-server.mjs` 现在**必须**由调用方通过 `M2_04_SETTINGS_TOKEN`
      或 `--token` 提供 token；CLI **不再生成、打印或写 token**，只打印不含 token 的
      base URL（提示自行拼 `?token=<your token>`）。demo 文档也不再有可运行的真实 URL。
-   - 旧 `.settings-ui/associative-memory-settings-ui.sqlite(+wal/shm)` 已删除；64321 已无监听
+   - 旧 `.settings-ui/assoc-weave-settings-ui.sqlite(+wal/shm)` 已删除；64321 已无监听
      （`Get-NetTCPConnection` 空，`Test-NetConnection` false，且 `Get-Process node` 为空）。
      旧的 64321 后台 job 已不存在。
    - server 的 `urlWithToken` 仍只作为 `createSettingsUiServer()` 的**内存返回值**（测试用），
@@ -473,7 +473,7 @@ connected=true；无 token → 403。默认 DB 在 `.settings-ui/associative-mem
   `window.__ModuleLoader__.load({id, factory(require){ ... return {inject:['slots'],
   apply(ctx){ ctx.slots.inject('settings.section', () => ctx.slots.register({
   name:'settings.section', id:'m2-04-settings-slot-probe', order:900,
-  label:'Associative Memory M2-04'}, ProbeSection)); }} }})`。
+  label:'AssocWeave M2-04'}, ProbeSection)); }} }})`。
 - **隔离安装成功（未动真实 profile）**：在 `.isolated/ui-probe/dsh-home` 的 `web` profile
   用 DSH CLI `dsh plugin --profile web add <abs .isolated/m2-04-settings-bundle>`
   （Electron-as-node，环境 `DSH_HOME=.isolated/ui-probe/dsh-home`、`HOME/USERPROFILE=
@@ -507,7 +507,7 @@ connected=true；无 token → 403。默认 DB 在 `.settings-ui/associative-mem
 ### 15.2 最小可复现命令（全在 .isolated，不动真 profile）
 
 ```powershell
-$iso = '<workspace>\associative-memory\.isolated\ui-probe'
+$iso = '<workspace>\assoc-weave\.isolated\ui-probe'
 $env:DSH_HOME = "$iso\dsh-home"
 $env:HOME = "$iso\home"; $env:USERPROFILE = "$iso\home"
 $env:DSH_TELEMETRY_DISABLED = '1'; $env:ELECTRON_RUN_AS_NODE = '1'
@@ -546,18 +546,18 @@ node .\.isolated\verify-client-slot.mjs
 
 ### 16.1 已接入：不是静态 probe，走现有 `handle.internal.settings`
 
-`dsh-plugin-associative-memory`（真实 desktop profile 已 `link:` 到的那个包）扩成 Host + Client bundle：
+`dsh-plugin-assoc-weave`（真实 desktop profile 已 `link:` 到的那个包）扩成 Host + Client bundle：
 
 - `package.json`：加 `dsh.client {platform:'web', immediately:true, inject:[settings, settings-general]}` 与
   `./client`、`./locale/*.json` exports；`client.js` 新增；
   `locale/{en,zh}.json` 添加 bundle 元数据。
-- `client.js`：`window.__ModuleLoader__.load({id:'dsh-plugin-associative-memory', ...})` → `ctx.slots.inject['settings.section']`
-  注册 `{name:'settings.section', id:'associative-memory-m2-04', order:25, label:'Associative Memory 设置与审计'}`，
-  渲染一个同源 iframe：`/associative-memory-ui/frame`；用 `document.baseURI` 解析子路径部署。
+- `client.js`：`window.__ModuleLoader__.load({id:'dsh-plugin-assoc-weave', ...})` → `ctx.slots.inject['settings.section']`
+  注册 `{name:'settings.section', id:'assoc-weave-m2-04', order:25, label:'AssocWeave 设置与审计'}`，
+  渲染一个同源 iframe：`/assoc-weave-ui/frame`；用 `document.baseURI` 解析子路径部署。
 - 新 Host bridge `src/plugin/settings-ui-bridge.mjs`：`installSettingsUiBridge(ctx, hostBridge)` 用
-  `ctx.inject(['webServer'])` → `webServer.register({kind:'prefix', path:'/associative-memory-ui',
-  auth:'required', handler})`。路由：`GET /associative-memory-ui/{,frame,index.html}` HTML，
-  `GET /associative-memory-ui/api/view`，`POST /associative-memory-ui/api/action`。沿用 `settings-page.mjs`
+  `ctx.inject(['webServer'])` → `webServer.register({kind:'prefix', path:'/assoc-weave-ui',
+  auth:'required', handler})`。路由：`GET /assoc-weave-ui/{,frame,index.html}` HTML，
+  `GET /assoc-weave-ui/api/view`，`POST /assoc-weave-ui/api/action`。沿用 `settings-page.mjs`
   全页（10 区）与动作表；`localDisconnectConfirm:false` 隐藏 fake-fish confirm，保留
   `disconnect.request`（真实 fish 的主人确认在 fish 自己的设置页）。
 - 真实授权：`host-bridge.mjs` 返回内部 `listConsumers()`（capture 自 `registerConsumer`）；
@@ -566,7 +566,7 @@ node .\.isolated\verify-client-slot.mjs
   同一 `handle.bindSession(sessionId,{channelId:'owner:desk'})`（fish 自己的公开路径）。
   所有 settings 调用仍由 `settings-service` 原 Session Gate 每次重验；browser body/query
   的 `sessionId/context/channelId` 从不采用。**没有改 settings/control 业务逻辑或权限。**
-- `index.mjs`：`installSettingsUiBridge(ctx, bridge)`；`createAssociativeMemoryProvider` 补传
+- `index.mjs`：`installSettingsUiBridge(ctx, bridge)`；`createAssocWeaveProvider` 补传
   `dataPath: databasePath`（只影响 view 的 `data.path`；此前 `pathKnown:false`，改后
   `pathKnown:true, pathSource:'provider.dataPath'`）。`settings-page.mjs` 只加 `apiBase` /
   `localDisconnectConfirm` 两个可选参数，默认行为不变（原 local server 测试全绿）。
@@ -574,21 +574,21 @@ node .\.isolated\verify-client-slot.mjs
 ### 16.2 隔离实测（真 fish 1.3.5 + 真 provider + 真 DSH web profile）
 
 环境：`.isolated/m0-05-webfish/dsh-home` 的 `web` profile（复用隔离 `DSH_HOME`；
-`DSH_FISH_HOME=.isolated/m0-05-webfish/fish-root`，`DSH_ASSOCIATIVE_MEMORY_DIR=
+`DSH_FISH_HOME=.isolated/m0-05-webfish/fish-root`，`DSH_ASSOC_WEAVE_DIR=
 .isolated/m2-04-dsh-ui/provider-data`，`HOME=…/m0-05-webfish/home`，仅 127.0.0.1:63113）。
-- 用 DSH CLI 把 `dsh-plugin-associative-memory` 加进该隔离 profile（`dsh plugin --profile web add …`，
+- 用 DSH CLI 把 `dsh-plugin-assoc-weave` 加进该隔离 profile（`dsh plugin --profile web add …`，
   自动写入 `dsh.profile.bundles`；清空旧 m0-05-webfish probe patch，备份
   `.isolated/m2-04-dsh-ui/webfish-cordis.patch.backup.yml`）。`--dump-config`（保存
-  `config.composed.yml`）含 `associative-memory-provider` / `dsh-plugin-associative-memory`。
-- 隔离 fish-root 的合成 config `memory.backend=associative-memory-m1`；真 fish service 的 descriptor
-  `ownsSession/sessions` 真被使用。**`GET /associative-memory-ui/api/view` → 200**：
+  `config.composed.yml`）含 `assoc-weave-provider` / `dsh-plugin-assoc-weave`。
+- 隔离 fish-root 的合成 config `memory.backend=assoc-weave-m1`；真 fish service 的 descriptor
+  `ownsSession/sessions` 真被使用。**`GET /assoc-weave-ui/api/view` → 200**：
   `ok:true`, `connection.connected:true, bound:true, channel:'owner:desk',
-  sessionId:'session-98596e12-29dd-473f-b315-eb9384e486d1', providerId:'associative-memory-m1'`,
+  sessionId:'session-98596e12-29dd-473f-b315-eb9384e486d1', providerId:'assoc-weave-m1'`,
   `counts.records:2, anchorReviewDue:1, audits:4`。
-- HTML `GET /associative-memory-ui/frame` → 200；含全部 10 区控件
+- HTML `GET /assoc-weave-ui/frame` → 200；含全部 10 区控件
   （pause/why/dnm-add/global-pause/anchor-renew/audit-filter/export/disconnect-request/safety）。
-  隔离根 HTML 200 且 client manifest 列出 `dsh-plugin-associative-memory/client.js`；served JS 含
-  `settings.section` 与 iframe。**无 cookie** 对 `/associative-memory-ui/{api/view,frame}` 都是 **401**
+  隔离根 HTML 200 且 client manifest 列出 `dsh-plugin-assoc-weave/client.js`；served JS 含
+  `settings.section` 与 iframe。**无 cookie** 对 `/assoc-weave-ui/{api/view,frame}` 都是 **401**
   （route `auth:'required'`，DSH live Peer）。`api/view` 不再需要额外 token。
 - **HTTP 全动作实测通过（200 + ok:true）**：`pause` → `resume` → `why` → `dnm.add` →
   `dnm.revoke` → `global.pause` → `global.resume` → `anchor.review`（dueCount 1→0）→
@@ -598,9 +598,9 @@ node .\.isolated\verify-client-slot.mjs
   （spoof 字段被忽略）。详见 `.isolated/m2-04-dsh-ui/action-evidence.json`。
 - 会话 fallback 路径也测过：`ui.handle.releaseSession(ui.sessionId)` 后 view 仍 200、bound=true
   （重新经 `handle.bindSession` 绑定）。无 consumer 时 403 NOT_OWNER（fail closed）。
-- **真实 DB 未动**（只读前后核对）：`C:\Users\admin\.dsh-associative-memory\associative-memory.sqlite`
-  size 8486912、sha256 `02ae4dd6…151ebf6`、am_record=2264、quick_check ok 前后相同；
-  `config.memory.backend='associative-memory-m1'`、paused=false、approvedTools 未变。真实库没有
+- **真实 DB 未动**（只读前后核对）：`C:\Users\admin\.dsh-assoc-weave\assoc-weave.sqlite`
+  size 8486912、sha256 `02ae4dd6…151ebf6`、aw_record=2264、quick_check ok 前后相同；
+  `config.memory.backend='assoc-weave-m1'`、paused=false、approvedTools 未变。真实库没有
   打开写；所有测试写只落 `.isolated/m2-04-dsh-ui/provider-data`。
 
 证据：`.isolated/m2-04-dsh-ui/{evidence.json,action-evidence.json,view-after-datapath.json,
@@ -612,37 +612,37 @@ config.composed.yml,real-db-readonly-snapshot.json,verify-actions.mjs,seed-provi
 - 新 `test/m2-04-dsh-settings-ui.test.mjs`（**3 tests**）：① required-auth prefix route +
   真 provider/handle 的 HTTP view/全动作/rebind/无 consumer 403；② bundle manifest +
   client.js 在 VM 的 `window.__ModuleLoader__` + slot 注入（`settings.section` →
-  `associative-memory-m2-04` → iframe `/subdir/associative-memory-ui/frame`，静态 React 元素测试）；
+  `assoc-weave-m2-04` → iframe `/subdir/assoc-weave-ui/frame`，静态 React 元素测试）；
   ③ no-consumer fail closed。
 - **全量 `npm test` → 787/787 pass / 0 fail / 0 skipped**（784 基线 + 3）。
 - **真实 desktop profile 尚未 recompose**：改的是它已 link 的同一个包，但正在运行的 DSH
-  进程的 live `Slots.listSubTree('settings.section')` 仍无 `associative-memory-m2-04`；本子会话
+  进程的 live `Slots.listSubTree('settings.section')` 仍无 `assoc-weave-m2-04`；本子会话
   `plugin_manager list_plugins` 被拒（`the user rejected escalating ... danger-full-access`）。
   按 `dsh-doc` 的 `host-plugin.md`：link 包文件变了，要在**下一次 profile recomposition** 生效，
-  最小触发是 `plugin_manager {action:'set_plugin', target:'dsh-plugin-associative-memory',
+  最小触发是 `plugin_manager {action:'set_plugin', target:'dsh-plugin-assoc-weave',
   enabled:true}`（即便已 enabled 也会 recompose；需 owner 的 danger-full-access 批准）或
   重启 DSH；不需要重装/切 backend。**未绕过，未改真实 profile/config**。
 - 仍不宣称「真实 desktop 设置页已看到」：本工作区 `cua_run_code` 禁用，未做真浏览器点击；
   只做到隔离真 DSH web profile 的 HTTP/HTML + 静态 React 树 + 真 handle data。待 lead/owner
-  执行 recomposition 后可打开 设置 → Associative Memory 设置与审计 做最后目视验收。
+  执行 recomposition 后可打开 设置 → AssocWeave 设置与审计 做最后目视验收。
 
 ### 16.4 live Desktop 重组成后的实际验证（2026-12-30 22:35–22:39）
 
-- lead 对 `entryId='include:associative-memory-provider'` 调 `plugin_manager set_plugin enabled:true`，返回
+- lead 对 `entryId='include:assoc-weave-provider'` 调 `plugin_manager set_plugin enabled:true`，返回
   `application:'applied', changed:false, warnings:[]`。`changed:false` 只表示启用位本来就没有变，
   **不能单独当作重载证据**；后续的 live 读数才是。
 - 重组成后 `cordis_inspect` 的 live Client `Slots.listSubTree(root='settings.section')` 实际列出
-  `{id:'associative-memory-m2-04', order:25, active:true}`。此前（改源后、set_plugin 前）同一查询没有它。
+  `{id:'assoc-weave-m2-04', order:25, active:true}`。此前（改源后、set_plugin 前）同一查询没有它。
 - 用本机 `~/.dsh/.credentials.yaml` 的既有 `client-connection/browser-session` 签名 secret
   （只在内存使用，不打印、不写文件）签一个短时本地浏览器 cookie，实际请求 live Desktop
   `http://127.0.0.1:57894`：
-  - `GET /associative-memory-ui/api/view` → **200**，`ok:true, connected:true, bound:true,
-    providerId:'associative-memory-m1', counts.records:2264`；
-  - `GET /associative-memory-ui/frame` → **200**，含「Associative Memory」标题和 `data-ui="pause"` 控件；
+  - `GET /assoc-weave-ui/api/view` → **200**，`ok:true, connected:true, bound:true,
+    providerId:'assoc-weave-m1', counts.records:2264`；
+  - `GET /assoc-weave-ui/frame` → **200**，含「AssocWeave」标题和 `data-ui="pause"` 控件；
   - 无 cookie 同路径 → 401，未知路径 → 404。
   记录：`.isolated/m2-04-dsh-ui/live-get-verify.json`；脚本 `live-get-verify.mjs`。
-- 验证后只读确认：`~/.dsh-fish/config.json` `memory.backend='associative-memory-m1'`、`paused=false`、
-  `approvedTools={'associative-memory-m1':['assocmem_touch']}` 仍在；真 DB
-  `am_record=2264`、`quick_check=ok`、size 8486912、sha256 `02ae4dd6…151ebf6` 不变。
+- 验证后只读确认：`~/.dsh-fish/config.json` `memory.backend='assoc-weave-m1'`、`paused=false`、
+  `approvedTools={'assoc-weave-m1':['assocweave_touch']}` 仍在；真 DB
+  `aw_record=2264`、`quick_check=ok`、size 8486912、sha256 `02ae4dd6…151ebf6` 不变。
 - 说明：认证 GET 让 DSH 的 browser-login ledger 新记了一条本地验证登录
   （`.credentials.yaml` hash 变化，无明文 token 落盘）；**没有改 backend/profile/config/记忆 DB**。

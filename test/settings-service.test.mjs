@@ -3,16 +3,16 @@ import assert from 'node:assert/strict';
 
 import { openDb } from '../src/storage/sqlite.mjs';
 import { Repository } from '../src/storage/repository.mjs';
-import { createAssociativeMemoryProvider, PROVIDER_ID } from '../src/provider/associative-memory-provider.mjs';
-import { createFakeAssociativeMemoryService } from '../src/contract/fake-associative-memory-service.mjs';
-import { loadAssociativeMemoryContract } from '../src/contract/fish-contract-loader.mjs';
+import { createAssocWeaveProvider, PROVIDER_ID } from '../src/provider/assoc-weave-provider.mjs';
+import { createFakeAssocWeaveService } from '../src/contract/fake-assoc-weave-service.mjs';
+import { loadAssocWeaveContract } from '../src/contract/fish-contract-loader.mjs';
 import { GLOBAL_PAUSE_META_KEY } from '../src/services/control-flags.mjs';
 import {
   SETTINGS_AUDIT,
   SETTINGS_VIEW_SCHEMA,
 } from '../src/services/settings-service.mjs';
 
-const loaded = await loadAssociativeMemoryContract();
+const loaded = await loadAssocWeaveContract();
 const allowMissingContract = process.env.M0_ALLOW_MISSING_CONTRACT === '1';
 const contractTest = (name, fn) => {
   if (loaded) return test(name, fn);
@@ -33,7 +33,7 @@ const T5 = '2027-01-02T04:00:00.000Z';
 const OWNER_DESK = 'owner:desk';
 const OWNER = { sessionId: 'desk-1', context: { channelId: OWNER_DESK } };
 const GROUP = { sessionId: 'group-1', context: { channelId: 'group:g1' } };
-const DATA_PATH = 'C:/associative-memory/settings-test.sqlite';
+const DATA_PATH = 'C:/assoc-weave/settings-test.sqlite';
 
 const SESSIONS = [
   { id: 'desk-1', channelId: OWNER_DESK },
@@ -85,13 +85,13 @@ async function createHarness(t, options = {}) {
   const repo = new Repository(db, { now: () => clock.now });
   t.after(() => repo.close());
   let seq = 0;
-  const provider = createAssociativeMemoryProvider({
+  const provider = createAssocWeaveProvider({
     repository: repo,
     now: () => clock.now,
     newId: (prefix) => `${prefix}_sx${++seq}`,
     dataPath: options.dataPath === undefined ? DATA_PATH : options.dataPath,
   });
-  const service = await createFakeAssociativeMemoryService({
+  const service = await createFakeAssocWeaveService({
     loaded,
     ownerId: 'settings-owner',
     sessions: SESSIONS,
@@ -228,7 +228,7 @@ contractTest('settings: owner view-model exposes connection/data path/shared lim
   assert.ok(Array.isArray(view.audit.audits));
   assert.equal(view.export.available, true);
   assert.equal(view.export.defaultRedacted, true);
-  assert.equal(view.export.format, 'associative-memory-export.v1');
+  assert.equal(view.export.format, 'assoc-weave-export.v1');
   assert.equal(view.disconnect.supported, true);
   assert.equal(view.disconnect.requiresOwnerConfirmation, true);
   assert.ok(view.capabilities.includes('anchorReview.review'));
@@ -573,7 +573,7 @@ contractTest('settings: anchor reviewAt queue is read-only; due anchors can be r
   const reviewAudits = h.repo.findAudits({ action: SETTINGS_AUDIT.ANCHOR_REVIEWED });
   assert.equal(reviewAudits.length, 1);
   assert.equal(reviewAudits[0].actor, 'owner');
-  assert.equal(reviewAudits[0].objectType, 'am_record');
+  assert.equal(reviewAudits[0].objectType, 'aw_record');
   assert.equal(reviewAudits[0].objectId, anchorId);
   assert.match(reviewAudits[0].beforeHash, /^[0-9a-f]{64}$/);
   assert.match(reviewAudits[0].afterHash, /^[0-9a-f]{64}$/);
@@ -648,7 +648,7 @@ contractTest('settings: audit view filters by action/actor/object/time/query, pa
   assert.equal(all.summary.byAction.record_paused, 1);
   assert.equal(all.summary.byAction.record_resumed, 1);
   assert.equal(all.summary.byAction.global_paused, 1);
-  assert.equal(all.summary.byObjectType.am_record >= 2, true);
+  assert.equal(all.summary.byObjectType.aw_record >= 2, true);
 
   const paused = h.settings.auditView(owner({ action: 'record_paused' }));
   assert.equal(paused.ok, true);
@@ -663,7 +663,7 @@ contractTest('settings: audit view filters by action/actor/object/time/query, pa
   assert.deepEqual(multi.audits.map((row) => row.action).sort(), ['record_paused', 'record_resumed']);
 
   assert.equal(h.settings.listAudit(owner({ actor: 'owner' })).total >= 6, true);
-  assert.equal(h.settings.listAudit(owner({ objectType: 'am_record', action: 'record_forgotten' })).total, 0);
+  assert.equal(h.settings.listAudit(owner({ objectType: 'aw_record', action: 'record_forgotten' })).total, 0);
   assert.equal(h.settings.listAudit(owner({ objectId: record.recordId })).total >= 2, true);
   assert.equal(h.settings.listAudit(owner({ policyVersion: 'does-not-exist' })).total, 0);
 
@@ -738,7 +738,7 @@ contractTest('settings: export excludes DoNotMention hits and forgotten records;
   const beforeAudits = h.repo.findAudits({}).length;
   const exported = h.settings.exportData(owner());
   assert.equal(exported.ok, true);
-  assert.equal(exported.format, 'associative-memory-export.v1');
+  assert.equal(exported.format, 'assoc-weave-export.v1');
   assert.equal(exported.redacted, true);
   assert.equal(exported.count, 2);
   assert.equal(exported.counts.records, 2);
@@ -793,7 +793,7 @@ contractTest('settings: export excludes DoNotMention hits and forgotten records;
   assert.equal(jsonExport.ok, true);
   assert.equal(typeof jsonExport.json, 'string');
   const parsed = JSON.parse(jsonExport.json);
-  assert.equal(parsed.format, 'associative-memory-export.v1');
+  assert.equal(parsed.format, 'assoc-weave-export.v1');
   assert.equal(parsed.records.length, 2);
   assert.equal(jsonExport.json.includes('渡鸦'), false);
   assert.equal(jsonExport.json.includes('雪豹'), false);

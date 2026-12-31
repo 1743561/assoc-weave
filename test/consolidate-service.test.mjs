@@ -138,15 +138,15 @@ function openContradiction(h, recordIds) {
 function dumpState(repo) {
   const db = repo.getRawConnection();
   const names = [
-    'am_record',
-    'am_record_evidence',
-    'am_contradiction',
-    'am_touch',
-    'am_association_edge',
-    'am_audit',
-    'am_meta',
-    'am_idempotency',
-    'am_evidence',
+    'aw_record',
+    'aw_record_evidence',
+    'aw_contradiction',
+    'aw_touch',
+    'aw_association_edge',
+    'aw_audit',
+    'aw_meta',
+    'aw_idempotency',
+    'aw_evidence',
   ];
   const out = {};
   for (const name of names) {
@@ -267,9 +267,9 @@ test('M2-01: merge dedupes, preserves every herWords + evidence, keeps confidenc
   const keepBefore = h.repo.getRecord(keep);
   const m1Before = h.repo.getRecord(m1);
   const m2Before = h.repo.getRecord(m2);
-  const touchRowsBefore = tableRows(h.repo, 'am_touch');
-  const recordsBefore = countRows(h.repo, 'am_record');
-  const evidenceRowsBefore = tableRows(h.repo, 'am_evidence');
+  const touchRowsBefore = tableRows(h.repo, 'aw_touch');
+  const recordsBefore = countRows(h.repo, 'aw_record');
+  const evidenceRowsBefore = tableRows(h.repo, 'aw_evidence');
 
   const plan = makePlan([{ type: 'merge', keepId: keep, memberIds: [m1, m2] }]);
   const dry = h.service.dryRun(plan);
@@ -318,15 +318,15 @@ test('M2-01: merge dedupes, preserves every herWords + evidence, keeps confidenc
     assert.equal(afterRow.storageStrength, beforeRow.storageStrength);
     assert.equal(afterRow.retrievalStrength, beforeRow.retrievalStrength);
   }
-  assert.deepEqual(tableRows(h.repo, 'am_touch'), touchRowsBefore);
-  assert.equal(countRows(h.repo, 'am_touch'), 0);
+  assert.deepEqual(tableRows(h.repo, 'aw_touch'), touchRowsBefore);
+  assert.equal(countRows(h.repo, 'aw_touch'), 0);
 
   // Evidence: union on the survivor, original links intact on absorbed rows.
   assert.deepEqual(h.repo.listRecordEvidence(keep).sort(), [eKeep, e1, e2].sort());
   assert.deepEqual(h.repo.listRecordEvidence(m1), [e1]);
   assert.deepEqual(h.repo.listRecordEvidence(m2), [e2]);
-  assert.deepEqual(tableRows(h.repo, 'am_evidence'), evidenceRowsBefore);
-  assert.equal(countRows(h.repo, 'am_record'), recordsBefore);
+  assert.deepEqual(tableRows(h.repo, 'aw_evidence'), evidenceRowsBefore);
+  assert.equal(countRows(h.repo, 'aw_record'), recordsBefore);
   assert.equal(
     h.repo.getRawConnection().prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE type='table' AND lower(name) LIKE '%belief%'").get().n,
     0,
@@ -417,7 +417,7 @@ test('M2-01: expire only accepts due rows and preserves confidence/touch/evidenc
   assert.equal(h.repo.getRecord(dueByValidTo).state, 'expired');
   assert.equal(h.repo.getRecord(later).state, beforeRows.c.state);
   assert.deepEqual(h.repo.listRecordEvidence(dueByExpires), [ev]);
-  assert.deepEqual(tableRows(h.repo, 'am_touch'), []);
+  assert.deepEqual(tableRows(h.repo, 'aw_touch'), []);
 
   const notDue = h.service.dryRun(makePlan([{ type: 'expire', recordId: later }]));
   assert.equal(notDue.ok, false);
@@ -525,7 +525,7 @@ test('M2-01: resolveContradiction(superseded) restores the winner under the curr
   assert.deepEqual(h.repo.listRecordEvidence(p.b), [p.evB]);
   assert.deepEqual(contradiction.recordIds, [p.a, p.b]);
   assert.deepEqual(contradiction.evidenceIds.sort(), [p.evA, p.evB].sort());
-  assert.deepEqual(tableRows(h.repo, 'am_touch'), []);
+  assert.deepEqual(tableRows(h.repo, 'aw_touch'), []);
   assert.equal(h.repo.findAssociationEdges({}).length, 0);
 
   const again = h.service.dryRun(makePlan([{
@@ -710,7 +710,7 @@ test('M2-01: rollback restores the exact pre-apply records/links/contradiction a
   assert.equal(applied.ok, true, JSON.stringify(applied));
   assert.equal(applied.revision, '1');
   const after = dumpState(h.repo);
-  assert.notDeepEqual(after.am_record, before.am_record);
+  assert.notDeepEqual(after.aw_record, before.aw_record);
   assert.equal(h.service.verifyChangeSet(applied.changeSetId).verified, true);
   assert.equal(h.repo.getRecord(seed.member).state, 'superseded');
   assert.equal(h.repo.getRecord(seed.a).state, 'superseded');
@@ -729,13 +729,13 @@ test('M2-01: rollback restores the exact pre-apply records/links/contradiction a
   assert.deepEqual(rolled.restored, { records: 6, evidenceLinks: 1, contradictions: 1 });
 
   const restored = dumpState(h.repo);
-  assert.deepEqual(restored.am_record, before.am_record, 'every record field is restored exactly');
-  assert.deepEqual(restored.am_record_evidence, before.am_record_evidence);
-  assert.deepEqual(restored.am_contradiction, before.am_contradiction);
-  assert.deepEqual(restored.am_touch, before.am_touch);
-  assert.deepEqual(restored.am_association_edge, before.am_association_edge);
-  assert.deepEqual(restored.am_evidence, before.am_evidence);
-  assert.equal(restored.am_meta.find((row) => row.key === 'consolidate.revision').value, '2');
+  assert.deepEqual(restored.aw_record, before.aw_record, 'every record field is restored exactly');
+  assert.deepEqual(restored.aw_record_evidence, before.aw_record_evidence);
+  assert.deepEqual(restored.aw_contradiction, before.aw_contradiction);
+  assert.deepEqual(restored.aw_touch, before.aw_touch);
+  assert.deepEqual(restored.aw_association_edge, before.aw_association_edge);
+  assert.deepEqual(restored.aw_evidence, before.aw_evidence);
+  assert.equal(restored.aw_meta.find((row) => row.key === 'consolidate.revision').value, '2');
 
   const afterVerify = h.service.verifyChangeSet(applied.changeSetId);
   assert.equal(afterVerify.ok, true);
@@ -859,20 +859,20 @@ test('M2-01: a rollback replay returns the old receipt without another revision 
   const first = h.service.rollback(applied.changeSetId, { ...IDENTITY, revision: '1', opKey: rollbackOp });
   assert.equal(first.ok, true, JSON.stringify(first));
   assert.equal(first.revision, '2');
-  const auditCount = countRows(h.repo, 'am_audit');
+  const auditCount = countRows(h.repo, 'aw_audit');
   const second = h.service.rollback(applied.changeSetId, { ...IDENTITY, revision: '1', opKey: rollbackOp });
   assert.equal(second.ok, true, JSON.stringify(second));
   assert.equal(second.replayed, true);
   assert.equal(second.revision, '2');
   assert.equal(h.service.getRevision(), '2');
-  assert.equal(countRows(h.repo, 'am_audit'), auditCount);
+  assert.equal(countRows(h.repo, 'aw_audit'), auditCount);
 
   const bare = h.service.rollback(applied.changeSetId, { ...IDENTITY });
   assert.equal(bare.ok, true, JSON.stringify(bare));
   assert.equal(bare.alreadyRolledBack, true);
   assert.equal(bare.revision, '2');
   assert.equal(h.service.getRevision(), '2');
-  assert.equal(countRows(h.repo, 'am_audit'), auditCount);
+  assert.equal(countRows(h.repo, 'aw_audit'), auditCount);
 });
 
 // ---------------------------------------------------------------------------
@@ -1037,7 +1037,7 @@ test('M2-01: permission checks require owner/session/owner:desk and an enabled p
   const disabled = hDisabled.service.dryRun(makePlan([{ type: 'merge', keepId: keep2, memberIds: [member2] }]));
   assert.equal(disabled.ok, false);
   assert.equal(disabled.code, 'NOT_OWNER');
-  assert.equal(dumpState(hDisabled.repo).am_record.filter((r) => r.state === 'superseded').length, 0);
+  assert.equal(dumpState(hDisabled.repo).aw_record.filter((r) => r.state === 'superseded').length, 0);
 });
 
 test('M2-01: authorization generation rotation blocks stale apply/rollback (NOT_OWNER) and allows a fresh grant', (t) => {

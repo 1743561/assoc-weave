@@ -1,4 +1,4 @@
-# associative-memory M15-08 / M15-09 / M15-10 独立 bug hunt · round 7
+# assoc-weave M15-08 / M15-09 / M15-10 独立 bug hunt · round 7
 
 日期：2026-12-27。范围：本轮新增的共享态 gate（M15-08）、web 预算/证据
 （M15-09）、矛盾/到期/supersede（M15-10）。**只新增**
@@ -76,7 +76,7 @@
   是否同题，直接 `linkRecordEvidence`。实现没有检查“新”或
   `evidence.questionId == record.fromQuestionId`。
 - 复现：先给问题加 1 条 evidence，appraise 后该 evidence 已在
-  `am_record_evidence` 里；到期后不传 `reviewed`/`reviewRef`，只传
+  `aw_record_evidence` 里；到期后不传 `reviewed`/`reviewRef`，只传
   `evidenceIds:[已有 evidenceId]` → `restore` 成功（应为 INVALID，record 保持
   expired）。另实跑传**另一题**的 evidenceId 也成功并挂到 record；该 record
   没有重算 confidence。
@@ -157,7 +157,7 @@
 ## 4. 复跑
 
 ```powershell
-cd associative-memory
+cd assoc-weave
 node --test --test-concurrency=1 --test-isolation=none test/bug-hunt-m15-round7.test.mjs
 # tests 7 / pass 0 / fail 7
 node --test --test-concurrency=1 --test-isolation=none

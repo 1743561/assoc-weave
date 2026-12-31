@@ -31,13 +31,13 @@ import {
   DELETION_RESIDUAL_STATUS,
 } from '../src/services/cleanup-service.mjs';
 import { createSettingsUiServer } from '../src/ui/settings-server.mjs';
-import { loadAssociativeMemoryContract } from '../src/contract/fish-contract-loader.mjs';
+import { loadAssocWeaveContract } from '../src/contract/fish-contract-loader.mjs';
 import {
   SETTINGS_UI_PREFIX,
   createSettingsUiHandler,
 } from '../src/plugin/settings-ui-bridge.mjs';
 
-const loaded = await loadAssociativeMemoryContract();
+const loaded = await loadAssocWeaveContract();
 const contractTest = (name, fn) => {
   if (loaded) return test(name, fn);
   return test(name, () => assert.fail('M0 contract gate: real fish memory contract module is missing'));
@@ -250,7 +250,7 @@ contractTest('FM-06 standalone UI: owner can page/search 55 records and the inli
     clearTimeout,
   };
   vm.createContext(sandbox);
-  vm.runInContext(script[1], sandbox, { filename: 'associative-memory-settings-page.js' });
+  vm.runInContext(script[1], sandbox, { filename: 'assoc-weave-settings-page.js' });
   await waitFor(() => (elements.get('memory')?.innerHTML || '').includes(newest), 'initial page render');
 
   const click = (uiName, id = '') => {
@@ -527,7 +527,7 @@ function createFm08Harness(t, file = false) {
   let dir = null;
   let dbPath = null;
   if (file) {
-    dir = mkdtempSync(path.join(os.tmpdir(), 'associative-memory-fm08-'));
+    dir = mkdtempSync(path.join(os.tmpdir(), 'assoc-weave-fm08-'));
     dbPath = path.join(dir, 'memory.sqlite');
   }
   let db = openDb(dbPath ?? ':memory:');
@@ -596,14 +596,14 @@ contractTest('FM-08: first delete, same-key replay, new-key recheck and process 
   const h = createFm08Harness(t, true);
   const recordId = 'fm08_record_1';
   insertFm08Record(h.repo, recordId);
-  // A synthetic leftover copy in am_meta (same shape as an old sensitive draft).
+  // A synthetic leftover copy in aw_meta (same shape as an old sensitive draft).
   h.repo.setMeta('fm08.leak', JSON.stringify({ note: FM08_GIST }));
 
   const first = h.control.deleteRecord(ownerReq({ opKey: 'fm08-forget-1', recordId }));
   assert.equal(first.ok, true, JSON.stringify(first));
   assert.equal(first.changed, true);
   assert.equal(first.completeScan, true);
-  assert.equal(first.deletion_residual, 1, 'the full scan sees the am_meta copy');
+  assert.equal(first.deletion_residual, 1, 'the full scan sees the aw_meta copy');
   assert.equal(first.deletion_residual_status, DELETION_RESIDUAL_STATUS.COMPLETE_SCAN_RESIDUAL);
 
   // Same opKey is still an idempotent replay of the first receipt.

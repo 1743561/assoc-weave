@@ -1,7 +1,7 @@
 # 指标字典与埋点口径（X-07）
 
-> 日期：2026-12-27 · 对应设计 v1.1 / 架构 v1.1 · 任务 X-07（`../../design/associative-memory-tasks-v1.1.md:152`）
-> 依据：架构 §10「可观测性与验收」（`../../design/associative-memory-architecture-v1.0.md:278-297`）、设计 §9「评估」（`../../design/associative-memory-design-v1.0.md:513-535`）、设计 §4.5 的 tool_share 口径（同文件 `:351`）。
+> 日期：2026-12-27 · 对应设计 v1.1 / 架构 v1.1 · 任务 X-07（`../../design/assoc-weave-tasks-v1.1.md:152`）
+> 依据：架构 §10「可观测性与验收」（`../../design/assoc-weave-architecture-v1.0.md:278-297`）、设计 §9「评估」（`../../design/assoc-weave-design-v1.0.md:513-535`）、设计 §4.5 的 tool_share 口径（同文件 `:351`）。
 > 机器可读：`src/telemetry/metrics.mjs`、`src/telemetry/collector.mjs`；分母 fixture：`test/metrics-fixture.test.mjs`；真实接线测试：`test/telemetry-wiring.test.mjs`。
 > 性质：**只把 v1.1 已经写过的指标落成口径**；不新增规则、不改验收门槛。**2026-12-27 第三轮：生产埋点部分接入**（`src/telemetry/collector.mjs` + `handle.internal.metrics`），不联网、不改业务结果；详情见 §5。窗口中有原文的标「文」，其余是本文为可观测性补的「字典默认」，可由 lead 改，**不是验收条件**。
 
@@ -125,7 +125,7 @@
 - **分母排除项**：重复 `encounterId`；状态非 noticed 家族的非法行；还没到 TTL 的 open；没 spark 的过期本身不是成功也不是 spark 分子；不把候选数当分母。
 - **观察窗**：7 天 noticed cohort、TTL 24h 后关窗（字典默认；TTL 与每日 1 问仍是 DEC-05 待拍板，工程默认 24h/1 问）。
 - **Owner／判定者**：M15-06 encounter。spark 直接取状态机（`record_encounter` noticed → `sparkEncounter` sparked / ignored / TTL expired）；distraction 需主人标注／抽检。口径 lead。
-- **埋点位置／来源**：`am_encounter.state`、审计 `encounter_noticed/sparked/ignored/expired`（`src/services/encounter-service.mjs`，状态机见文件头 `:1-30`、`:104-108`、`:404+`）。建议事件：`encounter_noticed` / `encounter_outcome`。
+- **埋点位置／来源**：`aw_encounter.state`、审计 `encounter_noticed/sparked/ignored/expired`（`src/services/encounter-service.mjs`，状态机见文件头 `:1-30`、`:104-108`、`:404+`）。建议事件：`encounter_noticed` / `encounter_outcome`。
 - **用途**：**观察，不硬验收**。
 - **接入状态**：见 §2 与 §5 的 wiring 表（16 个 PARTIAL、3 个 NOT_WIRED）；fixture 只验口径，不等于已接。
 - **状态／缺口（PARTIAL — 仅 spark）**：encounter noticed/outcome 已由真实 encounter 路径发出（`summary.encounter.spark`）；distraction 无 label、未接。open 不进 spark 分母由 fixture 证。
@@ -150,8 +150,8 @@
   - reuse14/reuse30 = 窗口已满的 revive 记录中，**之后**又有成功 touch 的记录数 ÷ 已满窗的 revive 记录数。**未满窗的排除**（`mature=false` 不进分母）；revive 这一次 touch 本身不算 reuse。
 - **分母排除项**：`fresh → fresh` 的非 revive；失败 touch（`success=false`）；同 `touchId` 重放；未满窗的 reuse；injected 触发的 self_recall 被拒的（不算 applied）。
 - **观察窗**：revive 事件 30 天滚动（字典默认）；reuse 14／30 天两个固定窗。
-- **Owner／判定者**：M15-01/02 lifecycle + touch；判定者 = 自动（am_touch success + state 转移）。口径 lead。
-- **埋点位置／来源**：`am_touch`（success, via, attestation, op_key 唯一）；当前 **touch 前状态未单独落事件**（`touch-service.mjs:380-453` 返回新 state 但 audit note 只有 `via/attestation`）→ 需要 `touch_applied` 事件带 `fromState/toState`（枚举）。建议事件：`touch_applied`。
+- **Owner／判定者**：M15-01/02 lifecycle + touch；判定者 = 自动（aw_touch success + state 转移）。口径 lead。
+- **埋点位置／来源**：`aw_touch`（success, via, attestation, op_key 唯一）；当前 **touch 前状态未单独落事件**（`touch-service.mjs:380-453` 返回新 state 但 audit note 只有 `via/attestation`）→ 需要 `touch_applied` 事件带 `fromState/toState`（枚举）。建议事件：`touch_applied`。
 - **用途**：**观察，不硬验收**。
 - **接入状态**：见 §2 与 §5 的 wiring 表（16 个 PARTIAL、3 个 NOT_WIRED）；fixture 只验口径，不等于已接。
 - **状态／缺口（PARTIAL）**：`touch_applied` 已带 fromState/toState（revive 计数可算）；14/30 天再使用率窗未接，前态来自本 handle 写的 before 快照。
@@ -162,8 +162,8 @@
 - **单位／分子／分母**：计数 + 天。这是 as-of 快照，**无分母／无比率**；年龄 = now − `detected_at`（天）。`groups.needs_more` = state open 且 `resolution='needs_more'`；其余 open = `waiting_evidence`。
 - **分母排除项**：`resolved` / `dismissed` 的非 open 行；缺合法 `detected_at` 的（记 invalid，不进年龄）；不按 record 数重复计。
 - **观察窗**：as-of 快照（全量未解），无时间窗。
-- **Owner／判定者**：M15-10 contradiction；判定者 = 自动（`am_contradiction.state`／`resolution`）。
-- **埋点位置／来源**：`am_contradiction`：`state`, `resolution`, `detected_at`（`migrations/001_initial.sql:270-284`）。`contradiction_open`/`contradiction_close` 事件已接；age 快照未接。
+- **Owner／判定者**：M15-10 contradiction；判定者 = 自动（`aw_contradiction.state`／`resolution`）。
+- **埋点位置／来源**：`aw_contradiction`：`state`, `resolution`, `detected_at`（`migrations/001_initial.sql:270-284`）。`contradiction_open`/`contradiction_close` 事件已接；age 快照未接。
 - **用途**：**观察，不硬验收**。
 - **接入状态**：见 §2 与 §5 的 wiring 表（16 个 PARTIAL、3 个 NOT_WIRED）；fixture 只验口径，不等于已接。
 - **状态／缺口（PARTIAL）**：`contradiction_open`/`contradiction_close` 已由真实写 / 矛盾 resolve 路径；**没有 age 快照**，只是 open/close 计数。
@@ -171,11 +171,11 @@
 ### 3.8 `provenance_coverage`
 
 - **定义**：有可追溯 evidence / provenance 的长期记录占比；按 `kind`／是否外部证据分组（架构 `:292`）。
-- **单位／分子／分母**：比率。分子 = 非 forgotten 的 `am_record` 中，至少满足一条：`am_record_evidence` 有链接、`from_question_id` 非空、anchor 的 `anchor_source_ref` 非空。分母 = 当前全部**非 forgotten** `am_record` 行（active/provisional/disputed/superseded/retracted/expired）。分组 `kind`；`externalEvidence=true` = 有 ≥1 条 `verification='snapshot_verified'` 的 linked evidence。
+- **单位／分子／分母**：比率。分子 = 非 forgotten 的 `aw_record` 中，至少满足一条：`aw_record_evidence` 有链接、`from_question_id` 非空、anchor 的 `anchor_source_ref` 非空。分母 = 当前全部**非 forgotten** `aw_record` 行（active/provisional/disputed/superseded/retracted/expired）。分组 `kind`；`externalEvidence=true` = 有 ≥1 条 `verification='snapshot_verified'` 的 linked evidence。
 - **分母排除项**：`forgotten`（正文已清，单独不计）；非法/缺 id 行；tombstone 之后的行不充长期可见记录。
 - **观察窗**：as-of 快照。
 - **Owner／判定者**：M1-01 schema / X-07；判定者 = 自动（canonical 链接字段）。
-- **埋点位置／来源**：`am_record.from_question_id`（`001_initial.sql:189`）、`anchor_source_ref`（`:182`）、`am_record_evidence`、`am_evidence.verification`。**第四轮 readout**：`handle.internal.metrics().readouts.provenanceCoverage`（只返计数；不含 gist）。
+- **埋点位置／来源**：`aw_record.from_question_id`（`001_initial.sql:189`）、`anchor_source_ref`（`:182`）、`aw_record_evidence`、`aw_evidence.verification`。**第四轮 readout**：`handle.internal.metrics().readouts.provenanceCoverage`（只返计数；不含 gist）。
 - **用途**：**观察，不硬验收**。
 - **接入状态**：见 §2 与 §5 的 wiring 表（16 个 PARTIAL、3 个 NOT_WIRED）；fixture 只验口径，不等于已接。
 - **状态／缺口（PARTIAL）**：`readouts.provenanceCoverage` 从当前 canonical 非-forgotten 记录与 linked evidence 按纯函数 `provenanceCoverage` 口径聚合；`attested_by_her` 不是已核实的外部证据。reports 是 provider-wide 聚合（无 recordId）。
@@ -197,9 +197,9 @@
 - **定义**：写入提交到索引可见的延迟（架构 `:294`）。取**最近一次实际索引了新行的成功批**：`max(0, 批时刻 − 行.updatedAt 或 createdAt)` 的 max，毫秒。
 - **单位／分子／分母**：毫秒；无分母（gauge）。`index_lag_max` 为全时最大。批量若要均值，按批而非按行（未实现）。
 - **分母排除项**：无新增行的 no-op catchUp 不更新；失败批不更新；缺失/时钟倒退的时间差 clamp 0（不是真实墙钟）；**`index_lag` 不是 backlog 年龄**——当前待处理量看 `getStatus().pending`。
-- **观察窗**：最近一次有索引写入的成功批（持久化在 `am_meta`）；`index_lag_max` 全时。
+- **观察窗**：最近一次有索引写入的成功批（持久化在 `aw_meta`）；`index_lag_max` 全时。
 - **Owner／判定者**：M15-03 indexer；判定者 = 自动 `metrics()`／`getStatus()`。
-- **埋点位置／来源**：`src/indexer/indexer.mjs:56-70` 定义、`:1069-1088` 读出口；`am_meta.index_lag` / `index_lag_max`；`handle.internal.maintenance.indexMetrics` 可读。`design/m15-03-indexer-report.md:85-86`。
+- **埋点位置／来源**：`src/indexer/indexer.mjs:56-70` 定义、`:1069-1088` 读出口；`aw_meta.index_lag` / `index_lag_max`；`handle.internal.maintenance.indexMetrics` 可读。`design/m15-03-indexer-report.md:85-86`。
 - **用途**：**观察，不硬验收**（没有 SLA 阈值）。
 - **接入状态**：见 §2 与 §5 的 wiring 表（16 个 PARTIAL、3 个 NOT_WIRED）；fixture 只验口径，不等于已接。
 - **状态／缺口（PARTIAL）**：**已实现**（M15-03）。第四轮 `handle.internal.metrics().readouts.index` / `maintenance.indexMetrics` 可读 `index_lag`（`readouts.index.index_lag`）；无阈值。readout 是 provider-wide 的 indexer 汇总。
@@ -209,9 +209,9 @@
 - **定义**：索引失败重试的**累计失败尝试次数**（架构 `:294`；`indexer.mjs:44-47`）。
 - **单位／分子／分母**：次数（累计计数，无分母；若要失败率需另存总尝试数，当前没有）。每失败一次 +1；成功不清零。
 - **分母排除项**：成功批不计；无操作 catchUp 不计；重复用同一失败批重试每次都算（这就是 retry）。
-- **观察窗**：自 DB 初始化以来累计（am_meta）。
+- **观察窗**：自 DB 初始化以来累计（aw_meta）。
 - **Owner／判定者**：M15-03 indexer；判定者 = 自动。
-- **埋点位置／来源**：`am_meta.index_retry`、`index_last_error`、`index_last_attempt_at`、`index_failed` 审计；`indexer.metrics()`。`m15-03-indexer-report.md:132`。
+- **埋点位置／来源**：`aw_meta.index_retry`、`index_last_error`、`index_last_attempt_at`、`index_failed` 审计；`indexer.metrics()`。`m15-03-indexer-report.md:132`。
 - **用途**：**观察，不硬验收**（没有阈值）。
 - **接入状态**：见 §2 与 §5 的 wiring 表（16 个 PARTIAL、3 个 NOT_WIRED）；fixture 只验口径，不等于已接。
 - **状态／缺口（PARTIAL）**：**已实现**（M15-03）；第四轮 `readouts.index.index_retry` 可读该累计值；无「总尝试数」→ 不能直接算 rate，趋势看增量。readout 是 provider-wide 的 indexer 汇总。
@@ -220,10 +220,10 @@
 
 - **定义**：系统注入／自动 recall 后 `lastTouchedAt`、`touchCount`（架构验收 1 还包括 `curiosityState`；本函数另含 `touchKinds`）被改动＝侧效应，硬验收要求 **0**（架构 `:295,301`）。
 - **单位／分子／分母**：变动字段数（count）。若写率：变动字段数 ÷ 被检查字段数（50 次 × 记录 × 4 字段）；核心写的是 `touch_side_effects = 0`。本函数另报新增/删除 record。
-- **分母排除项／不在范围**：**显式且合法的成功 touch**（`explore`／`self_recall`）本来就该改这些字段，不算侧效应；injected 的 self_recall 被拒也不算 applied；`success=false` 的留痕不算。**B3 口径**：cold-start/到期 `owner:desk` recall 是 lazy 维护轮，允许 time-derived curiosityState / 水位变化（写 `lazy_at`/`sweep_day`），但 `lastTouchedAt`／`touchCount`／`touchKinds`／`am_touch` 不变；不要把 lazy 维护当注入侧效应。50 次 `projectForStep` 纯注入仍须全等。
+- **分母排除项／不在范围**：**显式且合法的成功 touch**（`explore`／`self_recall`）本来就该改这些字段，不算侧效应；injected 的 self_recall 被拒也不算 applied；`success=false` 的留痕不算。**B3 口径**：cold-start/到期 `owner:desk` recall 是 lazy 维护轮，允许 time-derived curiosityState / 水位变化（写 `lazy_at`/`sweep_day`），但 `lastTouchedAt`／`touchCount`／`touchKinds`／`aw_touch` 不变；不要把 lazy 维护当注入侧效应。50 次 `projectForStep` 纯注入仍须全等。
 - **观察窗**：**50 次注入验收固定窗**（架构验收 1；M15-02）；日常 7 天滚动（字典默认）。
 - **Owner／判定者**：M15-02 touch / M1-05 projection；判定者 = before/after 快照 diff 自动检查。
-- **埋点位置／来源**：现有验收 `test/touch-service.test.mjs:819-866`：真 `handle.internal.projectForStep` ×50 → records deepEqual、touch 数、audit 数、meta 全等；随后同轮 self_recall 被 `INJECTED_THIS_TURN` 拒。其它覆盖：`recall.test.mjs:378-422`、`projection.test.mjs:363-432`、`projection-wiring.test.mjs:253-294`。**本轮 `test/metrics-fixture.test.mjs` 也走同一条真 provider/handle 路径**（真 `createAssociativeMemoryProvider` + in-memory Repository，`handle.internal.projectForStep` ×50，每轮比对真实 repo 快照）复验 `touch_side_effects=0`；另有一个**合成快照的纯函数 diff 单测**只测 `touchSideEffects` 形状，**不是 50 次注入验收**（独立 review 指出 clone 自比后已更正）。
+- **埋点位置／来源**：现有验收 `test/touch-service.test.mjs:819-866`：真 `handle.internal.projectForStep` ×50 → records deepEqual、touch 数、audit 数、meta 全等；随后同轮 self_recall 被 `INJECTED_THIS_TURN` 拒。其它覆盖：`recall.test.mjs:378-422`、`projection.test.mjs:363-432`、`projection-wiring.test.mjs:253-294`。**本轮 `test/metrics-fixture.test.mjs` 也走同一条真 provider/handle 路径**（真 `createAssocWeaveProvider` + in-memory Repository，`handle.internal.projectForStep` ×50，每轮比对真实 repo 快照）复验 `touch_side_effects=0`；另有一个**合成快照的纯函数 diff 单测**只测 `touchSideEffects` 形状，**不是 50 次注入验收**（独立 review 指出 clone 自比后已更正）。
 - **用途**：**硬验收（50 次 === 0）**。但它只证明「系统没代写」，**不证明她不是被提示后自呼**（见 touch_attestation / DEC-06）。
 - **接入状态**：见 §2 与 §5 的 wiring 表（16 个 PARTIAL、3 个 NOT_WIRED）；fixture 只验口径，不等于已接。
 - **状态／缺口**：既有真 provider 验收（`test/touch-service.test.mjs`）+ 本轮 `metrics-fixture` 真 provider 复验已过；**没有独立 production 指标事件（`NOT_WIRED`）**。没有把每次 `projectForStep` 都做 before/after 全表 diff，避免把验收检查冒充日常埋点。
@@ -235,7 +235,7 @@
 - **分母排除项**：`success=false` 的留痕、同 `touchId` 重放；未抽检的 self_report；`instrumented` 不进 self_report 抽检分母。
 - **观察窗**：30 天滚动（字典默认）；抽检窗按 X-08 方案。
 - **Owner／判定者**：M15-02 touch；attestation 自动，抽检由主人／独立抽检者。
-- **埋点位置／来源**：`am_touch.attestation`（success=1）、`via`；`touch-service.test.mjs` 验证 self_recall→self_report、explore→instrumented。`design/m15-02-touch-report.md`。
+- **埋点位置／来源**：`aw_touch.attestation`（success=1）、`via`；`touch-service.test.mjs` 验证 self_recall→self_report、explore→instrumented。`design/m15-02-touch-report.md`。
 - **用途**：**观察，不硬验收**。DEC-06 未拍板前工程默认：self_report **只作带抽检的观测**，不作客观证明、不设硬验收。不能用 self_report 声称「未受提示自己想起」。
 - **接入状态**：见 §2 与 §5 的 wiring 表（16 个 PARTIAL、3 个 NOT_WIRED）；fixture 只验口径，不等于已接。
 - **状态／缺口（PARTIAL）**：`touch_applied` 已带 via/attestation，分布可算（`summary.touch.byAttestation/byVia`）；抽检未做（X-08），sampling 为 0。
@@ -247,7 +247,7 @@
 - **分母排除项**：非 anchor 记录；`reviewAt` 缺失/非法（invalidReviewAt，不进到期分母）；未到期；重复行。
 - **观察窗**：as-of 快照；复核 30 天周期（字典默认）。
 - **Owner／判定者**：M1-04 anchor + M2-04 settings（后端 review 队列）；判定者 = 自动字段/`anchor_reviewed` 审计、主人操作。
-- **埋点位置／来源**：`am_record.entry='anchor'`、`anchor_kind`、`review_at`（`001_initial.sql:182-184`）；`settings-service.mjs:605+ anchorReviewQueue`、`:917+ reviewAnchor`（audit `anchor_reviewed`；无真实 UI）。**第四轮 readout**：`handle.internal.metrics().readouts.anchorStats`。
+- **埋点位置／来源**：`aw_record.entry='anchor'`、`anchor_kind`、`review_at`（`001_initial.sql:182-184`）；`settings-service.mjs:605+ anchorReviewQueue`、`:917+ reviewAnchor`（audit `anchor_reviewed`；无真实 UI）。**第四轮 readout**：`handle.internal.metrics().readouts.anchorStats`。
 - **用途**：**观察，不硬验收**（anchor gate 的拒绝规则是硬测试，但不由这个统计验收）。
 - **接入状态**：见 §2 与 §5 的 wiring 表（16 个 PARTIAL、3 个 NOT_WIRED）；fixture 只验口径，不等于已接。
 - **状态／缺口（PARTIAL）**：`readouts.anchorStats` 用 anchor 记录（anchorKind/reviewAt）+ `anchor_reviewed` 审计标记 reviewed，按 `anchorStats` 纯函数输出 byKind / due / reviewedDue / reviewRate；**与 anchorReviewQueue 同过滤**（排除 forgotten / retracted / superseded / tombstoned），**reviewed 只认当前周期**（audit.at >= 当前 reviewAt；上期续期审计不算本期，BH-X2-01/02 修复）；safety 提醒/撤销计数目前没有专门字段。
@@ -301,7 +301,7 @@
 | `contradiction_age` | 只算 open（3 个）；needs_more（1 个，10 天）与 waiting_evidence（2 个，均值 4 天）分开；resolved/dismissed 不进。 |
 | `provenance_coverage` | forgotten 1 条不进分母（denom 5, num 4 → 0.8）；evidence/question/anchorSourceRef 三者取并；按 kind 与 externalEvidence 分组。 |
 | `deletion_residual` | 3 条 residual=0 → allZero=true；加一条 2 → false、nonzeroRate 0.25；空输入/null；缺 residual 的 invalid 不能当 0（allZero=false）。 |
-| `touch_side_effects` | (a) **真 provider 路径 50 次**：真 `createAssociativeMemoryProvider`/handle + in-memory Repository，`handle.internal.projectForStep` ×50；每轮对真实 repo 快照用 `touchSideEffects` → 0；50 次后 records deepEqual，touches/audits 条数、meta 不变；同轮 self_recall 被 `INJECTED_THIS_TURN` 拒（**不是 clone 自比**）。(b) 合成快照纯函数单测：改 touchCount → 1 且 field=`touchCount`；改 curiosityState → 1；新增／删除记录另报。 |
+| `touch_side_effects` | (a) **真 provider 路径 50 次**：真 `createAssocWeaveProvider`/handle + in-memory Repository，`handle.internal.projectForStep` ×50；每轮对真实 repo 快照用 `touchSideEffects` → 0；50 次后 records deepEqual，touches/audits 条数、meta 不变；同轮 self_recall 被 `INJECTED_THIS_TURN` 拒（**不是 clone 自比**）。(b) 合成快照纯函数单测：改 touchCount → 1 且 field=`touchCount`；改 curiosityState → 1；新增／删除记录另报。 |
 | `touch_attestation` | 分母只算 success=true（3 条，失败 1 条排除）；self_report 2、instrumented 1；self_recall 抽检 2 抽 1 中 → 0.5。 |
 | `anchor_stats` | 到期分母只含 reviewAt<=now（2 个：含边界），已复核 1 → 0.5；upcoming 不计；缺 reviewAt 记 invalidReviewAt。 |
 | `tool_share` | userRequested/selfInitiated:false/非法 mode 全被排除 → total=3；taskShare=0.333333；target 0.33；descriptiveOnly=true；空 → null。 |
@@ -323,8 +323,8 @@ npm test
 
 **Collector** `src/telemetry/collector.mjs`
 - `createTelemetryCollector({ now?, maxEvents?=500 })`：每个事件先过 `validateMetricEvent`（字段/枚举/id 白名单，不带原文），再入有界内存环；非法事件只进 `counters.invalid`。无 I/O、无网络、无持久化、无 timer；`emitTelemetry` 吞掉 telemetry 异常，**绝不影响业务结果**。**`counts`/`summary` 是 lifetime（含已 evict 的事件），由增量聚合 `createTelemetryAggregate` 维护：O(1) counters + 一个有界 FIFO 的 recall distinct id set（cap 256）+ encounter 纯计数；不保存全事件，也没有 opKey/encounter 的 per-key map（21:35 删 `lifetimeEvents`；21:38 再收紧 key state）**；`events` 是有界窗口（≤maxEvents），`window.summary` 是窗口汇总（`summaryScope:'lifetime'`）。非 slug 的合法 opKey/turnId 在生产者侧被 sha256 成 `h_<hex>` join id（保留样本、不泄露原文；验证器仍严格），所以不会因中文/空格 opKey 丢 write_gate 样本。
-- `createAssociativeMemoryProvider` 默认**按 descriptor.ownerId 建独立 collector**（owner 隔离：B handle 的 `internal.metrics` 看不到 A 的 recordId/opKey），每个 owner 的 collector 传给自己的 recall bridge 与 handle。`opts.telemetry: null` 关闭；可传 factory `(ownerId)=>collector` 或自定义 collector（单对象 = 调用方自担共享）。没有改任何业务返回值。
-- 只读入口：**`handle.internal.metrics({ sessionId, context })`**（别名 `metricsSnapshot`、`internal.telemetry.snapshot`）：**必须显式给合法 sessionId + context**，过与读入口同一套 Session Gate + owner:desk + global-pause 检查；**不再沿用 maintenance 的无参 fallback**（无 sessionId / 错误 session / 释放后 → `ok:false, code:NOT_OWNER`）。无写入。返回 `schema:'associative-memory-telemetry.v1'`, `wiring:'PARTIAL'`, `counters`, `counts`, `summary`（lifetime）, `events`（窗口）, `window`, 以及第四轮的 `readouts`。**事件计数保持 per-owner**；`readouts` 是 provider-wide 的 canonical/indexer 聚合计数（无 recordId/opKey/正文，不是事件），包括 `provenanceCoverage`、`anchorStats`、`index`。
+- `createAssocWeaveProvider` 默认**按 descriptor.ownerId 建独立 collector**（owner 隔离：B handle 的 `internal.metrics` 看不到 A 的 recordId/opKey），每个 owner 的 collector 传给自己的 recall bridge 与 handle。`opts.telemetry: null` 关闭；可传 factory `(ownerId)=>collector` 或自定义 collector（单对象 = 调用方自担共享）。没有改任何业务返回值。
+- 只读入口：**`handle.internal.metrics({ sessionId, context })`**（别名 `metricsSnapshot`、`internal.telemetry.snapshot`）：**必须显式给合法 sessionId + context**，过与读入口同一套 Session Gate + owner:desk + global-pause 检查；**不再沿用 maintenance 的无参 fallback**（无 sessionId / 错误 session / 释放后 → `ok:false, code:NOT_OWNER`）。无写入。返回 `schema:'assoc-weave-telemetry.v1'`, `wiring:'PARTIAL'`, `counters`, `counts`, `summary`（lifetime）, `events`（窗口）, `window`, 以及第四轮的 `readouts`。**事件计数保持 per-owner**；`readouts` 是 provider-wide 的 canonical/indexer 聚合计数（无 recordId/opKey/正文，不是事件），包括 `provenanceCoverage`、`anchorStats`、`index`。
 - `snapshot.summary` 用增量聚合维护（分母口径同纯函数）：`writeGate`、`recall.candidates/distinctRecords`、`modeRoutes`、`callbacks.{admitted,dropped,droppedByReason,said,evaluated,hits,awaiting,hitRate}`、`touch.{applied,byAttestation,byVia,revives,byFromState,sampling}`、`decay`、`dnm.filtered`、`encounter`、`contradictions.{opened,closed}`、`deletionResidual.{cases,zero,nonzero,maxResidual,...}`、`toolShare`。**为保持有界，lifetime 的 writeGate 只留 outcome 计数、不再按 opKey 去重**（`replayed:true` 仍进 `excluded.replay`；正常 producer 每个逻辑写只发一条非重放事件）；encounter 只留计数、recall distinct 为 cap 256 的有界 FIFO。原始 `events` 只有 id/枚举/数值/hash；lifetime 不另存全事件。
 
 **本轮真实发出的事件（位置 → 字段）**

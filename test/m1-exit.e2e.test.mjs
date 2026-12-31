@@ -2,7 +2,7 @@
  * M1-09-C1 — committed M1 exit e2e.
  *
  * One sequential replay of the gate's 19 ad-hoc exit checks over a real
- * file-SQLite Repository and the real createAssociativeMemoryProvider/handle:
+ * file-SQLite Repository and the real createAssocWeaveProvider/handle:
  *
  *   open_question -> recall (no record yet) -> evidence -> appraise (gate) ->
  *   real record + evidence -> opKey replay -> recall/read -> projectForStep ->
@@ -256,7 +256,7 @@ test('M1-09-C1 exit e2e', async (t) => {
   assert.ok(recalled.questions.some((item) => item.question.id === opened.questionId));
   const file = recalled.files.find((entry) => entry.id === recordId);
   assert.ok(file);
-  assert.equal(file.provider, 'associative-memory-provider');
+  assert.equal(file.provider, 'assoc-weave-provider');
   assert.equal(file.recordId, recordId);
   assert.ok(file.content.includes(`来源：记忆记录 ${recordId}`));
   assert.ok(file.content.includes('不确定：'));
@@ -265,7 +265,7 @@ test('M1-09-C1 exit e2e', async (t) => {
   assert.ok(read);
   assert.equal(read.ref.id, recordId);
   assert.equal(read.record.id, recordId);
-  assert.equal(read.source.provider, 'associative-memory-provider');
+  assert.equal(read.source.provider, 'assoc-weave-provider');
   assert.ok(read.body.includes(`来源：记忆记录 ${recordId}`));
   assert.ok(read.body.includes('不确定：'));
   assert.equal(harness.handle.read({ ...scope, id: 'no-such-record' }), null);
@@ -285,7 +285,7 @@ test('M1-09-C1 exit e2e', async (t) => {
     (clue) => clue.kind === 'record' && clue.id === recordId,
   );
   assert.ok(recordClue);
-  assert.equal(recordClue.source.provider, 'associative-memory-provider');
+  assert.equal(recordClue.source.provider, 'assoc-weave-provider');
   assert.equal(recordClue.source.kind, 'MemoryRecord');
   assert.equal(recordClue.source.recordId, recordId);
   assert.equal(recordClue.source.fromQuestionId, opened.questionId);
@@ -614,7 +614,7 @@ test('M1-09-C1 exit e2e', async (t) => {
   assert.equal(control.listSensitiveCards({ ...scope, status: 'accepted' }).count, 1);
   assert.equal(control.listSensitiveCards({ ...scope, status: 'pending' }).count, 0);
 
-  // A second sensitive card is left pending across the restart (am_meta only).
+  // A second sensitive card is left pending across the restart (aw_meta only).
   const pendingOpen = harness.handle.write({
     ...scope,
     action: 'open_question',

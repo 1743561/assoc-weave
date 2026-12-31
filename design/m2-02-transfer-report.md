@@ -1,6 +1,6 @@
 # M2-02 transfer 六步 报告（2026-12-27）
 
-任务：`design/associative-memory-tasks-v1.0.md` M2-02 — 实装 `freeze → exportSnapshot → backup →
+任务：`design/assoc-weave-tasks-v1.0.md` M2-02 — 实装 `freeze → exportSnapshot → backup →
 stage → removeSource → activate`；快照保留 id、来源、scope、anchor、curiosity／touch、
 tombstone、未知字段；失败保持暂停并重试同一目标；不复活 forgotten；校验和与状态链
 （prepared→…→complete）；测每步失败、重试、激活；不自行切换。
@@ -18,12 +18,12 @@ tombstone、未知字段；失败保持暂停并重试同一目标；不复活 f
   `{hash,count,backup,phase:'backed-up'}` → `target.stage`（校 hash/count）→
   `source.removeSource` → `target.activate` → commit → journal `phase:'complete'`。
   target 从不 freeze。
-- 每端 journal 只按自己 owner 的 am_meta key；target 没有本地 journal 时凭
+- 每端 journal 只按自己 owner 的 aw_meta key；target 没有本地 journal 时凭
   `descriptor.transferStatus()` 的 owner-confirmed receipt（id 与 tx 匹配、from/to 含本
   providerId、phase 未完成）在 backup/stage 中 adopt：`role:'target'`，
   snapshotHash=fish 同式 `sha256(JSON.stringify(snapshot))`，contentHash=表内容摘要，
   count=entries.length。target 的 backup 无 backupDirectory 时把 verified copy 存
-  am_meta 的 `transfer.backup.<ownerTag>:<tx>`（native→fish 时 fish 的 journal.backup
+  aw_meta 的 `transfer.backup.<ownerTag>:<tx>`（native→fish 时 fish 的 journal.backup
   取 source.backup 的返回路径，不依赖 target 返回的 file）。
 - 双端下 source journal 停在 backed-up（stage 在 target），target journal 停在 staged
   （source.removeSource 在 source）：`removeSource` 允许 backed-up/staged，
@@ -66,14 +66,14 @@ tombstone、未知字段；失败保持暂停并重试同一目标；不复活 f
 
 - target 允许无 `extensions.fishMemory.tables` 的 generic dsh.memory-snapshot v1；
   validateSnapshot(snapshot,{allowGeneric:true}) 只在 target 接纳路径（role target）。
-- entries[{id,entry:{content,title,...}}] → am_record 行：id 沿用；kind=episodic（若
+- entries[{id,entry:{content,title,...}}] → aw_record 行：id 沿用；kind=episodic（若
   entry.kind 合法则用）；entry='curiosity'；gist=herWords=content（无 content 用 title）；
   domain 合法则用否则 world；scope=entry.context.channelId 合法则用否则 owner:desk；
   confidence=clamp(entry.confidence) 否则 DEFAULT_CONFIDENCE=0.3；importance=clamp(
   entry.importance??entry.strength) 否则 0.5；state=provisional；validFrom/createdAt 取
   entry.createdAt/occurredAt/updatedAt，无则固定 1970-01-01T00:00:00.000Z（保证 contentHash
   可重复）；lastTouchedAt=updatedAt??created；policy_version=POLICY_VERSION；
-  am_meta 写 schema_version='1'、policy_version='v1.1'。未知 native 字段留在 snapshot
+  aw_meta 写 schema_version='1'、policy_version='v1.1'。未知 native 字段留在 snapshot
   extras carry（下一轮 export 保留，如 throughEventId）。
 - 同 hash: transferSnapshotHash(nativeSnapshot) 与 fish journal hash 一致；count=
   snapshot.entries.length（stage 返回同值给 fish 校）。fish→native 是 source-only 流程，
@@ -111,8 +111,8 @@ tombstone、未知字段；失败保持暂停并重试同一目标；不复活 f
 
 - 新增 `src/services/transfer-service.mjs`（`createTransferService`）。
 - 新增 `test/transfer-service.test.mjs`：**初版 6 条；第二轮后 15 tests / 15 pass / 0 fail**（真 Repository 临时
-  SQLite 文件 + 真 `createAssociativeMemoryProvider` / handle；`node --test ... test/transfer-service.test.mjs`）。
-- 修改 `src/provider/associative-memory-provider.mjs`：每个 handle 创建一个 transferService，
+  SQLite 文件 + 真 `createAssocWeaveProvider` / handle；`node --test ... test/transfer-service.test.mjs`）。
+- 修改 `src/provider/assoc-weave-provider.mjs`：每个 handle 创建一个 transferService，
   传 `ownerId=descriptor.ownerId`、`providerId=PROVIDER_ID`、`backupDirectory =
   opts.transferBackupDirectory ?? opts.backupDirectory`、`authorize=gate.authorize`、
   `transferStatus=descriptor.transferStatus`；代 handle 传给 createHandle。
@@ -182,28 +182,28 @@ handle.internal.transfer.rollback({...scope, transactionId})
   assets: [],
   extensions: {
     fishMemory: {
-      format: 'associative-memory-transfer.v1', providerId, ownerId, exportedAt,
+      format: 'assoc-weave-transfer.v1', providerId, ownerId, exportedAt,
       policyVersion, schemaVersion, tableNames,
-      tables: { am_meta:[...], am_interest:[...], ..., am_tombstone:[...] },  // 全 16 张
-      counts: { am_record:n, ... }
+      tables: { aw_meta:[...], aw_interest:[...], ..., aw_tombstone:[...] },  // 全 16 张
+      counts: { aw_record:n, ... }
     }
   }
 }
 ```
 
-- **`extensions.fishMemory.tables` 是 `SELECT *` 的全量 canonical dump（16 张 am_* 表）**：
+- **`extensions.fishMemory.tables` 是 `SELECT *` 的全量 canonical dump（16 张 aw_* 表）**：
   - 保留 `id`、`fromQuestionId`/evidence 链接/`anchorSourceRef`（来源）、`scope`、anchor
     字段、`curiosityState`/`lastTouchedAt`/`touchCount`/`touchKinds`、`supersedes`/
     `supersededBy`、touch 行、contradiction、AssociationEdge、encounter、DNM、appraisal、
-    inquiry/evidence、tombstone、audit、idempotency、am_meta（schema/policy/consolidate
+    inquiry/evidence、tombstone、audit、idempotency、aw_meta（schema/policy/consolidate
     等、自定义 meta 也保留）。
-  - **tombstone / forgotten**：`am_tombstone` 原样在 tables 和导出/还原；forgotten 的
+  - **tombstone / forgotten**：`aw_tombstone` 原样在 tables 和导出/还原；forgotten 的
     `gist=''`/`herWords=null` 的已抹正文原样，不把它变回 active/provisional。测试整链后
     `state='forgotten'`、tombstone 仍在，recall/read 仍看不到（不复活）。
   - **未知字段**：dump 用 `SELECT *`（含 `PRAGMA table_xinfo` 的非 generated 列），
-    例如 `ALTER TABLE am_record ADD COLUMN future_note TEXT` 的未知列/值随快照往返
+    例如 `ALTER TABLE aw_record ADD COLUMN future_note TEXT` 的未知列/值随快照往返
     （真测试）。snapshot 的未知顶层字段、未知 extensions 命名空间、未知 fishMemory 字段、
-    entry 未知字段、非空 assets 经 `transfer.carry`（am_meta）跨 activate 保留，下一次
+    entry 未知字段、非空 assets 经 `transfer.carry`（aw_meta）跨 activate 保留，下一次
     export 原样再出现（真测试 `unknownTop` / `unknownVendor` / `futureSection` /
     `futureEntryField`）。
   - **provenance**：每个 entry 带 `entry.provenance = {recordId, fromQuestionId,
@@ -220,7 +220,7 @@ handle.internal.transfer.rollback({...scope, transactionId})
 
 ## 4. 状态链、幂等、失败/重试
 
-- journal 持久化在 `am_meta['transfer.current']`：
+- journal 持久化在 `aw_meta['transfer.current']`：
   `{transactionId, phase, phases:[...], ownerId, providerId, startedAt, updatedAt,
   snapshotHash, contentHash, count, backupFile, backupSha256, exportedAt, removedAt,
   activatedAt, completedAt}`。`transfer.stage.<tx>` 存 staged snapshot；
@@ -247,7 +247,7 @@ handle.internal.transfer.rollback({...scope, transactionId})
     extension / schema 错 → stage INVALID；phase 都保持；
   - 源在 staged 后被改 → removeSource STALE、源保留；改回 → 成功；activate 后重放同 tx
     → replayed 不重复写。
-- **断点/重启**：journal/stage/backup 都在 am_meta + 文件；新 `createTransferService` 实例
+- **断点/重启**：journal/stage/backup 都在 aw_meta + 文件；新 `createTransferService` 实例
   同一 Repository 读取到 `staged`，继续 `removeSource`/`rollback` 成功（测试）。
 - **rollback**：prepared/backed-up/staged 时只置 `rolled-back`（源未清）；source-removed/
   activated/complete 时用 staged 或已验证 backup 文件（hash 必等）恢复 canonical 并置
@@ -273,7 +273,7 @@ handle.internal.transfer.rollback({...scope, transactionId})
 
 1. **full six-step chain**：种入 provenance/evidence、scope、anchor、curiosity/touch、
    touch、contradiction、association、encounter、DNM、forgotten+tombstone、未知 SQLite
-   列 `future_note` 后 freeze→export→backup→stage→removeSource→activate：逐表除 am_meta
+   列 `future_note` 后 freeze→export→backup→stage→removeSource→activate：逐表除 aw_meta
    外深等、unknown 列保留、tombstone=1、forgotten 仍 forgotten、handle.read(forgotten)=null、
    recall 不含 forgotten、entries 带 provenance/anchor/touch 字段、phases 全链、
    `spies.setEnabled=0`、`requestConnection=0`。
@@ -295,7 +295,7 @@ handle.internal.transfer.rollback({...scope, transactionId})
 复跑：
 
 ```
-cd associative-memory
+cd assoc-weave
 node --test --test-concurrency=1 --test-isolation=none test/transfer-service.test.mjs
 node --test --test-concurrency=1 --test-isolation=none test/provider-handle.test.mjs
 npm test
@@ -308,11 +308,11 @@ npm test
 - **未用真实 fish host 跑 `memory-transaction.js` 的跨 provider 编排**：本轮以真 provider/
   handle + 注入的 `descriptor.transferStatus()` seam 走通本地六步（fish paused 时的
   owner-confirmed receipt 与 Session Gate 两条权限路径）；真实 fish 端到端仍属 M0 门槛。
-- 单 provider 的全链 / 同库 roundtrip；没有做 **native ↔ associative-memory** 的快照字段映射
+- 单 provider 的全链 / 同库 roundtrip；没有做 **native ↔ assoc-weave** 的快照字段映射
   （要求 source 的 `extensions.fishMemory.tables`；不带它的 generic
   dsh.memory-snapshot entries-only 会被 stage 以 INVALID 拒）。两个独立 provider 之间的
   source/target 分端编排未单测（fish 的 transferMemory 扮演该编排）。
-- 未写逐步骤的 `am_audit` 行：快照保留既有 audit 行与 provenance，但 transfer 自身不新增
+- 未写逐步骤的 `aw_audit` 行：快照保留既有 audit 行与 provenance，但 transfer 自身不新增
   审计事件（如需，后续可在 service 状态变更处补 hash/id-only 审计）。
 - 未知列若目标 schema 不存在会被跳过（同 schema roundtrip 已测 `future_note`）；
   未知表同理（不创建新表）。`transfer.carry` 只保 snapshot 级未知字段/扩展/entry 字段/

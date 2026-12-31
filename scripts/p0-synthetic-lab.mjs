@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { createAssociativeMemoryProvider } from '../src/provider/associative-memory-provider.mjs';
+import { createAssocWeaveProvider } from '../src/provider/assoc-weave-provider.mjs';
 import { CAPABILITIES_SNAPSHOT } from '../src/contract/contract-shape.mjs';
 import { sampleSelfRecallTouches } from '../src/services/self-recall-sampling.mjs';
 
@@ -14,7 +14,7 @@ const legacy=process.argv.includes('--legacy');
 const S={sessionId:'synthetic-fish-session',context:{channelId:'owner:desk'}};
 const when=d=>new Date(Date.UTC(2030,0,1)+d*86400000).toISOString();
 const clock={now:when(0)};
-const p=createAssociativeMemoryProvider({databasePath:path.join(dir,'memory.sqlite'),now:()=>clock.now,transferBackupDirectory:path.join(dir,'backups'),subjectiveEncoding:!legacy,semanticRecall:!legacy});
+const p=createAssocWeaveProvider({databasePath:path.join(dir,'memory.sqlite'),now:()=>clock.now,transferBackupDirectory:path.join(dir,'backups'),subjectiveEncoding:!legacy,semanticRecall:!legacy});
 const results={synthetic:true,source:legacy?'legacy flags disabled':'P0 experiment both flags enabled',dir,days:90,fishIds:5,namespaces:10,owners:10,turns:0,assistantMessages:0,persisted:0,routineRecordIds:0,replayed:0,checks:{},populations:{},metrics:[],lifecycle:[],failures:[]};
 function check(key, condition, detail) {const c=results.checks[key]??={pass:0,fail:0};c[condition?'pass':'fail']++;if(!condition&&results.failures.length<30)results.failures.push({key,detail});}
 function okay(x){assert.equal(x.ok,true,JSON.stringify(x));return x;}
@@ -113,10 +113,10 @@ try{
  const touches=[];
  for(const f of files){
   const db=new DatabaseSync(f,{readOnly:true});
-  const pop=db.prepare('select count(*) as records, sum(case when from_question_id is null and entry=\'curiosity\' then 1 else 0 end) as noQuestionCuriosity from am_record').get();
-  const appraisals=db.prepare('select count(*) as n from am_appraisal').get().n;
+  const pop=db.prepare('select count(*) as records, sum(case when from_question_id is null and entry=\'curiosity\' then 1 else 0 end) as noQuestionCuriosity from aw_record').get();
+  const appraisals=db.prepare('select count(*) as n from aw_appraisal').get().n;
   results.populations[path.basename(f)]={...pop,appraisals};
-  touches.push(...db.prepare('select id,record_id as recordId,via,success,attestation,at,op_key as opKey,source_ref as sourceRef from am_touch').all().map(t=>({...t,success:t.success===1})));
+  touches.push(...db.prepare('select id,record_id as recordId,via,success,attestation,at,op_key as opKey,source_ref as sourceRef from aw_touch').all().map(t=>({...t,success:t.success===1})));
   db.close();
  }
  const five=sampleSelfRecallTouches(touches,{rate:.05,seed:'synthetic-lab-v1'}), ten=sampleSelfRecallTouches(touches,{rate:.10,seed:'synthetic-lab-v1'});

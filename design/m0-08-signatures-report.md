@@ -1,6 +1,6 @@
 # M0-08 报告 — write／update／consolidate 真实签名与契约向量冻结
 
-> 2026-12-29 · 任务原文：`../../design/associative-memory-tasks-v1.1.md` M0-08。
+> 2026-12-29 · 任务原文：`../../design/assoc-weave-tasks-v1.1.md` M0-08。
 > 性质：**只读实测**（安装的 fish 1.3.5 `lib/memory-provider.js`、`lib/memory-transaction.js` 等源码静态探针 + 漂移测试）。未修改 fish 源码/安装文件、真实 profile/数据/backend。
 > 结论：**fish 1.3.5 对 `handle` 的 11 个方法做存在性检查，但实际调用点只有 8 个 handle 方法 + 6 个 transfer 方法 + manifest 读取；`write` / `update` / `consolidate` 在 fish 1.3.5 没有任何调用点 → 入参/返回「未证实」，按 provider 自定义签名冻结并写清。** 契约图已经写入 `fixtures/contract-vector.json`（`vectorVersion: m0-08-frozen-20261229`），并有真实源码漂移测试。
 

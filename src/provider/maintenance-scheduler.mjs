@@ -6,7 +6,7 @@
  * "the next owner:desk round lazy catch-up plus a daily low-peak sweep".
  *
  * This module only answers two questions, synchronously and from persisted
- * `am_meta` watermarks:
+ * `aw_meta` watermarks:
  *
  *   - `lazy`  : at most once per rolling interval (default: 1 hour). The
  *               first owner:desk round after deployment is due.
@@ -20,7 +20,7 @@
  * writes a domain row. It only records the watermark AFTER a gated run
  * succeeded (`mark(plan)`).
  *
- * am_meta keys (all values are strings, like every am_meta value):
+ * aw_meta keys (all values are strings, like every aw_meta value):
  *   maintenance.lazy_at    ISO time of the last accepted lazy/sweep run
  *   maintenance.sweep_day  UTC YYYY-MM-DD of the last accepted low-peak sweep
  */
@@ -95,7 +95,7 @@ export function createMaintenanceScheduler(options = {}) {
     }
   }
 
-  /** Pure-ish due calculation; reads two am_meta values, writes nothing. */
+  /** Pure-ish due calculation; reads two aw_meta values, writes nothing. */
   function plan(nowValue) {
     const now = resolveNow(nowValue);
     const nowMs = toEpochMs(now, 'now');

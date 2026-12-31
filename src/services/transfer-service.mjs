@@ -25,10 +25,10 @@
  *
  * Snapshot (dsh.memory-snapshot v1):
  *   { schema, version, ownerId, entries:[{id, entry:{...record, provenance}}],
- *     assets:[], extensions:{ associativeMemory:{ format, providerId, exportedAt,
- *     policyVersion, schemaVersion, tableNames, tables:{am_*: rows},
+ *     assets:[], extensions:{ assocWeave:{ format, providerId, exportedAt,
+ *     policyVersion, schemaVersion, tableNames, tables:{aw_*: rows},
  *     counts } } }
- * The full 16 canonical tables are in extensions.associativeMemory.tables (all
+ * The full 16 canonical tables are in extensions.assocWeave.tables (all
  * columns incl. unknown ones returned by SELECT *, all rows incl. tombstones).
  * This preserves id, provenance (fromQuestionId/evidenceIds/anchor/source),
  * scope, anchor, curiosity/touch, superseded chains, tombstone/fogotten state
@@ -45,7 +45,7 @@
  *     retained);
  *   - activate restores from the staged snapshot inside one transaction,
  *     re-verifies the restored content digest, then marks complete;
- *   - forgotten rows keep their am_tombstone; the snapshot never clears a
+ *   - forgotten rows keep their aw_tombstone; the snapshot never clears a
  *     tombstone or restores a scrubbed body (the original forgotten row is
  *     already body-less in the source dump);
  *   - no self-switch: no descriptor mutation happens here.
@@ -107,7 +107,7 @@ export const TRANSFER_STEPS = Object.freeze([
 
 export const TRANSFER_SNAPSHOT_SCHEMA = 'dsh.memory-snapshot';
 export const TRANSFER_SNAPSHOT_VERSION = 1;
-export const TRANSFER_FORMAT = 'associative-memory-transfer.v1';
+export const TRANSFER_FORMAT = 'assoc-weave-transfer.v1';
 export const TRANSFER_BACKUP_PREFIX = 'memory-transfer-';
 
 const META_PREFIX = 'transfer.';
@@ -115,9 +115,9 @@ const JOURNAL_KEY = 'transfer.current';
 const STAGE_PREFIX = 'transfer.stage.';
 const CARRY_KEY = 'transfer.carry';
 const OWNER_DESK = 'owner:desk';
-const ASSOCIATIVE_MEMORY = 'associativeMemory';
+const ASSOC_WEAVE = 'assocWeave';
 const SNAPSHOT_TOP_KEYS = new Set(['schema', 'version', 'ownerId', 'entries', 'assets', 'extensions']);
-const ASSOCIATIVE_MEMORY_EXT_KEYS = new Set([
+const ASSOC_WEAVE_EXT_KEYS = new Set([
   'format',
   'providerId',
   'ownerId',
@@ -198,7 +198,7 @@ function fileSafeTransactionId(value) {
 
 function listCanonicalTables(db) {
   return db
-    .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'am_%' ORDER BY name")
+    .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'aw_%' ORDER BY name")
     .all()
     .map((row) => row.name);
 }
@@ -214,7 +214,7 @@ function writableColumns(db, table) {
 }
 
 /**
- * Full canonical dump. am_meta rows owned by this transfer service
+ * Full canonical dump. aw_meta rows owned by this transfer service
  * (`transfer.*`) are excluded so the journal/stage/carry never leak into or
  * overwrite a snapshot. Unknown columns/tables are included verbatim via
  * SELECT *. Row order is deterministic (rowid).
@@ -223,7 +223,7 @@ function dumpCanonicalTables(db) {
   const out = {};
   for (const table of listCanonicalTables(db)) {
     let rows = db.prepare(`SELECT * FROM ${quoteIdent(table)} ORDER BY rowid`).all();
-    if (table === 'am_meta') {
+    if (table === 'aw_meta') {
       rows = rows.filter((row) => !(typeof row.key === 'string' && row.key.startsWith(META_PREFIX)));
     }
     out[table] = rows.map((row) => ({ ...row }));
@@ -248,22 +248,22 @@ function contentHashOfTables(tables) {
 
 // All 16 canonical tables (sorted) used for native-entry → model mapping.
 const NATIVE_TABLE_NAMES = Object.freeze([
-  'am_appraisal',
-  'am_association_edge',
-  'am_audit',
-  'am_contradiction',
-  'am_do_not_mention',
-  'am_encounter',
-  'am_evidence',
-  'am_idempotency',
-  'am_inquiry',
-  'am_interest',
-  'am_meta',
-  'am_question',
-  'am_record',
-  'am_record_evidence',
-  'am_tombstone',
-  'am_touch',
+  'aw_appraisal',
+  'aw_association_edge',
+  'aw_audit',
+  'aw_contradiction',
+  'aw_do_not_mention',
+  'aw_encounter',
+  'aw_evidence',
+  'aw_idempotency',
+  'aw_inquiry',
+  'aw_interest',
+  'aw_meta',
+  'aw_question',
+  'aw_record',
+  'aw_record_evidence',
+  'aw_tombstone',
+  'aw_touch',
 ]);
 const NATIVE_FALLBACK_TIME = '1970-01-01T00:00:00.000Z';
 const RECORD_DOMAINS = new Set(['shared', 'task', 'self', 'world']);
@@ -284,14 +284,14 @@ function clampUnit(value, fallback) {
     : fallback;
 }
 
-function hasAssociativeMemoryTables(snapshot) {
-  const fish = snapshot?.extensions?.[ASSOCIATIVE_MEMORY];
+function hasAssocWeaveTables(snapshot) {
+  const fish = snapshot?.extensions?.[ASSOC_WEAVE];
   return isPlainObject(fish) && isPlainObject(fish.tables);
 }
 
 /**
  * Map a generic dsh.memory-snapshot (fish native `memory-portable.js` shape:
- * entries[{id, entry:{content,title,...}}], no associativeMemory extension) onto our
+ * entries[{id, entry:{content,title,...}}], no assocWeave extension) onto our
  * canonical tables. This is the native→fish direction of the same transfer
  * protocol. Unknown native fields are kept in the snapshot extras carry.
  */
@@ -317,7 +317,7 @@ function nativeSnapshotToTables(snapshot) {
     const updated = isValidIso(raw.updatedAt) ?? created;
     const context = isPlainObject(raw.context) ? raw.context : {};
     const scope = isNonEmptyString(context.channelId) ? context.channelId : OWNER_DESK;
-    tables.am_record.push({
+    tables.aw_record.push({
       id: item.id,
       kind: RECORD_KINDS.has(raw.kind) ? raw.kind : 'episodic',
       entry: 'curiosity',
@@ -355,8 +355,8 @@ function nativeSnapshotToTables(snapshot) {
       updated_at: updated,
     });
   }
-  tables.am_meta.push({ key: 'schema_version', value: '1' });
-  tables.am_meta.push({ key: 'policy_version', value: 'v1.1' });
+  tables.aw_meta.push({ key: 'schema_version', value: '1' });
+  tables.aw_meta.push({ key: 'policy_version', value: 'v1.1' });
   return tables;
 }
 
@@ -364,8 +364,8 @@ function clearCanonicalTables(db, { keepTransferMeta = true } = {}) {
   const removed = {};
   for (const table of listCanonicalTables(db)) {
     let info;
-    if (table === 'am_meta' && keepTransferMeta) {
-      info = db.prepare("DELETE FROM am_meta WHERE key NOT LIKE 'transfer.%'").run();
+    if (table === 'aw_meta' && keepTransferMeta) {
+      info = db.prepare("DELETE FROM aw_meta WHERE key NOT LIKE 'transfer.%'").run();
     } else {
       info = db.prepare(`DELETE FROM ${quoteIdent(table)}`).run();
     }
@@ -382,9 +382,9 @@ function clearCanonicalTables(db, { keepTransferMeta = true } = {}) {
  * the snapshot itself).
  */
 function restoreCanonicalTables(db, snapshot) {
-  const tables = snapshot?.extensions?.[ASSOCIATIVE_MEMORY]?.tables;
+  const tables = snapshot?.extensions?.[ASSOC_WEAVE]?.tables;
   if (!isPlainObject(tables)) {
-    throw new MemoryRuleError('INVALID', 'snapshot.extensions.associativeMemory.tables is required');
+    throw new MemoryRuleError('INVALID', 'snapshot.extensions.assocWeave.tables is required');
   }
   const available = new Set(listCanonicalTables(db));
   const skippedTables = [];
@@ -420,7 +420,7 @@ function restoreCanonicalTables(db, snapshot) {
       const keys = Object.keys(row).filter((key) => columns.has(key));
       if (keys.length === 0) continue;
       // Never let a snapshot write this service's transfer-control meta rows.
-      if (table === 'am_meta' && keys.includes('key') && String(row.key).startsWith(META_PREFIX)) continue;
+      if (table === 'aw_meta' && keys.includes('key') && String(row.key).startsWith(META_PREFIX)) continue;
       const sql = `INSERT INTO ${quoteIdent(table)} (${keys.map(quoteIdent).join(', ')})`
         + ` VALUES (${keys.map(() => '?').join(', ')})`;
       db.prepare(sql).run(...keys.map((key) => row[key]));
@@ -477,7 +477,7 @@ export function createTransferService(options = {}) {
     throw new TypeError('createTransferService: ownerId must be a non-empty string');
   }
   const ownerId = options.ownerId ?? null;
-  const providerId = isNonEmptyString(options.providerId) ? options.providerId : 'associative-memory-m1';
+  const providerId = isNonEmptyString(options.providerId) ? options.providerId : 'assoc-weave-m1';
   const backupDirectory = isNonEmptyString(options.backupDirectory) ? options.backupDirectory : null;
   const policyVersion = options.policyVersion === undefined ? POLICY_VERSION : options.policyVersion;
   const idFactory = options.newId ?? ((prefix) => `${prefix}_${randomUUID()}`);
@@ -524,7 +524,7 @@ export function createTransferService(options = {}) {
       const parsed = JSON.parse(raw);
       return isPlainObject(parsed) ? parsed : null;
     } catch {
-      throw new MemoryRuleError('UNAVAILABLE', 'transfer journal in am_meta is not valid JSON');
+      throw new MemoryRuleError('UNAVAILABLE', 'transfer journal in aw_meta is not valid JSON');
     }
   }
 
@@ -618,7 +618,7 @@ export function createTransferService(options = {}) {
   // A non-empty target must not be overwritten by default. When the owner
   // explicitly confirms (input.confirmOverwrite === true), the target's
   // pre-transfer canonical state is persisted SEPARATELY from the incoming
-  // snapshot under a transfer.* am_meta key that activate() preserves, so a
+  // snapshot under a transfer.* aw_meta key that activate() preserves, so a
   // restart can still restore the original target (rollback stays available).
   function targetOriginalKeyFor(transactionId) {
     return `${META_PREFIX}target-original.${ownerTag}:${transactionId}`;
@@ -639,13 +639,13 @@ export function createTransferService(options = {}) {
 
   /**
    * True when the canonical tables contain owner data. Fresh repositories
-   * only carry the schema/policy markers in am_meta; index and maintenance
+   * only carry the schema/policy markers in aw_meta; index and maintenance
    * watermarks are derived bookkeeping, not user data.
    */
   function targetHasData(tables) {
     for (const [name, rows] of Object.entries(isPlainObject(tables) ? tables : {})) {
       if (!Array.isArray(rows)) continue;
-      if (name === 'am_meta') {
+      if (name === 'aw_meta') {
         for (const row of rows) {
           const key = typeof row?.key === 'string' ? row.key : '';
           if (key === 'schema_version' || key === 'policy_version') continue;
@@ -819,8 +819,8 @@ export function createTransferService(options = {}) {
 
   function buildBaseSnapshot(nowIsoValue) {
     const tables = dumpCanonicalTables(db());
-    const records = Array.isArray(tables.am_record) ? tables.am_record : [];
-    const links = Array.isArray(tables.am_record_evidence) ? tables.am_record_evidence : [];
+    const records = Array.isArray(tables.aw_record) ? tables.aw_record : [];
+    const links = Array.isArray(tables.aw_record_evidence) ? tables.aw_record_evidence : [];
     const entries = records.map((row) => {
       let record = null;
       try {
@@ -852,7 +852,7 @@ export function createTransferService(options = {}) {
     const counts = {};
     for (const [name, rows] of Object.entries(tables)) counts[name] = rows.length;
     const schemaVersion = (() => {
-      const metaRow = (tables.am_meta ?? []).find((row) => row.key === 'schema_version');
+      const metaRow = (tables.aw_meta ?? []).find((row) => row.key === 'schema_version');
       return metaRow ? metaRow.value : null;
     })();
     const snapshot = {
@@ -862,7 +862,7 @@ export function createTransferService(options = {}) {
       entries,
       assets: [],
       extensions: {
-        [ASSOCIATIVE_MEMORY]: {
+        [ASSOC_WEAVE]: {
           format: TRANSFER_FORMAT,
           providerId,
           ownerId: ownerId ?? null,
@@ -884,11 +884,11 @@ export function createTransferService(options = {}) {
       if (!(key in snapshot)) snapshot[key] = value;
     }
     for (const [key, value] of Object.entries(carry.extensions ?? {})) {
-      if (key !== ASSOCIATIVE_MEMORY && !(key in snapshot.extensions)) snapshot.extensions[key] = value;
+      if (key !== ASSOC_WEAVE && !(key in snapshot.extensions)) snapshot.extensions[key] = value;
     }
-    const associativeMemory = snapshot.extensions[ASSOCIATIVE_MEMORY];
-    for (const [key, value] of Object.entries(carry.associativeMemory ?? {})) {
-      if (!(key in associativeMemory)) associativeMemory[key] = value;
+    const assocWeave = snapshot.extensions[ASSOC_WEAVE];
+    for (const [key, value] of Object.entries(carry.assocWeave ?? {})) {
+      if (!(key in assocWeave)) assocWeave[key] = value;
     }
     const byId = new Map(snapshot.entries.map((entry) => [entry.id, entry]));
     for (const [id, extra] of Object.entries(carry.entries ?? {})) {
@@ -904,17 +904,17 @@ export function createTransferService(options = {}) {
 
   /** Extras present in `incoming` but absent from the freshly built base. */
   function collectExtras(baseSnapshot, incomingSnapshot) {
-    const extras = { topLevel: {}, extensions: {}, associativeMemory: {}, entries: {} };
+    const extras = { topLevel: {}, extensions: {}, assocWeave: {}, entries: {} };
     for (const [key, value] of Object.entries(incomingSnapshot)) {
       if (!SNAPSHOT_TOP_KEYS.has(key)) extras.topLevel[key] = value;
     }
     for (const [key, value] of Object.entries(incomingSnapshot.extensions ?? {})) {
-      if (key !== ASSOCIATIVE_MEMORY) extras.extensions[key] = value;
+      if (key !== ASSOC_WEAVE) extras.extensions[key] = value;
     }
-    const baseFish = baseSnapshot.extensions[ASSOCIATIVE_MEMORY];
-    const incomingFish = incomingSnapshot.extensions?.[ASSOCIATIVE_MEMORY] ?? {};
+    const baseFish = baseSnapshot.extensions[ASSOC_WEAVE];
+    const incomingFish = incomingSnapshot.extensions?.[ASSOC_WEAVE] ?? {};
     for (const [key, value] of Object.entries(incomingFish)) {
-      if (!ASSOCIATIVE_MEMORY_EXT_KEYS.has(key)) extras.associativeMemory[key] = value;
+      if (!ASSOC_WEAVE_EXT_KEYS.has(key)) extras.assocWeave[key] = value;
     }
     const baseById = new Map(baseSnapshot.entries.map((entry) => [entry.id, entry]));
     for (const incoming of incomingSnapshot.entries ?? []) {
@@ -943,18 +943,18 @@ export function createTransferService(options = {}) {
     if (snapshot.extensions !== undefined && !isPlainObject(snapshot.extensions)) {
       return 'snapshot.extensions must be an object';
     }
-    const fish = snapshot.extensions?.[ASSOCIATIVE_MEMORY];
+    const fish = snapshot.extensions?.[ASSOC_WEAVE];
     const hasTables = isPlainObject(fish) && isPlainObject(fish.tables);
     if (!hasTables) {
       // Native fish snapshots (memory-portable.js) are generic entries-only
       // dsh.memory-snapshot v1 objects. Only a target-side admission (owner-
       // confirmed transfer receipt) may accept them; our own full snapshots
-      // always carry the associativeMemory tables.
+      // always carry the assocWeave tables.
       if (fish !== undefined && fish !== null && !isPlainObject(fish)) {
-        return 'snapshot.extensions.associativeMemory must be an object';
+        return 'snapshot.extensions.assocWeave must be an object';
       }
       if (!allowGeneric) {
-        return 'snapshot.extensions.associativeMemory.tables is required for a full-fidelity transfer';
+        return 'snapshot.extensions.assocWeave.tables is required for a full-fidelity transfer';
       }
       if (!snapshot.entries.every((entry) => isPlainObject(entry) && isNonEmptyString(entry.id))) {
         return 'snapshot.entries[].id is required';
@@ -971,7 +971,7 @@ export function createTransferService(options = {}) {
   }
 
   function contentHashForSnapshot(snapshot) {
-    if (hasAssociativeMemoryTables(snapshot)) return contentHashOfTables(snapshot.extensions[ASSOCIATIVE_MEMORY].tables);
+    if (hasAssocWeaveTables(snapshot)) return contentHashOfTables(snapshot.extensions[ASSOC_WEAVE].tables);
     return contentHashOfTables(nativeSnapshotToTables(snapshot));
   }
 
@@ -1128,7 +1128,7 @@ export function createTransferService(options = {}) {
       count: snapshot.entries.length,
       backupFile: null,
       backupSha256: null,
-      sourceFormat: hasAssociativeMemoryTables(snapshot) ? 'associative-memory' : 'native-snapshot',
+      sourceFormat: hasAssocWeaveTables(snapshot) ? 'assoc-weave' : 'native-snapshot',
       ...original.fields,
       targetOverwriteConfirmed: confirmed,
     };
@@ -1233,7 +1233,7 @@ export function createTransferService(options = {}) {
       if (backupDirectory === null) {
         // fish native→provider: the target's backup result is not the
         // journal.backup path (source.backup's file is), so a target without
-        // a configured directory can still keep its verified copy in am_meta.
+        // a configured directory can still keep its verified copy in aw_meta.
         if (journal.role !== 'target') {
           return failure('UNAVAILABLE', 'transfer backupDirectory is not configured');
         }
@@ -1449,7 +1449,7 @@ export function createTransferService(options = {}) {
         fresh.updatedAt = now;
         writeJournal(tx, fresh);
       });
-      // The raw transfer stage snapshot (not source data) is kept in am_meta.
+      // The raw transfer stage snapshot (not source data) is kept in aw_meta.
       return { ok: true, phase: 'source-removed', transactionId: txId, removed, replayed: false };
     } catch (error) {
       return toFailure(error);
@@ -1462,13 +1462,13 @@ export function createTransferService(options = {}) {
 
   function restoreFromSnapshot(snapshot, journal, now, { complete, expectedContentHash = journal.contentHash }) {
     let restored = null;
-    const restorableSnapshot = hasAssociativeMemoryTables(snapshot)
+    const restorableSnapshot = hasAssocWeaveTables(snapshot)
       ? snapshot
       : {
         ...snapshot,
         extensions: {
           ...(isPlainObject(snapshot.extensions) ? snapshot.extensions : {}),
-          [ASSOCIATIVE_MEMORY]: { tables: nativeSnapshotToTables(snapshot) },
+          [ASSOC_WEAVE]: { tables: nativeSnapshotToTables(snapshot) },
         },
       };
     repository.transaction((tx) => {
@@ -1488,13 +1488,13 @@ export function createTransferService(options = {}) {
       const carry = collectExtras(restoredSnapshot.snapshot, snapshot);
       const hasExtras = Object.keys(carry.topLevel).length > 0
         || Object.keys(carry.extensions).length > 0
-        || Object.keys(carry.associativeMemory).length > 0
+        || Object.keys(carry.assocWeave).length > 0
         || Object.keys(carry.entries).length > 0
         || Object.keys(carry).includes('assets');
       if (hasExtras) tx.setMeta(carryKey, JSON.stringify(carry));
       if (!hasExtras) {
         const conn2 = tx.getRawConnection();
-        conn2.prepare('DELETE FROM am_meta WHERE key = ?').run(carryKey);
+        conn2.prepare('DELETE FROM aw_meta WHERE key = ?').run(carryKey);
       }
       const fresh = { ...journal, updatedAt: now };
       if (complete) {
@@ -1510,7 +1510,7 @@ export function createTransferService(options = {}) {
       }
       writeJournal(tx, fresh);
       const conn3 = tx.getRawConnection();
-      conn3.prepare('DELETE FROM am_meta WHERE key = ?').run(stageKeyOf(journal.transactionId));
+      conn3.prepare('DELETE FROM aw_meta WHERE key = ?').run(stageKeyOf(journal.transactionId));
     });
     return restored;
   }
@@ -1607,7 +1607,7 @@ export function createTransferService(options = {}) {
           fresh.updatedAt = now;
           writeJournal(tx, fresh);
           const conn = tx.getRawConnection();
-          conn.prepare('DELETE FROM am_meta WHERE key = ?').run(stageKeyOf(txId));
+          conn.prepare('DELETE FROM aw_meta WHERE key = ?').run(stageKeyOf(txId));
         });
         return { ok: true, phase: 'rolled-back', transactionId: txId, restored: false, replayed: false };
       }

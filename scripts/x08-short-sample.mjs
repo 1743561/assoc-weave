@@ -35,7 +35,7 @@ import { parseDiaryText, buildDiaryReviewPacket, X08_DIARY_PACKET_SCHEMA } from 
 
 const DATE_FILE_RE = /^(\d{4}-\d{2}-\d{2})\.md$/i;
 const DEFAULTS = {
-  fmDb: 'C:/Users/admin/.dsh-associative-memory/associative-memory.sqlite',
+  fmDb: 'C:/Users/admin/.dsh-assoc-weave/assoc-weave.sqlite',
   harnessDb: 'C:/Users/admin/.dsh/memory/memory.db',
   diaryDir: 'C:/Users/admin/.dsh-fish/diary',
 };
@@ -46,12 +46,12 @@ function assertWindowDays(value) {
 }
 
 export function sampleShortFm(dbPath, options = {}) {
-  if (!existsSync(dbPath)) throw new Error(`associative-memory database not found: ${dbPath}`);
+  if (!existsSync(dbPath)) throw new Error(`assoc-weave database not found: ${dbPath}`);
   const db = new DatabaseSync(dbPath, { readOnly: true });
   try {
     const rows = db.prepare(
       "SELECT id, entry, kind, gist, her_words, confidence, state, curiosity_state, created_at "
-      + "FROM am_record WHERE entry = 'curiosity' AND state NOT IN ('forgotten', 'retracted')",
+      + "FROM aw_record WHERE entry = 'curiosity' AND state NOT IN ('forgotten', 'retracted')",
     ).all().map((row) => ({
       id: row.id,
       entry: row.entry,
@@ -74,7 +74,7 @@ export function sampleShortFm(dbPath, options = {}) {
       packet,
       meta: {
         schema: X08_SHORT_SAMPLING_VERSION,
-        source: 'associative-memory am_record',
+        source: 'assoc-weave aw_record',
         db: path.resolve(dbPath),
         openedReadOnly: true,
         windowDays,
@@ -154,7 +154,7 @@ export function sampleShortHarness(dbPath, options = {}) {
         sampled: packet.sampled,
         requestedSize: packet.requestedSize,
         labels: 'pending_owner_review — this runner never creates labels or user-study data',
-        note: 'short-term real-data pilot; not human labels; not X-08 associative-memory evidence',
+        note: 'short-term real-data pilot; not human labels; not X-08 assoc-weave evidence',
       },
     };
   } finally {
@@ -209,7 +209,7 @@ export function sampleShortDiary(diaryDir, options = {}) {
       sampled: packet.sampled,
       requestedSize: packet.requestedSize,
       labels: 'pending_owner_review — this runner never creates labels or user-study data',
-      note: 'short-term real-diary pilot; not human labels; not X-08 associative-memory evidence',
+      note: 'short-term real-diary pilot; not human labels; not X-08 assoc-weave evidence',
     },
   };
 }

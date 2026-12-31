@@ -47,7 +47,7 @@
 | README：用途、阶段、用法、真人必填、不伪造、非临床 | `README.md` §用途/适用阶段/怎么用/必须由真人完成；写明“不是临床量表”、缺数据不补、`[~]`；✓ |
 | 知情书：数据范围、撤回、删除、不诊断、匿名码、联系人占位、签名/勾选 | `informed-consent.md` §1–§5：数据范围、可撤回/可暂停/可删除、明确“不用于诊断”、`participant_code`、`[姓名]`/`[可用联系方式]` 占位、勾选项+签名；✓ |
 | T0/T30 问卷：3 个原字段原意 + general 题 + 1–5 锚点 + 元数据 | 两卷都是 5 题，题面/锚点逐行比对一致；`lessRealContact`/`canRefuse`/`canPause` 用原意，`generalRemembered`/`generalUnderstood` 标为新增；均含 `participant_code`/`wave`/`at`/`instrumentVersion`；✓ |
-| T30 延迟回忆：提示语、字段、判定、采样来源 | `t30-delayed-recall-form.md`：固定提示语；`am_record` 来源/seed/N；`hit/miss/wrong/uncertain/not_reviewed/not_eligible`；✓ |
+| T30 延迟回忆：提示语、字段、判定、采样来源 | `t30-delayed-recall-form.md`：固定提示语；`aw_record` 来源/seed/N；`hit/miss/wrong/uncertain/not_reviewed/not_eligible`；✓ |
 | 盲评：20 autoWrite + 10 answered，抽样/匿名随机、维度+1–5锚点、reason、仲裁、放行、盲的意义 | `blind-review-guide.md` §2–§6；`blind-review-score-sheet.csv` 20 AW+10 AN=30 行；主标签沿用 `accurate/inaccurate/uncertain/not_reviewed`；1–5 辅助分与 reason 标明新增；盲的意义有“知道/不知道”表；✓ |
 | 阈值：不发明 | guide §6 明确“无准确率/通过率阈值”；唯一 `n<30 只作探索性描述` 来自 `design/x-08-user-study-plan.md:38`；✓ |
 | 字段可用代码验 | `questionnaire-responses.schema.json` 含 `metric/wave/sampleId/at` + 3 原字段 + 2 general + 3 counts；`scripts/x08-instrument-pack.mjs --validate` 对合成有效/越界样例分别 ok/拒绝；旧 `validateDependencyAutonomyResponse` 可读同一 response；✓ |

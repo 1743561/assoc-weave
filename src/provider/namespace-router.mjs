@@ -6,7 +6,7 @@
  * receipts, telemetry and transfer journals.
  *
  * The primary DB path remains backwards compatible. Its binding is persisted
- * outside am_* so an imported snapshot or canonical clear cannot change it.
+ * outside aw_* so an imported snapshot or canonical clear cannot change it.
  * Extra namespaces use sibling DB files (or :memory: for an in-memory host).
  * A legacy unbound production database requires explicit identity adoption.
  */
@@ -17,7 +17,7 @@ import { Repository } from '../storage/repository.mjs';
 import { validateDescriptor } from './session-gate.mjs';
 import { DESCRIPTOR_FUNCTIONS, DESCRIPTOR_DATA_KEYS } from '../contract/contract-shape.mjs';
 
-const BINDING_TABLE = 'associative_memory_consumer_binding';
+const BINDING_TABLE = 'assoc_weave_consumer_binding';
 const transientBindings = new WeakMap();
 const SERVICE_OPTIONS = [
   'writeService', 'recallPort', 'recallService', 'associationService',
@@ -64,10 +64,10 @@ function bindingStore(repository) {
       return get();
     },
     hasLegacyData() {
-      const tables = db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name LIKE 'am\\_%' ESCAPE '\\'").all();
+      const tables = db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name LIKE 'aw\\_%' ESCAPE '\\'").all();
       for (const { name } of tables) {
         const quoted = '"' + name.replaceAll('"', '""') + '"';
-        const sql = name === 'am_meta'
+        const sql = name === 'aw_meta'
           ? `SELECT 1 FROM ${quoted} WHERE key NOT IN ('schema_version', 'policy_version') LIMIT 1`
           : `SELECT 1 FROM ${quoted} LIMIT 1`;
         if (db.prepare(sql).get()) return true;
@@ -126,7 +126,7 @@ export function createNamespacedProvider(options, makeCore) {
   const ownsPrimary = !repository;
   if (ownsPrimary) {
     if (typeof opts.databasePath !== 'string' || !opts.databasePath) {
-      throw new TypeError('createAssociativeMemoryProvider requires options.repository or a non-empty options.databasePath');
+      throw new TypeError('createAssocWeaveProvider requires options.repository or a non-empty options.databasePath');
     }
     repository = new Repository(opts.databasePath, { now: opts.now, migrationsDir: opts.migrationsDir });
   }
@@ -138,11 +138,11 @@ export function createNamespacedProvider(options, makeCore) {
     basePath = repositoryPath(repository, opts.databasePath);
     const explicitLegacy = opts.legacyIdentity === undefined ? null : identityKey(opts.legacyIdentity);
     if (explicitLegacy !== null && binding.claim(explicitLegacy) !== explicitLegacy) {
-      throw new Error('Associative Memory database is already bound to a different consumer identity');
+      throw new Error('AssocWeave database is already bound to a different consumer identity');
     }
     if ((opts.namespaceStrictLegacy ?? (ownsPrimary && basePath !== null)) === true
         && binding.get() === null && binding.hasLegacyData()) {
-      throw new Error('Unbound legacy Associative Memory database: set legacyIdentity {id, ownerId} after verifying its owner; no data was assigned');
+      throw new Error('Unbound legacy AssocWeave database: set legacyIdentity {id, ownerId} after verifying its owner; no data was assigned');
     }
     primary = makeCore({ ...opts, repository });
   } catch (error) {

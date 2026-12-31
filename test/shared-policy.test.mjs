@@ -8,7 +8,7 @@ import {
   SHARED_POLICY_MODE,
 } from '../src/services/shared-policy.mjs';
 import { createSessionGate } from '../src/provider/session-gate.mjs';
-import { createAssociativeMemoryProvider } from '../src/provider/associative-memory-provider.mjs';
+import { createAssocWeaveProvider } from '../src/provider/assoc-weave-provider.mjs';
 import { openDb } from '../src/storage/sqlite.mjs';
 import { Repository } from '../src/storage/repository.mjs';
 
@@ -97,7 +97,7 @@ function makeProvider(t, providerOptions = {}) {
   const repo = new Repository(db, { now: () => NOW });
   t.after(() => repo.close());
   let seq = 0;
-  const provider = createAssociativeMemoryProvider({
+  const provider = createAssocWeaveProvider({
     repository: repo,
     now: () => NOW,
     newId: (prefix) => `${prefix}_sp${++seq}`,

@@ -5,7 +5,7 @@
 // never make every decay scan return INVALID and roll back the whole sweep.
 //
 // M15-BH-OBS now guards the follow-up fix: no-op scans must not grow the
-// am_idempotency ledger one row per distinct `now`.
+// aw_idempotency ledger one row per distinct `now`.
 //
 // M15-BH-CHECK is a passing regression guard: provider maintenance cannot be
 // widened through request fields, writes no touch row, and leaks no body text.
@@ -18,7 +18,7 @@ import {
 } from '../src/contract/contract-shape.mjs';
 import { DAY_MS } from '../src/core/constants.mjs';
 import { newCuriosityRecord } from '../src/core/lifecycle.mjs';
-import { createAssociativeMemoryProvider } from '../src/provider/associative-memory-provider.mjs';
+import { createAssocWeaveProvider } from '../src/provider/assoc-weave-provider.mjs';
 import { createCuriosityDecay } from '../src/services/curiosity-decay.mjs';
 import { Repository } from '../src/storage/repository.mjs';
 import { openDb } from '../src/storage/sqlite.mjs';
@@ -61,7 +61,7 @@ function addCuriosity(repo, id, overrides = {}) {
 }
 
 function auditCount(repo, id) {
-  return repo.findAudits({ objectType: 'am_record', objectId: id }).length;
+  return repo.findAudits({ objectType: 'aw_record', objectId: id }).length;
 }
 
 // ---------------------------------------------------------------------------
@@ -71,7 +71,7 @@ function auditCount(repo, id) {
 test('M15-BH1: an invalid expiresAt on one row must not block healthy rows from decaying', (t) => {
   const { repo } = memoryRepo(t);
   addCuriosity(repo, 'healthy', { lastTouchedAt: T0 });
-  // am_record.expires_at is an unchecked TEXT column; imported/legacy data
+  // aw_record.expires_at is an unchecked TEXT column; imported/legacy data
   // may hold a non-ISO string. The scheduler is the only reader that throws on it.
   addCuriosity(repo, 'bad-expiry', { lastTouchedAt: T0, expiresAt: 'not-a-date' });
 
@@ -118,19 +118,19 @@ test('M15-BH2: an invalid validTo or lastTouchedAt must not poison every other r
 // M15-BH-OBS — characterization, low severity observation
 // ---------------------------------------------------------------------------
 
-test('M15-BH-OBS: no-op scans leave am_idempotency and audit counts flat', (t) => {
+test('M15-BH-OBS: no-op scans leave aw_idempotency and audit counts flat', (t) => {
   const { repo, db } = memoryRepo(t);
   addCuriosity(repo, 'obs', { importance: 0.9, lastTouchedAt: T0 });
   const decay = createCuriosityDecay({ repository: repo });
   assert.equal(decay.run({ now: isoAt(14 * DAY_MS) }).ok, true);
 
-  const idemBefore = db.prepare('SELECT COUNT(*) AS c FROM am_idempotency').get().c;
-  const auditBefore = db.prepare('SELECT COUNT(*) AS c FROM am_audit').get().c;
+  const idemBefore = db.prepare('SELECT COUNT(*) AS c FROM aw_idempotency').get().c;
+  const auditBefore = db.prepare('SELECT COUNT(*) AS c FROM aw_audit').get().c;
   for (let i = 0; i < 100; i += 1) {
     assert.equal(decay.run({ now: isoAt(15 * DAY_MS + i * 60_000) }).ok, true);
   }
-  const idemAfter = db.prepare('SELECT COUNT(*) AS c FROM am_idempotency').get().c;
-  const auditAfter = db.prepare('SELECT COUNT(*) AS c FROM am_audit').get().c;
+  const idemAfter = db.prepare('SELECT COUNT(*) AS c FROM aw_idempotency').get().c;
+  const auditAfter = db.prepare('SELECT COUNT(*) AS c FROM aw_audit').get().c;
   assert.equal(idemAfter, idemBefore, 'no state transition -> no idempotency receipt');
   assert.equal(auditAfter, auditBefore, 'no state transition -> no audit row');
 });
@@ -178,7 +178,7 @@ test('M15-BH-CHECK: maintenance cannot widen scope, disable floor, touch rows, o
 
   const flags = { enabled: true, paused: false };
   let seq = 0;
-  const provider = createAssociativeMemoryProvider({
+  const provider = createAssocWeaveProvider({
     repository: repo,
     now: () => T0,
     newId: (prefix) => `${prefix}_bh_${++seq}`,
@@ -204,7 +204,7 @@ test('M15-BH-CHECK: maintenance cannot widen scope, disable floor, touch rows, o
   assert.equal(repo.getRecord('desk-normal').lastTouchedAt, T0);
   assert.ok(!JSON.stringify(result).includes('her words for'));
 
-  assert.equal(db.prepare('SELECT COUNT(*) AS c FROM am_touch').get().c, 0);
+  assert.equal(db.prepare('SELECT COUNT(*) AS c FROM aw_touch').get().c, 0);
 
   assert.equal(handle.releaseSession('desk-1').released, true);
   const denied = handle.internal.maintenance.runDecay(isoAt(41 * DAY_MS));

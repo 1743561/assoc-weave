@@ -1,6 +1,6 @@
 # M15-09 — web 证据与预算报告（本地接口层）
 
-日期：2026-12-27。项目：`associative-memory`。
+日期：2026-12-27。项目：`assoc-weave`。
 
 ## 0. 结论
 
@@ -9,7 +9,7 @@
   → `beginInquiry` / `begin_inquiry`、`recordEvidence` / `record_evidence`、
   `search` / `curiositySearch` / `curiosity_search`、`fetch` / `curiosityFetch` /
   `curiosity_fetch`。
-- `begin_inquiry` 只从 `open` / `parked` 开；成功同事务：新 `am_inquiry`（state
+- `begin_inquiry` 只从 `open` / `parked` 开；成功同事务：新 `aw_inquiry`（state
   `created`、budget `{search:2, fetch:3}`、used 0、steps `[]`）、问题 → `in_check`、
   Interest → `probing`、审计 3 条。`in_check` / `answered` / `retired` 或重复 begin
   → `STALE`；日自动 inquiry 已满 → `BUDGET`；参数 / 版本 / 权限 → `INVALID` /
@@ -38,17 +38,17 @@
   `web_search` / `web_fetch`**。
 - 接线：`createWriteService` 新增 `beginInquiry`/`recordEvidence`/`curiositySearch`/
   `curiosityFetch`（snake_case 别名 + `writeService.inquiryService`），
-  `createAssociativeMemoryProvider` 透传 `searchTransport` / `fetchTransport` /
+  `createAssocWeaveProvider` 透传 `searchTransport` / `fetchTransport` /
   `inquiryBudget` / `dailyAutoInquiryLimit`；`handle.internal.begin_inquiry` /
   `.record_evidence` / `.curiosity_search` / `.curiosity_fetch`（`inquiry` 命名空间
   同函数），都过 Session Gate / disposed / descriptor enabled·paused / global pause。
   `handle.write({action:'begin_inquiry'|'record_evidence'})` 走同一 gated 路由。
-  `manifest.tools` **不变**（仍只有 `assocmem_touch`）。
+  `manifest.tools` **不变**（仍只有 `assocweave_touch`）。
 - 新增 `test/inquiry-service.test.mjs` **15 条**（真 Repository / `openDb(':memory:')`）。
   第三轮 review 修复后 `npm test` **553/553 绿**（501 基线 + shared-policy 12 +
   contradiction 18 + inquiry 15 + round7 7；`fail 0`、`skipped 0`）。未新增
   schema / 迁移 / 表；`steps` 存
-  `am_inquiry.steps` JSON，审计存 `am_audit`（`inquiry_started`、
+  `aw_inquiry.steps` JSON，审计存 `aw_audit`（`inquiry_started`、
   `inquiry_step_recorded`、`evidence_recorded`，复用问题/兴趣状态审计名）。
 
 ## 1. 口径 / 入口
@@ -93,7 +93,7 @@ quote 或 herWords 正文。安全归一层（`global pause`）`runOperation` �
 检查。
 
 > 搜索/抓取的 transport 返回值（snippet 等）不进 canonical、不进
-> `am_idempotency`；首次调用放进本次返回值，**同 opKey 回放不重发 transport 结果**
+> `aw_idempotency`；首次调用放进本次返回值，**同 opKey 回放不重发 transport 结果**
 > （只有规范 inquiry/预算回执）。若要重查，要用新 opKey、消耗新额度。这是
 > “搜索片段不算证据、原文不落库”的边界，不是可回放的外部快照。
 
@@ -149,7 +149,7 @@ fetchTransport({ kind: 'web_fetch', url: validatedUrl })   => result | throw
   读到的已是扣过的 used，最多 2 次 search、3 次 fetch 实发，内外层 step 均保留。
   `begin_inquiry` 自身不预扣 search/fetch（单次 inquiry 额度从 0 开始），但自动
   inquiry 名额在**开始**时就消耗；后面查网失败也不退。
-- **每日自动 inquiry**：UTC 日窗 `[floor(now/24h)*24h, +24h)`；统计当日 `am_inquiry`
+- **每日自动 inquiry**：UTC 日窗 `[floor(now/24h)*24h, +24h)`；统计当日 `aw_inquiry`
   行中 `trigger !== 'manual'` 的数量（`interest-gate` 与 `revisit` 都按自动
   计）。`manual` 不占日限但仍受单次 2/3 预算。同日跨零点可再开。是否把 `revisit`
   视为自动是本次保守工程口径（文档只写“自动”；`manual` 是唯一被明确豁免的）。
@@ -246,7 +246,7 @@ ownerId / inquiryId / `owner:desk` 都 `INVALID`，transport 0 调用。
   `curiosityFetch`（及 `begin_inquiry` / `record_evidence` /
   `curiosity_search` / `curiosity_fetch` 别名与 `service.inquiryService`）。
 - 原有 `openQuestion` / `appraiseAndCommit` / `recordAnchor` / `write` 的语义
-  不变；`recordEvidence` 写 `am_evidence` 后，既有 appraise 的
+  不变；`recordEvidence` 写 `aw_evidence` 后，既有 appraise 的
   `listEvidenceForQuestion` 会自然看见（同一 Repository）。
 
 ### 5.2 `src/provider/handle.mjs`
@@ -266,29 +266,29 @@ ownerId / inquiryId / `owner:desk` 都 `INVALID`，transport 0 调用。
 - 只对真正产生 MemoryRecord 的 write action 调度 index catch-up；inquiry /
   evidence 不触发索引器。
 
-### 5.3 `src/provider/associative-memory-provider.mjs`
+### 5.3 `src/provider/assoc-weave-provider.mjs`
 
-- `createAssociativeMemoryProvider` 把 `searchTransport` / `fetchTransport` /
+- `createAssocWeaveProvider` 把 `searchTransport` / `fetchTransport` /
   `inquiryBudget` / `dailyAutoInquiryLimit` 透传进 `createWriteService`。
 - 返回对象新增 `inquiryService`（= `writeService.inquiryService`；自定义
   writeService 无此属性时 null），和已有 `associationService` / `encounterService`
-  并列。`manifest.tools` 不改（仍 `['assocmem_touch']`）。
+  并列。`manifest.tools` 不改（仍 `['assocweave_touch']`）。
 
 ## 6. 审计与留痕
 
-- `am_inquiry.steps`：顺序 `{seq, kind, query, at, ok, error?}`；
+- `aw_inquiry.steps`：顺序 `{seq, kind, query, at, ok, error?}`；
   kind 用设计接口的 `web_search` / `web_fetch`（`INQUIRY_STEP_KIND`）；fetch 的
   query 字段是已验证 URL；成功 step 不含 `error`。成功 web_fetch 且 transport
   给了快照回执时该 step 另有 `snapshotHash` / `snapshotRef` / `snapshotProof`
   （服务端记录的 proof，用于 recordEvidence 核实绑定）；未给则无这些字段。
   step 的 `used/seq` 在调 transport 前先预留写盘，完成后只按 seq 合并该步。
-- `am_audit`：`inquiry_started`（auto/trigger/questionId，note 无 query 正文）、
+- `aw_audit`：`inquiry_started`（auto/trigger/questionId，note 无 query 正文）、
   `inquiry_step_recorded`（kind/seq/ok）、`evidence_recorded`（kind/verification）、
   问题/兴趣状态变化分别用 `question_state_changed` /
   `interest_state_changed`。审计 note 只含 id/枚举/数字。
-- 无 `am_inquiry_step` 新表：沿用 schema v1.1 的 `am_inquiry.steps` JSON；
+- 无 `aw_inquiry_step` 新表：沿用 schema v1.1 的 `aw_inquiry.steps` JSON；
   没有新迁移，16 张 canonical 表不变。
-- 自动日限只看当日 `am_inquiry` 行（trigger ≠ manual）。不依赖 audit 计数，
+- 自动日限只看当日 `aw_inquiry` 行（trigger ≠ manual）。不依赖 audit 计数，
   避免回放或 no-op 的审计噪音影响日限。
 
 ## 7. 测试（`test/inquiry-service.test.mjs`，15 条；真 Repository `:memory:`）
@@ -327,7 +327,7 @@ ownerId / inquiryId / `owner:desk` 都 `INVALID`，transport 0 调用。
     question 非 in_check、inquiry done → STALE；非法缺 inquiryId → INVALID；
     无一插 Evidence、无调 transport。
 13. provider handle：gated begin（handle.internal 与 handle.write）、两次 search、
-    第三次 BUDGET、fetch、record_evidence、manifest 仍仅 assocmem_touch；
+    第三次 BUDGET、fetch、record_evidence、manifest 仍仅 assocweave_touch；
     global pause / 错 channel / disabled / release 后 NOT_OWNER 且 transport
     调用数不增。
 14. **review 回归**：`allowActive:true` 下经 handle（write 与 internal 两入口）

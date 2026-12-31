@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 
-import { findAssociativeMemoryContractPath } from '../src/contract/fish-contract-loader.mjs';
+import { findAssocWeaveContractPath } from '../src/contract/fish-contract-loader.mjs';
 
 const vector = JSON.parse(
   readFileSync(new URL('../fixtures/contract-vector.json', import.meta.url), 'utf8'),
@@ -12,7 +12,7 @@ const vector = JSON.parse(
 // M0-07 probe: read-only evidence about web pre-tool hooks in fish 1.3.5 and
 // the provider's own approved retrieval path. Missing fish = hard failure unless
 // the explicit degraded switch is set.
-const contractPath = findAssociativeMemoryContractPath();
+const contractPath = findAssocWeaveContractPath();
 const allowMissing = process.env.M0_ALLOW_MISSING_CONTRACT === '1';
 const missingMessage = 'M0-07 probe gate: real fish installation (memory-contract.js) was not found; '
   + 'set M0_ALLOW_MISSING_CONTRACT=1 only for an explicit degraded skip.';
@@ -87,7 +87,7 @@ probe('M0-07: provider budget/redaction only covers its own curiosity_search / c
   assert.match(inquiry, /search/i);
   assert.match(inquiry, /fetch/i);
   // No code in this sandbox hooks or wraps host web_search / web_fetch.
-  const srcFiles = ['../src/provider/handle.mjs', '../src/provider/associative-memory-provider.mjs', '../src/provider/recall-bridge.mjs', '../src/services/inquiry-service.mjs'];
+  const srcFiles = ['../src/provider/handle.mjs', '../src/provider/assoc-weave-provider.mjs', '../src/provider/recall-bridge.mjs', '../src/services/inquiry-service.mjs'];
   for (const rel of srcFiles) {
     const text = readFileSync(new URL(rel, import.meta.url), 'utf8');
     assert.equal(/ctx\.on\(\s*['"]tools\/pre-execute['"]/.test(text), false, rel);

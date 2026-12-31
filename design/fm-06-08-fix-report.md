@@ -56,14 +56,14 @@
 | `previous_scan_residual_unverified` | 没有正文依据，但上次完整扫描明确留下非 0 残留 | 上次的 `> 0` 数值 |
 | `unverified_no_body_basis` | 没有正文依据、结构检查也为 0，无法证明已干净 | `null` |
 
-- 在 `am_meta` 保存不含正文的处置状态（key 前缀 `deletion_residual.v1:`，导出 `deletionResidualStateKey` / `readDeletionResidualState`）：只存 version、recordId、时间、是否完整扫描、residual 数值、状态、checks 计数，不存 gist/herWords。
+- 在 `aw_meta` 保存不含正文的处置状态（key 前缀 `deletion_residual.v1:`，导出 `deletionResidualStateKey` / `readDeletionResidualState`）：只存 version、recordId、时间、是否完整扫描、residual 数值、状态、checks 计数，不存 gist/herWords。
 - `control-service.deleteInner()` 每次完整扫描后写入该状态；不完整扫描不会覆盖已有的完整扫描状态。新 opKey 重试先读状态：上次有非 0 残留就继续报上次的数值（`previous_scan_residual_unverified`）；上次为 0/无状态则报 `null` + `unverified_no_body_basis`，不会再出现假 0。
 - 首次删除完整扫描仍照旧返回 0 / 实际计数；`repository.safeResultSummary` 只把 `deletion_residual_status` 这个枚举加入安全字符串键白名单，不改变回执的正文防护。telemetry 只在 `completeScan === true` 时发 `forget_cleanup`，不用历史状态重复计数。
 - 同 opKey 重放仍直接返回原幂等回执（`replayed:true`），不重新执行、不新增审计/墓碑；同键幂等保持不变。
 
 **验收证据（四条路径）：**
 
-1. **首次删除**：am_meta 预置合成正文残留，返回 `completeScan:true`、`deletion_residual:1`、`complete_scan_residual`。
+1. **首次删除**：aw_meta 预置合成正文残留，返回 `completeScan:true`、`deletion_residual:1`、`complete_scan_residual`。
 2. **同键重放**：`replayed:true`、仍为 1、审计/墓碑不增加。
 3. **新键复查**：正文已空、状态 `previous_scan_residual_unverified`，仍返回 1 而**不是 0**；显式 `bodyTexts` 诊断仍看到 `checks.meta:1` 的实际残留。
 4. **进程重启**：关闭并重新打开文件 SQLite（重建 repository/control/cleanup），同键重放与新键复查都保持上面的结果；干净记录的首次删除为 `complete_scan_zero`，新键复查为 `null` + `unverified_no_body_basis`。
@@ -86,7 +86,7 @@
 ## 验证命令
 
 ```powershell
-cd D:\Documents\deepseek-harness\default-workspace\associative-memory
+cd D:\Documents\deepseek-harness\default-workspace\assoc-weave
 npm test
 # tests 792, pass 792, fail 0, skipped 0
 ```

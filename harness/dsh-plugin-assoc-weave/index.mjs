@@ -1,38 +1,38 @@
 /**
- * dsh-plugin-associative-memory — registers the associative-memory provider (provider id
- * `associative-memory-m1`, owner:desk local implementation) into the fish plugin's
+ * dsh-plugin-assoc-weave — registers the assoc-weave provider (provider id
+ * `assoc-weave-m1`, owner:desk local implementation) into the fish plugin's
  * public `fishMemory` Cordis service so it can be tested in a DSH profile and
- * used to collect real am_* data.
+ * used to collect real aw_* data.
  *
- * Data lives in its own SQLite file (default ~/.dsh-associative-memory/associative-memory.sqlite;
- * override with config.dataDir/databasePath or env DSH_ASSOCIATIVE_MEMORY_DIR). It
+ * Data lives in its own SQLite file (default ~/.dsh-assoc-weave/assoc-weave.sqlite;
+ * override with config.dataDir/databasePath or env DSH_ASSOC_WEAVE_DIR). It
  * never writes fish's real data or switches fish's memory.backend by itself:
  * backend selection still needs the owner's confirmation in fish settings.
  *
- * 2026-12-30: host bridge (agent/pre-step projection injection + assocmem_touch
+ * 2026-12-30: host bridge (agent/pre-step projection injection + assocweave_touch
  * DSH tool) and default per-owner telemetry live in ./src/plugin/host-bridge.mjs;
  * the provider is still only registered into fish's public service.
  */
 import os from 'node:os';
 import path from 'node:path';
 import { mkdirSync } from 'node:fs';
-import { createAssociativeMemoryProvider, PROVIDER_ID, BACKEND_ID } from './src/provider/associative-memory-provider.mjs';
+import { createAssocWeaveProvider, PROVIDER_ID, BACKEND_ID } from './src/provider/assoc-weave-provider.mjs';
 import { Repository } from './src/storage/repository.mjs';
 import { installHostBridge } from './src/plugin/host-bridge.mjs';
 import { installSettingsUiBridge } from './src/plugin/settings-ui-bridge.mjs';
 import { createFishHostPolicy } from './src/plugin/fish-host-policy.mjs';
 
-export const name = 'associative-memory-provider';
+export const name = 'assoc-weave-provider';
 
 export function apply(ctx, config = {}) {
   const cfg = config && typeof config === 'object' ? config : {};
   const dataDir = path.resolve(
-    cfg.dataDir || process.env.DSH_ASSOCIATIVE_MEMORY_DIR || path.join(os.homedir(), '.dsh-associative-memory'),
+    cfg.dataDir || process.env.DSH_ASSOC_WEAVE_DIR || path.join(os.homedir(), '.dsh-assoc-weave'),
   );
   mkdirSync(dataDir, { recursive: true });
   const databasePath = cfg.databasePath
     ? path.resolve(cfg.databasePath)
-    : path.join(dataDir, 'associative-memory.sqlite');
+    : path.join(dataDir, 'assoc-weave.sqlite');
   // FM-01: the fish 1.3.5 transfer coordinator treats source.backup as
   // mandatory and records its verified file path in the migration journal.
   // Without a provider-configured directory the packaged entry returned
@@ -96,7 +96,7 @@ export function apply(ctx, config = {}) {
         : {}),
       ...(typeof cfg.now === 'function' ? { now: cfg.now } : {}),
     });
-    provider = createAssociativeMemoryProvider({
+    provider = createAssocWeaveProvider({
       repository,
       dataPath: databasePath,
       namespaceStrictLegacy: true,
@@ -177,7 +177,7 @@ export function apply(ctx, config = {}) {
     try {
       installSettingsUiBridge(ctx, bridge, { logger: ctx.logger });
     } catch (error) {
-      try { ctx.logger?.warn?.(`associative-memory settings UI bridge failed: ${String(error?.message || error)}`); } catch { /* ignore */ }
+      try { ctx.logger?.warn?.(`assoc-weave settings UI bridge failed: ${String(error?.message || error)}`); } catch { /* ignore */ }
     }
   } catch (error) {
     // Startup failure after the Repository was opened: close everything that
@@ -212,10 +212,10 @@ export function apply(ctx, config = {}) {
       } catch { /* ignore */ }
     });
   } catch (error) {
-    try { ctx.logger?.warn?.(`associative-memory provider registration failed: ${String(error?.message || error)}`); } catch { /* ignore */ }
+    try { ctx.logger?.warn?.(`assoc-weave provider registration failed: ${String(error?.message || error)}`); } catch { /* ignore */ }
   }
   try {
-    ctx.logger?.info?.(`associative-memory provider ready (${PROVIDER_ID}); dataDir=${dataDir}; database=${databasePath}; registered=${registered}`);
+    ctx.logger?.info?.(`assoc-weave provider ready (${PROVIDER_ID}); dataDir=${dataDir}; database=${databasePath}; registered=${registered}`);
   } catch { /* ignore */ }
   return undefined;
 }

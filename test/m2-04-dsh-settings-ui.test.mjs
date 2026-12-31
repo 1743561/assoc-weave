@@ -7,14 +7,14 @@ import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 
 import { createSettingsUiServer } from '../src/ui/settings-server.mjs';
-import { loadAssociativeMemoryContract } from '../src/contract/fish-contract-loader.mjs';
+import { loadAssocWeaveContract } from '../src/contract/fish-contract-loader.mjs';
 import {
   SETTINGS_UI_PREFIX,
   createSettingsUiHandler,
   installSettingsUiBridge,
 } from '../src/plugin/settings-ui-bridge.mjs';
 
-const loaded = await loadAssociativeMemoryContract();
+const loaded = await loadAssocWeaveContract();
 const contractTest = (name, fn) => {
   if (loaded) return test(name, fn);
   return test(name, () => assert.fail('M0 contract gate: real fish memory contract module is missing'));
@@ -101,12 +101,12 @@ contractTest('M2-04 DSH settings UI: required-auth route serves real handle data
   // the fake-fish owner-confirm button is not enabled in the DSH context.
   const frame = await call(base, SETTINGS_UI_PREFIX + '/frame');
   assert.equal(frame.status, 200);
-  assert.match(frame.text, /Associative Memory/);
+  assert.match(frame.text, /AssocWeave/);
   for (const marker of [
     'data-ui="pause"', 'data-ui="why"', 'data-ui="dnm-add"', 'data-ui="global-pause"',
     'data-ui="anchor-renew"', 'data-ui="audit-filter"', 'data-ui="export"', 'data-ui="disconnect-request"',
   ]) assert.ok(frame.text.includes(marker), `frame includes ${marker}`);
-  assert.ok(frame.text.includes('API_BASE = "/associative-memory-ui"'));
+  assert.ok(frame.text.includes('API_BASE = "/assoc-weave-ui"'));
   assert.ok(frame.text.includes('LOCAL_CONFIRM = false'));
 
   let v = await call(base, SETTINGS_UI_PREFIX + '/api/view');
@@ -115,7 +115,7 @@ contractTest('M2-04 DSH settings UI: required-auth route serves real handle data
   assert.equal(v.json.connection.connected, true);
   assert.equal(v.json.connection.bound, true);
   assert.equal(v.json.connection.channel, OWNER_DESK);
-  assert.equal(v.json.data.providerId, 'associative-memory-m1');
+  assert.equal(v.json.data.providerId, 'assoc-weave-m1');
   assert.equal(v.json.memory.total, 2, 'real seeded provider records are visible');
   assert.equal(v.json.anchorReview.dueCount, 1);
 
@@ -207,7 +207,7 @@ contractTest('M2-04 DSH settings UI: required-auth route serves real handle data
 
 contractTest('M2-04 DSH settings UI: packaged client module registers a settings.section iframe on the DSH slot', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(PLUGIN_ROOT, 'package.json'), 'utf8'));
-  assert.equal(pkg.name, 'dsh-plugin-associative-memory');
+  assert.equal(pkg.name, 'dsh-plugin-assoc-weave');
   assert.equal(pkg.dsh.client.platform, 'web');
   assert.equal(pkg.dsh.client.immediately, true);
   assert.ok(pkg.dsh.client.inject.includes('@deepseek-ai/dsh-client-ui-settings'));
@@ -222,10 +222,10 @@ contractTest('M2-04 DSH settings UI: packaged client module registers a settings
   };
   vm.createContext(sandbox);
   vm.runInContext(fs.readFileSync(path.join(PLUGIN_ROOT, 'client.js'), 'utf8'), sandbox, {
-    filename: 'dsh-plugin-associative-memory/client.js',
+    filename: 'dsh-plugin-assoc-weave/client.js',
   });
   assert.ok(loadedModule);
-  assert.equal(loadedModule.id, 'dsh-plugin-associative-memory');
+  assert.equal(loadedModule.id, 'dsh-plugin-assoc-weave');
 
   const React = {
     createElement(type, props, ...children) { return { type, props: props || {}, children }; },
@@ -246,14 +246,14 @@ contractTest('M2-04 DSH settings UI: packaged client module registers a settings
   });
   assert.equal(injectionKey, 'settings.section');
   assert.equal(registration.name, 'settings.section');
-  assert.equal(registration.id, 'associative-memory-m2-04');
-  assert.equal(registration.label, 'Associative Memory 设置与审计');
+  assert.equal(registration.id, 'assoc-weave-m2-04');
+  assert.equal(registration.label, 'AssocWeave 设置与审计');
 
   const tree = registration.component({ close() {} });
   assert.equal(tree.props['data-m2-04-settings'], 'mounted');
   assert.equal(tree.children[0].type, 'iframe');
-  assert.equal(tree.children[0].props.src, '/subdir/associative-memory-ui/frame');
-  assert.equal(tree.children[0].props.title, 'Associative Memory · 设置与审计');
+  assert.equal(tree.children[0].props.src, '/subdir/assoc-weave-ui/frame');
+  assert.equal(tree.children[0].props.title, 'AssocWeave · 设置与审计');
 });
 
 contractTest('M2-04 DSH settings UI: no-consumer state fails closed', async (t) => {

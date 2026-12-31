@@ -14,9 +14,9 @@
 
 ## FM-09｜插件入口关闭自己创建的 Repository
 
-**问题**：`harness/dsh-plugin-associative-memory/index.mjs` 自己 `new Repository(...)` 后交给 provider；provider 按约定不关闭调用方传入的 Repository，而入口的清理只调用 `bridge.close()` + `provider.close()`，导致卸载后 SQLite 连接仍在。
+**问题**：`harness/dsh-plugin-assoc-weave/index.mjs` 自己 `new Repository(...)` 后交给 provider；provider 按约定不关闭调用方传入的 Repository，而入口的清理只调用 `bridge.close()` + `provider.close()`，导致卸载后 SQLite 连接仍在。
 
-**修复**（`harness/dsh-plugin-associative-memory/index.mjs`）：
+**修复**（`harness/dsh-plugin-assoc-weave/index.mjs`）：
 
 1. 入口保存自己打开的 `repository`，清理流程改为：
    1. 取消 `fishMemory` provider 注册（幂等 `disconnectProvider`）；
@@ -41,9 +41,9 @@
 
 ## FM-10｜provider dispose 后移除 handle / recall bridge 引用
 
-**问题**：`associative-memory-provider.mjs` 的 `handles`、`recallBridges` 两个 Set 只增不删；handle.dispose 只清会话状态，不把自己从 provider 的集合里移除。审查复现：1 个活跃 + 30 次注册/释放后 `handles=31, disposedHandles=30, recallBridges=31`。
+**问题**：`assoc-weave-provider.mjs` 的 `handles`、`recallBridges` 两个 Set 只增不删；handle.dispose 只清会话状态，不把自己从 provider 的集合里移除。审查复现：1 个活跃 + 30 次注册/释放后 `handles=31, disposedHandles=30, recallBridges=31`。
 
-**修复**（`src/provider/associative-memory-provider.mjs`）：
+**修复**（`src/provider/assoc-weave-provider.mjs`）：
 
 - 在 `registerConsumer` 返回 handle 前包装其 `dispose`：调用原 dispose 后在 `finally` 中只做一次释放：
   - `handles.delete(handle)`；
@@ -62,15 +62,15 @@
 
 ### 1. 索引待处理判定：事务内脏记录队列 + 廉价不变量
 
-**原问题**：已同步时 `recall-service` 每次命中仍调用 `indexer.getStatus()`，后者无条件 `analyzeIndex()`：读全表 `am_record` 正文、重算 grams、读/比对整张 FTS，然后才知道 `pending=0`。
+**原问题**：已同步时 `recall-service` 每次命中仍调用 `indexer.getStatus()`，后者无条件 `analyzeIndex()`：读全表 `aw_record` 正文、重算 grams、读/比对整张 FTS，然后才知道 `pending=0`。
 
 **修复**（`src/indexer/indexer.mjs`）：
 
-- 新增派生表 `record_index_dirty(record_id TEXT PRIMARY KEY)`（不是 `am_*`，不改变 16 张 canonical 表和迁移）与 6 个 SQLite trigger：
-  - `am_record` INSERT/DELETE 入队；`am_record` 的 `id, gist, her_words, state` 更新入队（`AFTER UPDATE OF ...`；不把 touch 只改的 `last_touched_at/touch_count/updated_at` 拉进来，避免每次 touch 又退化成全库扫描）；
-  - `am_tombstone` INSERT/UPDATE/DELETE 入队。
+- 新增派生表 `record_index_dirty(record_id TEXT PRIMARY KEY)`（不是 `aw_*`，不改变 16 张 canonical 表和迁移）与 6 个 SQLite trigger：
+  - `aw_record` INSERT/DELETE 入队；`aw_record` 的 `id, gist, her_words, state` 更新入队（`AFTER UPDATE OF ...`；不把 touch 只改的 `last_touched_at/touch_count/updated_at` 拉进来，避免每次 touch 又退化成全库扫描）；
+  - `aw_tombstone` INSERT/UPDATE/DELETE 入队。
   - 队列与 canonical 写入在**同一个事务**里提交，所以「提交后立即召回」不依赖缓存刷新；`catchUp()/rebuild()` 在同一事务中清空队列并写成功水位。
-- `createIndexer` 构造时只安装这份小 schema（best effort）；重开旧库首次安装时把当前 `am_record`/`am_tombstone` id 全部入队，让下一次 catchUp 做一次全量校验（一次性的升级成本），不把旧索引当作已验证同步。
+- `createIndexer` 构造时只安装这份小 schema（best effort）；重开旧库首次安装时把当前 `aw_record`/`aw_tombstone` id 全部入队，让下一次 catchUp 做一次全量校验（一次性的升级成本），不把旧索引当作已验证同步。
 - `getStatus()` 新的快速判定：只有在 FTS 存在、有成功 watermark、meta `index_pending==0`、dirty 表和 6 个 trigger 都在、dirty 表为空、且 FTS 行数与 meta `index_indexed` 一致时，才直接返回 `pending=0`（`pendingToIndex/pendingToRemove=0`）。
   - 队列有 id 时：直接以队列数量作为 `pending`，不再为报告而做全量 diff；`pendingToIndex/pendingToRemove` 为 null（此时还不知道插入/删除拆分）。
   - 任何异常（缺 FTS、缺 dirty 表/trigger、watermark 缺失、meta pending 非 0、FTS 行数不一致等）回退到原 `analyzeIndex()` 全量校验。
@@ -79,10 +79,10 @@
 
 **新增验收**：
 
-- 40 条已同步记录：`getStatus()` 返回 pending=0 且没有任何 `FROM am_record ORDER BY id` 的全量扫描（对 `db.prepare` 计数）；touch-only 更新不入队、仍走快速路径；
+- 40 条已同步记录：`getStatus()` 返回 pending=0 且没有任何 `FROM aw_record ORDER BY id` 的全量扫描（对 `db.prepare` 计数）；touch-only 更新不入队、仍走快速路径；
 - 新写入后：`getStatus()` 只报队列计数（`pending=1`、`pendingToIndex=null`），仍不触发全量扫描；`catchUp()` 后回到 0；
 - 从 FTS 手工删一行（行数与 meta 不一致）：`getStatus()` 检测异常并回退到全量 analyze，报告 pending=1；
-- **保留并强化正确性**：commit 新记录后**不等待 catchUp** 立即 recall 命中新记录；`am_record` 置 forgotten + 插入 tombstone 后**不等待 catchUp** 立即 recall 不再命中（旧 FTS 候选被 canonical 硬过滤挡住）；catchUp 后依然不命中。既有 recall-router 的「提交后立即召回」测试全部保留通过。
+- **保留并强化正确性**：commit 新记录后**不等待 catchUp** 立即 recall 命中新记录；`aw_record` 置 forgotten + 插入 tombstone 后**不等待 catchUp** 立即 recall 不再命中（旧 FTS 候选被 canonical 硬过滤挡住）；catchUp 后依然不命中。既有 recall-router 的「提交后立即召回」测试全部保留通过。
 
 **性能对照**（`design/fm-11-hotpath-bench.mjs`；内存 SQLite、合成短文本、单一命中、索引已同步 pending=0；每组预热 2 次取 5 次中位数；本机结果，**不是生产压测，不可外推为生产承诺**）：
 
@@ -100,7 +100,7 @@
 
 ### 2. 投影遥测：有界抽样 + 只读必要字段
 
-**原问题**：默认 telemetry 开启时，`handle.projectForStep` 在投影前后各调用一次 `touchFieldSnapshot()`，后者 `repository.findRecords({})` 读取整张 `am_record`（`SELECT *`、含 gist/herWords 全文）并构造全部记录。
+**原问题**：默认 telemetry 开启时，`handle.projectForStep` 在投影前后各调用一次 `touchFieldSnapshot()`，后者 `repository.findRecords({})` 读取整张 `aw_record`（`SELECT *`、含 gist/herWords 全文）并构造全部记录。
 
 **修复**：
 
@@ -113,8 +113,8 @@
 
 ## 修改文件
 
-- `harness/dsh-plugin-associative-memory/index.mjs` — FM-09 入口关闭、排空、启动失败清理、幂等卸载。
-- `src/provider/associative-memory-provider.mjs` — FM-10 引用释放 + 累计计数；相关注释更新。
+- `harness/dsh-plugin-assoc-weave/index.mjs` — FM-09 入口关闭、排空、启动失败清理、幂等卸载。
+- `src/provider/assoc-weave-provider.mjs` — FM-10 引用释放 + 累计计数；相关注释更新。
 - `src/provider/handle.mjs` — FM-11 遥测抽样/窄读；FM-09 `__debug().indexScheduler`。
 - `src/indexer/indexer.mjs` — FM-11 dirty queue/trigger、快速 getStatus、异常回退、catchUp/rebuild 清队列入事务。
 - `src/storage/repository.mjs` — `findRecordTouchFields()` 窄读接口。
@@ -126,7 +126,7 @@
 ## 复验
 
 ```powershell
-cd D:\Documents\deepseek-harness\default-workspace\associative-memory
+cd D:\Documents\deepseek-harness\default-workspace\assoc-weave
 npm test
 node design\fm-11-hotpath-bench.mjs --json
 ```
@@ -146,14 +146,14 @@ node design\fm-11-hotpath-bench.mjs --json
 `design/bug-hunt-fm-fixes.md` 中 FM-11 的两点已修：
 
 - **BH4 控制面 forget/retract 不触发 catchUp**：`src/provider/handle.mjs` 在创建 handle 时把共享 `controlService` 的 `deleteRecord/forget/delete/retractRecord/retract` 包一层：`ok === true` 时同步调用 `indexer.catchUp()`，所以 `deleteRecord` / `retractRecord` 返回后 `getStatus().pending === 0`（不再等下一次 write 才清 dirty 队列）。index 失败只记 `lastError` / 重试 meta，不改变已提交的控制面结果。`settings.reviewAnchor` 的 retract/delete 复用同一个 control 对象，同样覆盖；已释放状态的重放也重新对账。
-- **getStatus 仍读全量 am_meta**：`src/indexer/indexer.mjs` 的 `readMeta()` 改为主键范围查询，只读 `index_*` 水位，不再把 `event_ledger.v1:*` 正文或 `transfer.backup.*` 整库快照读进内存：
+- **getStatus 仍读全量 aw_meta**：`src/indexer/indexer.mjs` 的 `readMeta()` 改为主键范围查询，只读 `index_*` 水位，不再把 `event_ledger.v1:*` 正文或 `transfer.backup.*` 整库快照读进内存：
 
   ```sql
-  SELECT key, value FROM am_meta
+  SELECT key, value FROM aw_meta
   WHERE key >= 'index_' AND key < 'index`' ORDER BY key
   ```
 
   失败审计需要的非 index 字段 `policy_version` 只按该 key 单取，不在热路径。
 
-- 新增 3 条回归（`test/fm-09-11-regression.test.mjs` 现 12 条）：forget/retract 后 pending 立即为 0，后续 recall `candidateSource:'indexer'`、`indexPending:0`、不调用 `findRecords` 全表 union；`settings.reviewAnchor` retract 同样同步对账；写入 2×200,000 字符的非 index meta 后，`getStatus()` 实际读到的 am_meta 值总长 < 4096 字符。
+- 新增 3 条回归（`test/fm-09-11-regression.test.mjs` 现 12 条）：forget/retract 后 pending 立即为 0，后续 recall `candidateSource:'indexer'`、`indexPending:0`、不调用 `findRecords` 全表 union；`settings.reviewAnchor` retract 同样同步对账；写入 2×200,000 字符的非 index meta 后，`getStatus()` 实际读到的 aw_meta 值总长 < 4096 字符。
 - `test/bug-hunt-fm-fixes.test.mjs` 的 BH4 repro 通过；合并 FM-03 修复后全量 `npm test` **823 / 823 pass，0 fail**。

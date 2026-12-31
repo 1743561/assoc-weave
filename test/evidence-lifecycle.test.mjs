@@ -77,7 +77,7 @@ function openQuestion(h, overrides = {}) {
 }
 
 /**
- * Insert one real am_evidence row (and its FK-required inquiry) for a question.
+ * Insert one real aw_evidence row (and its FK-required inquiry) for a question.
  * `strong` = snapshot_verified with a hash + ref; otherwise attested_by_her.
  */
 function addEvidence(h, questionId, options = {}) {
@@ -283,7 +283,7 @@ test('evidence retract: active record is downgraded to provisional, confidence r
   const a = evidenceAudit[0];
   assert.equal(a.actor, 'owner');
   assert.equal(a.at, LATER);
-  assert.equal(a.objectType, 'am_evidence');
+  assert.equal(a.objectType, 'aw_evidence');
   assert.equal(a.policyVersion, POLICY_VERSION);
   assert.ok(a.note.includes('from=active;to=retracted'));
   assert.ok(a.note.includes('原网页已删除，撤回该来源'));
@@ -722,7 +722,7 @@ test('evidence lifecycle failures: bad id, provider/stranger actor, non-owner ch
   const beforeEvidence = h.repo.getEvidence(e1);
   const beforeRecord = h.repo.getRecord(created.recordId);
   const beforeIdem = h.repo.getRawConnection()
-    .prepare('SELECT COUNT(*) AS c FROM am_idempotency')
+    .prepare('SELECT COUNT(*) AS c FROM aw_idempotency')
     .get().c;
 
   const missing = h.lifecycle.retractEvidence('ev_does_not_exist', 'owner', '坏 id');
@@ -768,7 +768,7 @@ test('evidence lifecycle failures: bad id, provider/stranger actor, non-owner ch
   assert.deepEqual(h.repo.getRecord(created.recordId), beforeRecord);
   assert.equal(auditCount(h.repo), beforeAudits);
   assert.equal(
-    h.repo.getRawConnection().prepare('SELECT COUNT(*) AS c FROM am_idempotency').get().c,
+    h.repo.getRawConnection().prepare('SELECT COUNT(*) AS c FROM aw_idempotency').get().c,
     beforeIdem,
   );
 
@@ -798,7 +798,7 @@ test('evidence lifecycle failures: bad id, provider/stranger actor, non-owner ch
   assert.equal(failed.code, 'INVALID');
   assert.equal(h.repo.getIdempotency(opKey), null);
   assert.equal(
-    h.repo.getRawConnection().prepare('SELECT COUNT(*) AS c FROM am_idempotency').get().c,
+    h.repo.getRawConnection().prepare('SELECT COUNT(*) AS c FROM aw_idempotency').get().c,
     beforeIdem,
   );
 

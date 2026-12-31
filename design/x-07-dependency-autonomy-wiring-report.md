@@ -1,6 +1,6 @@
 # X-07 第六轮 — `dependency_autonomy` 事件入口与 collector 聚合接入（19 PARTIAL / 0 NOT_WIRED；真实问卷仍待主人）
 
-> 2026-12-30 · 任务行：`../../design/associative-memory-tasks-v1.1.md` X-07（L172 原文见下）；承接 `design/x-07-metrics-closure-report.md`（不改旧报告）。
+> 2026-12-30 · 任务行：`../../design/assoc-weave-tasks-v1.1.md` X-07（L172 原文见下）；承接 `design/x-07-metrics-closure-report.md`（不改旧报告）。
 > 结论：**`dependency_autonomy` 从 `NOT_WIRED` 接为 `PARTIAL`**：有 gated 真实问卷响应入口 + 事件 schema + 有界 collector 聚合；**真实 X-08 baseline/day30 问卷尚未填写，`use` 仍为 `schema_only`，不编造任何数据**。当前 wiring 汇总：**19 PARTIAL / 0 NOT_WIRED**；X-07 任务仍 `[~]`（只余真人问卷数据；工程缺口关闭）。所有验证均为本地/隔离，不是真人研究结果。
 
 ## 1. 本轮接入

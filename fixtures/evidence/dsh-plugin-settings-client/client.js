@@ -11,28 +11,28 @@
   function settingsUiBase() {
     try {
       if (typeof document !== 'undefined' && typeof document.baseURI === 'string' && document.baseURI.length > 0) {
-        return new URL('associative-memory-ui', document.baseURI).pathname.replace(/\/+$/, '');
+        return new URL('assoc-weave-ui', document.baseURI).pathname.replace(/\/+$/, '');
       }
     } catch {
       /* fall through to the root deployment path */
     }
-    return '/associative-memory-ui';
+    return '/assoc-weave-ui';
   }
 
   window.__ModuleLoader__.load({
-    id: 'dsh-plugin-associative-memory',
+    id: 'dsh-plugin-assoc-weave',
     factory(require) {
       const React = require('react');
       const h = React.createElement;
 
-      function AssociativeMemorySettingsSection() {
+      function AssocWeaveSettingsSection() {
         const src = settingsUiBase() + '/frame';
         return h(
           'div',
           { 'data-m2-04-settings': 'mounted', style: { padding: '0' } },
           h('iframe', {
             'data-m2-04-settings-frame': 'true',
-            title: 'Associative Memory · 设置与审计',
+            title: 'AssocWeave · 设置与审计',
             src,
             style: {
               display: 'block',
@@ -52,10 +52,10 @@
         apply(ctx) {
           ctx.slots.inject('settings.section', () => ctx.slots.register({
             name: 'settings.section',
-            id: 'associative-memory-m2-04',
+            id: 'assoc-weave-m2-04',
             order: 25,
-            label: 'Associative Memory 设置与审计',
-          }, AssociativeMemorySettingsSection));
+            label: 'AssocWeave 设置与审计',
+          }, AssocWeaveSettingsSection));
         },
       };
     },

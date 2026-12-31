@@ -1,17 +1,17 @@
 /**
  * M15-03 — Indexer / rebuild / optional embedding (local, owner:desk layer).
  *
- * The canonical am_* tables are the only source of truth. This module owns one
+ * The canonical aw_* tables are the only source of truth. This module owns one
  * derived, always-rebuildable FTS5 table:
  *
  *   record_index_fts(record_id UNINDEXED, gist, her_words, grams)
  *
- * and a handful of observability counters in am_meta. It never writes a
+ * and a handful of observability counters in aw_meta. It never writes a
  * canonical memory row; the only canonical-table write is a minimal
- * am_audit `index_failed` row (hash/enum only) on a failed attempt. It never
+ * aw_audit `index_failed` row (hash/enum only) on a failed attempt. It never
  * creates a timer, never talks to a network service and never adds a
  * dependency. `record_index_fts` deliberately does not start with
- * `am_` so the 16 canonical am_* tables stay exactly 16. FTS5 shadow tables
+ * `aw_` so the 16 canonical aw_* tables stay exactly 16. FTS5 shadow tables
  * (record_index_fts_data / _idx / _content / _docsize / _config) are SQLite's
  * own and are also derived.
  *
@@ -26,9 +26,9 @@
  *   automatically. `request` may be `{ now }` or a bare Time.
  *
  * Sync semantics
- *   catchUp()/syncPending() diff every canonical am_record row against the
+ *   catchUp()/syncPending() diff every canonical aw_record row against the
  *   FTS table and only touch FTS rows whose text/eligibility changed. Rows are
- *   eligible when they have no am_tombstone and state is active/provisional.
+ *   eligible when they have no aw_tombstone and state is active/provisional.
  *   State changes away from those two states, tombstones and orphan FTS rows
  *   remove the index row. This is deliberately a full reconciliation instead
  *   of a rowid/clock high-water algorithm: a stale `updatedAt` or a clock that
@@ -38,19 +38,19 @@
  *   catchUp() after restart.
  *
  *   catchUp()/rebuild() are atomic (one Repository transaction): the FTS rows
- *   and the am_meta watermark/retry/lag counters change together. If indexing
+ *   and the aw_meta watermark/retry/lag counters change together. If indexing
  *   fails (constraint, corrupt FTS table, disk, ...) the transaction rolls
  *   back, the canonical rows already committed by the caller are untouched,
  *   `index_retry` is incremented, `index_last_error` is recorded (plus a
- *   minimal am_audit `index_failed` row), and the next call retries the same
+ *   minimal aw_audit `index_failed` row), and the next call retries the same
  *   diff. rebuild() drops and recreates the FTS table from canonical, so a
  *   dropped or damaged FTS table can always be rebuilt.
  *
- * am_meta keys (all values are strings, like every am_meta value)
+ * aw_meta keys (all values are strings, like every aw_meta value)
  *   index_watermark                 last successful reconciliation time (ISO)
  *   index_watermark_revision        successful reconciliation counter
- *   index_watermark_records         canonical am_record rows scanned
- *   index_watermark_max_rowid       max(am_record.rowid) at that pass
+ *   index_watermark_records         canonical aw_record rows scanned
+ *   index_watermark_max_rowid       max(aw_record.rowid) at that pass
  *   index_indexed                   current FTS row count
  *   index_pending                   changes left for the next pass (0 when synced)
  *   index_lag                       max commit -> index-visible latency (ms) of
@@ -71,7 +71,7 @@
  *   invariants look unexpected.
  *
  * search(cue, opts)
- *   Read-only. It never creates the FTS table and never writes am_meta.
+ *   Read-only. It never creates the FTS table and never writes aw_meta.
  *   `cue` is a string, string[], or a small object with query/text/herWords
  *   and clues/entities. It first uses the FTS5 table (bigram/substring grams);
  *   if FTS5 is unavailable, the table is missing, the query errors, or the FTS
@@ -79,7 +79,7 @@
  *   It applies the same hard filters as recall: canonical state must be
  *   active/provisional, paused records are excluded (no bypass option),
  *   record.scope must equal the channel, validFrom/validTo/expiresAt must be
- *   valid at `now`, am_tombstone always wins, and active DoNotMention entries
+ *   valid at `now`, aw_tombstone always wins, and active DoNotMention entries
  *   (record id or term; scope/expiry/revocation checked) apply. DoNotMention
  *   is loaded by sessionId + channelId; both default to the owner:desk
  *   context. The FTS candidate set is fetched WITHOUT a pre-filter LIMIT and
@@ -103,8 +103,8 @@ export const RECORD_INDEX_FTS_TABLE = 'record_index_fts';
  * FM-11: transaction-maintained dirty-record queue. Triggers on the canonical
  * write tables enqueue record ids in the same transaction as the write, so an
  * empty queue is a cheap proof that no canonical text/state changed since the
- * last successful index pass. It is derived state (never am_*): getStatus()
- * can check one small table instead of re-reading and re-tokenizing am_record.
+ * last successful index pass. It is derived state (never aw_*): getStatus()
+ * can check one small table instead of re-reading and re-tokenizing aw_record.
  */
 export const RECORD_INDEX_DIRTY_TABLE = 'record_index_dirty';
 export const INDEX_SCHEMA_VERSION = 1;
@@ -124,42 +124,42 @@ const DIRTY_TRACKING_DDL = Object.freeze([
      record_id TEXT PRIMARY KEY
    )`,
   `CREATE TRIGGER IF NOT EXISTS record_index_dirty_record_ai
-   AFTER INSERT ON am_record
+   AFTER INSERT ON aw_record
    BEGIN
      INSERT OR IGNORE INTO ${RECORD_INDEX_DIRTY_TABLE}(record_id) VALUES (NEW.id);
    END`,
   // Only the columns analyzeIndex() actually diffs. Touch/importance-only
   // updates (the common write path) must not enqueue a full reindex.
   `CREATE TRIGGER IF NOT EXISTS record_index_dirty_record_au
-   AFTER UPDATE OF id, gist, her_words, state ON am_record
+   AFTER UPDATE OF id, gist, her_words, state ON aw_record
    BEGIN
      INSERT OR IGNORE INTO ${RECORD_INDEX_DIRTY_TABLE}(record_id) VALUES (NEW.id);
      INSERT OR IGNORE INTO ${RECORD_INDEX_DIRTY_TABLE}(record_id) VALUES (OLD.id);
    END`,
   `CREATE TRIGGER IF NOT EXISTS record_index_dirty_record_ad
-   AFTER DELETE ON am_record
+   AFTER DELETE ON aw_record
    BEGIN
      INSERT OR IGNORE INTO ${RECORD_INDEX_DIRTY_TABLE}(record_id) VALUES (OLD.id);
    END`,
   `CREATE TRIGGER IF NOT EXISTS record_index_dirty_tombstone_ai
-   AFTER INSERT ON am_tombstone
+   AFTER INSERT ON aw_tombstone
    BEGIN
      INSERT OR IGNORE INTO ${RECORD_INDEX_DIRTY_TABLE}(record_id) VALUES (NEW.record_id);
    END`,
   `CREATE TRIGGER IF NOT EXISTS record_index_dirty_tombstone_au
-   AFTER UPDATE ON am_tombstone
+   AFTER UPDATE ON aw_tombstone
    BEGIN
      INSERT OR IGNORE INTO ${RECORD_INDEX_DIRTY_TABLE}(record_id) VALUES (NEW.record_id);
      INSERT OR IGNORE INTO ${RECORD_INDEX_DIRTY_TABLE}(record_id) VALUES (OLD.record_id);
    END`,
   `CREATE TRIGGER IF NOT EXISTS record_index_dirty_tombstone_ad
-   AFTER DELETE ON am_tombstone
+   AFTER DELETE ON aw_tombstone
    BEGIN
      INSERT OR IGNORE INTO ${RECORD_INDEX_DIRTY_TABLE}(record_id) VALUES (OLD.record_id);
    END`,
 ]);
 
-/** am_meta keys owned by this module. */
+/** aw_meta keys owned by this module. */
 export const INDEX_META = Object.freeze({
   watermark: 'index_watermark',
   watermarkRevision: 'index_watermark_revision',
@@ -327,11 +327,11 @@ function metaInt(meta, key, fallback = 0) {
 function readMeta(db) {
   const out = {};
   // FM-11: getStatus() is on the recall hot path. Only the index_* counters
-  // belong to this module; am_meta also holds full-body event ledger rows and
+  // belong to this module; aw_meta also holds full-body event ledger rows and
   // whole-DB transfer snapshots. Read the index_* key range (a primary-key
   // range seek) instead of materialising every meta value.
   for (const row of db.prepare(
-    "SELECT key, value FROM am_meta WHERE key >= 'index_' AND key < 'index`' ORDER BY key",
+    "SELECT key, value FROM aw_meta WHERE key >= 'index_' AND key < 'index`' ORDER BY key",
   ).all()) {
     out[row.key] = row.value;
   }
@@ -340,7 +340,7 @@ function readMeta(db) {
 
 function writeMeta(db, entries) {
   const statement = db.prepare(
-    `INSERT INTO am_meta (key, value) VALUES (?, ?)
+    `INSERT INTO aw_meta (key, value) VALUES (?, ?)
      ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
   );
   for (const [key, value] of Object.entries(entries)) statement.run(key, String(value));
@@ -377,9 +377,9 @@ function ensureDirtyTracking(db) {
   const existed = tableExists(db, RECORD_INDEX_DIRTY_TABLE);
   for (const sql of DIRTY_TRACKING_DDL) db.exec(sql);
   if (!existed) {
-    db.exec(`INSERT OR IGNORE INTO ${RECORD_INDEX_DIRTY_TABLE}(record_id) SELECT id FROM am_record`);
+    db.exec(`INSERT OR IGNORE INTO ${RECORD_INDEX_DIRTY_TABLE}(record_id) SELECT id FROM aw_record`);
     db.exec(
-      `INSERT OR IGNORE INTO ${RECORD_INDEX_DIRTY_TABLE}(record_id) SELECT record_id FROM am_tombstone`,
+      `INSERT OR IGNORE INTO ${RECORD_INDEX_DIRTY_TABLE}(record_id) SELECT record_id FROM aw_tombstone`,
     );
   }
   return !existed;
@@ -441,7 +441,7 @@ function buildMatchQuery(terms) {
 function loadDoNotMentionMatcher(db, { sessionId, channelId, nowMs }) {
   const rows = db.prepare(
     `SELECT scope, target, state, revoked_at AS revokedAt, expires_at AS expiresAt
-     FROM am_do_not_mention`,
+     FROM aw_do_not_mention`,
   ).all();
   return makeDoNotMentionMatcher(activeDoNotMentions(rows, nowMs), { sessionId, channelId });
 }
@@ -528,17 +528,17 @@ function ensureFtsTable(db) {
 }
 
 /**
- * Read-only diff between canonical am_record and record_index_fts. No schema
+ * Read-only diff between canonical aw_record and record_index_fts. No schema
  * creation here: search/getStatus use it too and must stay read-only.
  */
 function analyzeIndex(db) {
   const canonical = db.prepare(
     `SELECT rowid AS rid, id, gist, her_words AS herWords, state,
             updated_at AS updatedAt, created_at AS createdAt
-     FROM am_record ORDER BY id`,
+     FROM aw_record ORDER BY id`,
   ).all();
   const tombstoned = new Set(
-    db.prepare('SELECT record_id AS recordId FROM am_tombstone').all()
+    db.prepare('SELECT record_id AS recordId FROM aw_tombstone').all()
       .map((row) => row.recordId),
   );
 
@@ -749,7 +749,7 @@ export function createIndexer(options = {}) {
         // the failure audit (the hot path above must stay index-only).
         let policyVersion = 'v1.1';
         try {
-          const policyRow = db.prepare('SELECT value FROM am_meta WHERE key = ?').get('policy_version');
+          const policyRow = db.prepare('SELECT value FROM aw_meta WHERE key = ?').get('policy_version');
           if (typeof policyRow?.value === 'string' && policyRow.value.length > 0) {
             policyVersion = policyRow.value;
           }
@@ -768,7 +768,7 @@ export function createIndexer(options = {}) {
         // The human-readable error stays queryable in index_last_error.
         try {
           db.prepare(
-            `INSERT INTO am_audit
+            `INSERT INTO aw_audit
                (id, at, actor, action, object_type, object_id, before_hash, after_hash, policy_version, note)
              VALUES (?, ?, 'provider', ?, 'index', NULL, NULL, ?, ?, ?)`,
           ).run(
@@ -901,7 +901,7 @@ export function createIndexer(options = {}) {
         `INSERT INTO ${RECORD_INDEX_FTS_TABLE} (record_id, gist, her_words, grams)
          VALUES (?, ?, ?, ?)`,
       );
-      // analyzeIndex() walks am_record ORDER BY id, so rowids and content are
+      // analyzeIndex() walks aw_record ORDER BY id, so rowids and content are
       // deterministic across repeated rebuilds.
       const indexed = [];
       for (const entry of analysis.desired.values()) {
@@ -1039,7 +1039,7 @@ export function createIndexer(options = {}) {
         ? opts.channelId
         : (typeof opts.scope === 'string' ? opts.scope : 'owner:desk');
       const tombstoned = new Set(
-        db.prepare('SELECT record_id AS recordId FROM am_tombstone').all()
+        db.prepare('SELECT record_id AS recordId FROM aw_tombstone').all()
           .map((row) => row.recordId),
       );
       const dnm = loadDoNotMentionMatcher(db, { sessionId, channelId, nowMs });

@@ -4,7 +4,7 @@ import {mkdtempSync,rmSync} from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {Repository} from '../src/storage/repository.mjs';
-import {createAssociativeMemoryProvider} from '../src/provider/associative-memory-provider.mjs';
+import {createAssocWeaveProvider} from '../src/provider/assoc-weave-provider.mjs';
 import {CAPABILITIES_SNAPSHOT} from '../src/contract/contract-shape.mjs';
 import {installHostBridge} from '../src/plugin/host-bridge.mjs';
 import {planSemanticCues,expandedSemanticTerms} from '../src/services/semantic-cues.mjs';
@@ -22,7 +22,7 @@ const ok=x=>{assert.equal(x.ok,true,JSON.stringify(x));return x;};
 const bind=(p,d=descriptor())=>{const h=p.registerConsumer(d);ok(h.bindSession(S.sessionId,S.context));return h;};
 function world(t,extra={}){
  const clock={now:T0},repo=new Repository(':memory:',{now:()=>clock.now});
- const provider=createAssociativeMemoryProvider({repository:repo,now:()=>clock.now,...opts,...extra});
+ const provider=createAssocWeaveProvider({repository:repo,now:()=>clock.now,...opts,...extra});
  t.after(()=>{provider.close();repo.close();});
  return {repo,provider,clock,h:bind(provider)};
 }
@@ -83,11 +83,11 @@ test('P0: Fish-owned work is acknowledged, workspace and mixed batches fail clos
 test('P0: receipt survives restart, rejects changed payload, defaults remain legacy compatible',t=>{
  const dir=mkdtempSync(path.join(os.tmpdir(),'fish-p0-'));t.after(()=>rmSync(dir,{recursive:true,force:true}));
  const file=path.join(dir,'exp.sqlite');
- let p=createAssociativeMemoryProvider({databasePath:file,now:()=>T0,...opts});
+ let p=createAssocWeaveProvider({databasePath:file,now:()=>T0,...opts});
  let h=bind(p);assert.equal(event(h,'r','例行同步').recordId,null);p.close();
- p=createAssociativeMemoryProvider({databasePath:file,now:()=>T0,...opts});h=bind(p);
+ p=createAssocWeaveProvider({databasePath:file,now:()=>T0,...opts});h=bind(p);
  assert.equal(event(h,'r','例行同步').replayed,true);p.close();
- p=createAssociativeMemoryProvider({databasePath:file,now:()=>T0});h=bind(p);
+ p=createAssocWeaveProvider({databasePath:file,now:()=>T0});h=bind(p);
  assert.equal(event(h,'r','例行同步').recordId,null); // switching mode does not retroactively encode
  assert.ok(event(h,'new','legacy new event').recordId);p.close();
 });
@@ -124,11 +124,11 @@ test('P0: local lexicon is bounded, matches word boundaries, avoids substring co
  assert.equal(expandedSemanticTerms(planSemanticCues('量子纠缠')).length,0);
 });
 test('P0: host exposes voluntary choice only with opt-in and trusted owner-only audience',async t=>{
- const repo=new Repository(':memory:',{now:()=>T0});const p=createAssociativeMemoryProvider({repository:repo,now:()=>T0,...opts});
+ const repo=new Repository(':memory:',{now:()=>T0});const p=createAssocWeaveProvider({repository:repo,now:()=>T0,...opts});
  const registry=new Map();let audience=true;const bridge=installHostBridge({tools:{register(tool){registry.set(tool.name,tool);return ()=>registry.delete(tool.name);}}},p,{subjectiveEncoding:true,prefetchEnabled:false,audienceVerdict:()=>({ownerOnly:audience})});
  t.after(()=>{bridge.close();p.close();repo.close();});
- bind(p);assert.ok(p.manifest.tools.includes('assocmem_choose'));
- const tool=registry.get('assocmem_choose');assert.ok(tool);
+ bind(p);assert.ok(p.manifest.tools.includes('assocweave_choose'));
+ const tool=registry.get('assocweave_choose');assert.ok(tool);
  const input={action:'open_question',herWords:'我自己想探索云的变化',whyInteresting:'形状不同令我好奇',whyNow:'刚刚想起',gap:{known:[],missing:'机制',guesses:[]}};
  assert.equal((await tool.execute(input,{sessionId:'workspace',callId:'outside'})).ok,false);
  audience=false;assert.equal((await tool.execute(input,{sessionId:S.sessionId,callId:'shared'})).ok,false);audience=true;
@@ -176,9 +176,9 @@ test('P0: explicit owner anchor stays available; receipt and elected memory tran
  assert.equal(repo.findRecords({}).length,1);
 });
 test('P0: disabling experimental host tool leaves the original approved-tool surface',t=>{
- const repo=new Repository(':memory:',{now:()=>T0});const p=createAssociativeMemoryProvider({repository:repo,now:()=>T0});
+ const repo=new Repository(':memory:',{now:()=>T0});const p=createAssocWeaveProvider({repository:repo,now:()=>T0});
  const tools=[];const bridge=installHostBridge({tools:{register(tool){tools.push(tool.name);}}},p,{});
  t.after(()=>{bridge.close();p.close();repo.close();});
- assert.deepEqual(tools,['assocmem_touch']);
- assert.equal(p.manifest.tools.includes('assocmem_choose'),false);
+ assert.deepEqual(tools,['assocweave_touch']);
+ assert.equal(p.manifest.tools.includes('assocweave_choose'),false);
 });

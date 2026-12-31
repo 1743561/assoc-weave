@@ -31,7 +31,7 @@ show('absurd novelty accepted', JSON.stringify(createEncounter({
 const db = openDb(':memory:');
 applyMigrations(db);
 const insertEncounter = (id, novelty) => db.prepare(
-  `INSERT INTO am_encounter (id, source_kind, source_ref, occurred_at, observed_cue, ttl_at, created_at, updated_at, novelty_signal)
+  `INSERT INTO aw_encounter (id, source_kind, source_ref, occurred_at, observed_cue, ttl_at, created_at, updated_at, novelty_signal)
    VALUES (?, 'world_look', 'world:1', ?, 'cue', ?, ?, ?, ?)`,
 ).run(id, NOW, NOW, NOW, NOW, novelty);
 for (const [label, value] of [['NULL', null], ["'null' JSON text", 'null'], ['all-zero', '{"unfamiliarity":0,"surprise":0,"partialFamiliarity":0,"learnability":0,"cost":0}']]) {
@@ -47,11 +47,11 @@ show('returned touch has own opKey', Object.hasOwn(noKey.touch, 'opKey'));
 const blankKey = applyCuriosityTouch(base, { via: 'self_recall', success: true, sourceRef: 'turn-1', opKey: '   ' }, { now: NOW });
 show('blank opKey applied', blankKey.applied);
 show('blank opKey copied', JSON.stringify(blankKey.touch.opKey));
-show('am_touch.op_key column', JSON.stringify(db.prepare("PRAGMA table_info('am_touch')").all().find((c) => c.name === 'op_key')));
+show('aw_touch.op_key column', JSON.stringify(db.prepare("PRAGMA table_info('aw_touch')").all().find((c) => c.name === 'op_key')));
 
-console.log('\n=== F3 newCuriosityRecord lacks validFrom (design default = write time; am_record NOT NULL) ===');
+console.log('\n=== F3 newCuriosityRecord lacks validFrom (design default = write time; aw_record NOT NULL) ===');
 show('Object.hasOwn(record, validFrom)', Object.hasOwn(base, 'validFrom'));
-show('am_record.valid_from column', JSON.stringify(db.prepare("PRAGMA table_info('am_record')").all().find((c) => c.name === 'valid_from')));
+show('aw_record.valid_from column', JSON.stringify(db.prepare("PRAGMA table_info('aw_record')").all().find((c) => c.name === 'valid_from')));
 
 console.log('\n=== F4 zero-width characters pass every "non-blank" check ===');
 show('gateCuriosity herWords U+200B', JSON.stringify(gateCuriosity({ curious: true, herWords: '\u200b' })));
@@ -87,19 +87,19 @@ show('collision function===null payload key', stableStringify(function () {}) ==
 
 console.log('\n=== F7 JSON array columns only check "array", not Id/string members ===');
 try {
-  db.prepare(`INSERT INTO am_encounter (id, source_kind, source_ref, occurred_at, observed_cue, ttl_at, created_at, updated_at, entity_keys)
+  db.prepare(`INSERT INTO aw_encounter (id, source_kind, source_ref, occurred_at, observed_cue, ttl_at, created_at, updated_at, entity_keys)
               VALUES ('bad-keys', 'world_look', 's', ?, 'cue', ?, ?, ?, '[1,2]')`).run(NOW, NOW, NOW, NOW);
   show('entity_keys [1,2]', 'inserted (accepted)');
 } catch (error) { show('entity_keys [1,2]', `REJECTED: ${error.message}`); }
 try {
-  db.prepare(`INSERT INTO am_contradiction (id, detected_at, record_ids, created_at, updated_at)
+  db.prepare(`INSERT INTO aw_contradiction (id, detected_at, record_ids, created_at, updated_at)
               VALUES ('bad-records', ?, '[1,2]', ?, ?)`).run(NOW, NOW, NOW);
   show('record_ids [1,2]', 'inserted (accepted)');
 } catch (error) { show('record_ids [1,2]', `REJECTED: ${error.message}`); }
-db.prepare(`INSERT INTO am_interest (id, her_words, why_interesting, seen_at, created_at, updated_at)
+db.prepare(`INSERT INTO aw_interest (id, her_words, why_interesting, seen_at, created_at, updated_at)
             VALUES ('i1', 'w', 'why', ?, ?, ?)`).run(NOW, NOW, NOW);
 try {
-  db.prepare(`INSERT INTO am_question (id, interest_id, text, her_words, gap, why_now, created_at, updated_at)
+  db.prepare(`INSERT INTO aw_question (id, interest_id, text, her_words, gap, why_now, created_at, updated_at)
               VALUES ('bad-gap', 'i1', 't', 'w', '{"missing":123}', 'n', ?, ?)`).run(NOW, NOW);
   show('gap {"missing":123} (should be string)', 'inserted (accepted)');
 } catch (error) { show('gap {"missing":123}', `REJECTED: ${error.message}`); }

@@ -5,9 +5,9 @@ import { openDb } from '../src/storage/sqlite.mjs';
 import { Repository } from '../src/storage/repository.mjs';
 import { createWriteService } from '../src/services/write-service.mjs';
 import { createControlService } from '../src/services/control-service.mjs';
-import { createAssociativeMemoryProvider, PROVIDER_ID } from '../src/provider/associative-memory-provider.mjs';
-import { createFakeAssociativeMemoryService } from '../src/contract/fake-associative-memory-service.mjs';
-import { loadAssociativeMemoryContract } from '../src/contract/fish-contract-loader.mjs';
+import { createAssocWeaveProvider, PROVIDER_ID } from '../src/provider/assoc-weave-provider.mjs';
+import { createFakeAssocWeaveService } from '../src/contract/fake-assoc-weave-service.mjs';
+import { loadAssocWeaveContract } from '../src/contract/fish-contract-loader.mjs';
 
 // Round-4 independent bug hunt: only the M1-07 write/control/provider wiring.
 // These assertions state the behaviour the design requires. They exposed five
@@ -21,7 +21,7 @@ const NEUTRAL_HER_WORDS = '渡鸦真的记得住人脸吗？我想知道能记�
 const SENSITIVE_HER_WORDS = '最近总是焦虑失眠，情绪很低落。';
 const SENSITIVE_GIST = '她最近焦虑失眠，情绪低落';
 
-const loadedContract = await loadAssociativeMemoryContract();
+const loadedContract = await loadAssocWeaveContract();
 const contractTest = loadedContract
   ? test
   : (name, fn) => test(name, { skip: 'real fish contract missing for the provider-level repro' }, fn);
@@ -160,7 +160,7 @@ test('R4-F3 unknown sensitiveCategories text must not survive delete in card met
   assert.equal(
     JSON.stringify(h.repo.findAudits({})).includes(raw),
     false,
-    'am_audit still contains the caller-controlled "category" raw text after delete',
+    'aw_audit still contains the caller-controlled "category" raw text after delete',
   );
   assert.equal(
     JSON.stringify(h.repo.listMeta()).includes(raw),
@@ -174,18 +174,18 @@ contractTest('R4-F4 two different ownerId descriptors on one provider must not s
   const repo = new Repository(db, { now: () => NOW });
   t.after(() => repo.close());
   let sequence = 0;
-  const provider = createAssociativeMemoryProvider({
+  const provider = createAssocWeaveProvider({
     repository: repo,
     now: () => NOW,
     newId: (prefix) => `${prefix}_r4own_${++sequence}`,
   });
 
-  const serviceA = await createFakeAssociativeMemoryService({
+  const serviceA = await createFakeAssocWeaveService({
     loaded: loadedContract,
     ownerId: 'r4-owner-a',
     sessions: [{ id: 'r4-desk-a', channelId: OWNER_DESK }],
   });
-  const serviceB = await createFakeAssociativeMemoryService({
+  const serviceB = await createFakeAssocWeaveService({
     loaded: loadedContract,
     ownerId: 'r4-owner-b',
     sessions: [{ id: 'r4-desk-b', channelId: OWNER_DESK }],
@@ -250,19 +250,19 @@ contractTest('R4-F5 owner isolation must also cover a successful control opKey r
   const repo = new Repository(db, { now: () => NOW });
   t.after(() => repo.close());
   let sequence = 0;
-  const provider = createAssociativeMemoryProvider({
+  const provider = createAssocWeaveProvider({
     repository: repo,
     now: () => NOW,
     newId: (prefix) => `${prefix}_r4replay_${++sequence}`,
   });
   const sharedSession = 'r4-shared-desk';
   const ownerSessions = [{ id: sharedSession, channelId: OWNER_DESK }];
-  const serviceA = await createFakeAssociativeMemoryService({
+  const serviceA = await createFakeAssocWeaveService({
     loaded: loadedContract,
     ownerId: 'r4-replay-owner-a',
     sessions: ownerSessions,
   });
-  const serviceB = await createFakeAssociativeMemoryService({
+  const serviceB = await createFakeAssocWeaveService({
     loaded: loadedContract,
     ownerId: 'r4-replay-owner-b',
     sessions: ownerSessions,

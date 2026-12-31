@@ -8,10 +8,10 @@
  * BH1 FM-03: a gate-denied project() still returns {ok:false} instead of
  *            throwing; fish's replay writes the cursor after await() without
  *            inspecting the result, so the event is lost.
- * BH2 FM-03: project() inserts a normal am_record directly (sensitivity none)
+ * BH2 FM-03: project() inserts a normal aw_record directly (sensitivity none)
  *            instead of passing the sensitive-card gate; sensitive text is
  *            immediately recallable.
- * BH3 FM-03: forget() leaves the full event text in am_meta's event ledger.
+ * BH3 FM-03: forget() leaves the full event text in aw_meta's event ledger.
  * BH4 FM-11: a control-plane forget leaves record_index_dirty non-empty and
  *            no catch-up is scheduled; getStatus().pending stays > 0, so any
  *            later indexed recall also takes the full canonical-scan union.
@@ -25,14 +25,14 @@ import assert from 'node:assert/strict';
 
 import { openDb } from '../src/storage/sqlite.mjs';
 import { Repository } from '../src/storage/repository.mjs';
-import { createAssociativeMemoryProvider, PROVIDER_ID } from '../src/provider/associative-memory-provider.mjs';
-import { createFakeAssociativeMemoryService } from '../src/contract/fake-associative-memory-service.mjs';
-import { loadAssociativeMemoryContract } from '../src/contract/fish-contract-loader.mjs';
+import { createAssocWeaveProvider, PROVIDER_ID } from '../src/provider/assoc-weave-provider.mjs';
+import { createFakeAssocWeaveService } from '../src/contract/fake-assoc-weave-service.mjs';
+import { loadAssocWeaveContract } from '../src/contract/fish-contract-loader.mjs';
 import { newCuriosityRecord } from '../src/core/lifecycle.mjs';
 import { EVENT_LEDGER_META_PREFIX } from '../src/services/event-ledger.mjs';
 import { classifySensitivity } from '../src/services/sensitive-card.mjs';
 
-const loaded = await loadAssociativeMemoryContract();
+const loaded = await loadAssocWeaveContract();
 const contractTest = loaded
   ? test
   : (name, fn) => test(name, { skip: 'real fish contract missing' }, fn);
@@ -48,12 +48,12 @@ async function openWorld(t) {
   const repo = new Repository(db, { now: () => T0 });
   const seq = { n: 0 };
   const newId = (prefix) => `${prefix}_bhf_${++seq.n}`;
-  const provider = createAssociativeMemoryProvider({
+  const provider = createAssocWeaveProvider({
     repository: repo,
     now: () => T0,
     newId,
   });
-  const service = await createFakeAssociativeMemoryService({
+  const service = await createFakeAssocWeaveService({
     loaded,
     ownerId: OWNER,
     sessions: [{ id: SESSION, channelId: OWNER_DESK }],
@@ -109,7 +109,7 @@ contractTest('BH1 FM-03: a gate-denied project() must throw so fish replay canno
     assert.equal(
       world.repo.getMeta(EVENT_LEDGER_META_PREFIX + event.eventId),
       null,
-      'cursor advanced past an event with no ledger row / no am_record',
+      'cursor advanced past an event with no ledger row / no aw_record',
     );
   }
 });
@@ -198,7 +198,7 @@ contractTest('BH3 FM-03: forget() must scrub the event ledger raw text copy', as
   const leaked = Object.entries(world.repo.listMeta())
     .filter(([, value]) => typeof value === 'string' && value.includes(sensitive))
     .map(([key]) => key);
-  assert.deepEqual(leaked, [], 'forget left raw event text in am_meta (event ledger)');
+  assert.deepEqual(leaked, [], 'forget left raw event text in aw_meta (event ledger)');
 });
 
 contractTest('BH4 FM-11: a control-plane forget must not leave the index dirty / pending > 0', async (t) => {
@@ -230,6 +230,6 @@ contractTest('BH4 FM-11: a control-plane forget must not leave the index dirty /
   assert.equal(
     status.pending,
     0,
-    'record_index_dirty was not reconciled after control-plane forget; every indexed recall now unions a full am_record scan',
+    'record_index_dirty was not reconciled after control-plane forget; every indexed recall now unions a full aw_record scan',
   );
 });

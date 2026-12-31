@@ -6,17 +6,17 @@ import {
   HANDLE_METHODS,
   TRANSFER_METHODS,
 } from '../src/contract/contract-shape.mjs';
-import { createFakeAssociativeMemoryService } from '../src/contract/fake-associative-memory-service.mjs';
-import { loadAssociativeMemoryContract } from '../src/contract/fish-contract-loader.mjs';
+import { createFakeAssocWeaveService } from '../src/contract/fake-assoc-weave-service.mjs';
+import { loadAssocWeaveContract } from '../src/contract/fish-contract-loader.mjs';
 import {
-  createAssociativeMemoryProvider,
-  ASSOCIATIVE_MEMORY_M1_MANIFEST,
+  createAssocWeaveProvider,
+  ASSOC_WEAVE_M1_MANIFEST,
   PROVIDER_ID,
-} from '../src/provider/associative-memory-provider.mjs';
+} from '../src/provider/assoc-weave-provider.mjs';
 import { openDb } from '../src/storage/sqlite.mjs';
 import { Repository } from '../src/storage/repository.mjs';
 
-const loaded = await loadAssociativeMemoryContract();
+const loaded = await loadAssocWeaveContract();
 const allowMissingContract = process.env.M0_ALLOW_MISSING_CONTRACT === '1';
 const contractTest = (name, fn) => {
   if (loaded) return test(name, fn);
@@ -67,7 +67,7 @@ function makeProvider(t, options = {}) {
   t.after(() => repo.close());
   let seq = 0;
   const { recallPort = EMPTY_RECALL_PORT, ...rest } = options;
-  const provider = createAssociativeMemoryProvider({
+  const provider = createAssocWeaveProvider({
     repository: repo,
     now: () => NOW,
     newId: (prefix) => `${prefix}_p${++seq}`,
@@ -78,7 +78,7 @@ function makeProvider(t, options = {}) {
 }
 
 async function attach(t, provider, options = {}) {
-  const service = await createFakeAssociativeMemoryService({
+  const service = await createFakeAssocWeaveService({
     loaded,
     ownerId: options.ownerId ?? 'm1-owner',
     sessions: options.sessions ?? SESSIONS,
@@ -160,10 +160,10 @@ contractTest('provider: real compatibleProvider accepts the manifest; handle has
   assert.equal(provider.manifest.backend, PROVIDER_ID);
   assert.deepEqual([...provider.manifest.capabilities], [...CAPABILITIES_SNAPSHOT]);
   assert.deepEqual([...provider.manifest.capabilities], [...loaded.module.MEMORY_CAPABILITIES]);
-  assert.deepEqual(provider.manifest.tools, ['assocmem_touch']);
-  assert.equal(provider.manifest, ASSOCIATIVE_MEMORY_M1_MANIFEST);
+  assert.deepEqual(provider.manifest.tools, ['assocweave_touch']);
+  assert.equal(provider.manifest, ASSOC_WEAVE_M1_MANIFEST);
 
-  const service = await createFakeAssociativeMemoryService({ loaded, ownerId: 'm1-owner', sessions: SESSIONS });
+  const service = await createFakeAssocWeaveService({ loaded, ownerId: 'm1-owner', sessions: SESSIONS });
   const unregister = service.registerProvider(provider);
   t.after(() => unregister());
   assert.deepEqual(service.list().map((row) => row.id), [PROVIDER_ID]);
@@ -716,7 +716,7 @@ contractTest('provider: 50 recalls leave lastTouchedAt, touchCount, curiositySta
   assert.equal(after.touchCount, 0);
   assert.equal(after.curiosityState, 'fresh');
   assert.equal(repo.findTouches({}).length, 0);
-  assert.equal(db.prepare('SELECT COUNT(*) AS c FROM am_touch').get().c, 0);
+  assert.equal(db.prepare('SELECT COUNT(*) AS c FROM aw_touch').get().c, 0);
   assert.equal(repo.findAudits({}).length, auditsBefore);
   assert.equal(repo.findRecords({}).length, 1);
 });
@@ -749,7 +749,7 @@ contractTest('provider: close disposes active handles and leaves a caller-owned 
 
 contractTest('provider: databasePath opens its own Repository and provider.close closes it', async (t) => {
   let seq = 0;
-  const provider = createAssociativeMemoryProvider({
+  const provider = createAssocWeaveProvider({
     databasePath: ':memory:',
     now: () => NOW,
     newId: (prefix) => `${prefix}_d${++seq}`,

@@ -20,9 +20,9 @@ import os from 'node:os';
 import path from 'node:path';
 
 import { Repository } from '../src/storage/repository.mjs';
-import { createAssociativeMemoryProvider, PROVIDER_ID } from '../src/provider/associative-memory-provider.mjs';
-import { createFakeAssociativeMemoryService } from '../src/contract/fake-associative-memory-service.mjs';
-import { loadAssociativeMemoryContract } from '../src/contract/fish-contract-loader.mjs';
+import { createAssocWeaveProvider, PROVIDER_ID } from '../src/provider/assoc-weave-provider.mjs';
+import { createFakeAssocWeaveService } from '../src/contract/fake-assoc-weave-service.mjs';
+import { loadAssocWeaveContract } from '../src/contract/fish-contract-loader.mjs';
 import { createWriteService } from '../src/services/write-service.mjs';
 import { EVENT_LEDGER_META_PREFIX } from '../src/services/event-ledger.mjs';
 import {
@@ -30,7 +30,7 @@ import {
   SENSITIVE_CARD_META_PREFIX,
 } from '../src/services/sensitive-card.mjs';
 
-const loaded = await loadAssociativeMemoryContract();
+const loaded = await loadAssocWeaveContract();
 const contractTest = loaded
   ? test
   : (name, fn) => test(name, { skip: 'real fish contract missing' }, fn);
@@ -86,13 +86,13 @@ async function openWorld(t, dbPath, clock, seq) {
   const repo = new Repository(dbPath, { now: () => clock.now });
   const newId = (prefix) => `${prefix}_fm345_${++seq.n}`;
   const write = createWriteService({ store: repo, now: () => clock.now, newId });
-  const provider = createAssociativeMemoryProvider({
+  const provider = createAssocWeaveProvider({
     repository: repo,
     writeService: write,
     now: () => clock.now,
     newId,
   });
-  const service = await createFakeAssociativeMemoryService({
+  const service = await createFakeAssocWeaveService({
     loaded,
     ownerId: OWNER,
     sessions: [{ id: SESSION, channelId: OWNER_DESK }],
@@ -429,7 +429,7 @@ contractTest('FM-05: restart sweeps an expired sensitive-card draft with no sett
   const pending = cardMeta(world.repo, cardId);
   assert.equal(pending.status, 'pending');
   assert.equal(pending.expiresAt, TTL_EXPIRES, 'default TTL remains 24h from staging');
-  assert.ok(pending.writeRequest, 'the pending draft is in am_meta');
+  assert.ok(pending.writeRequest, 'the pending draft is in aw_meta');
   assert.ok(JSON.stringify(world.repo.listMeta()).includes(SENSITIVE_TEXT));
   closeWorld(world);
 
@@ -461,7 +461,7 @@ contractTest('FM-05: restart sweeps an expired sensitive-card draft with no sett
   assert.equal(startupSweep.ok, true, JSON.stringify(startupSweep));
   assert.ok(startupSweep.expired.includes(cardId));
   assert.equal(JSON.stringify(world.repo.listMeta()).includes(SENSITIVE_TEXT), false,
-    'the scrubbed draft text must not remain in am_meta');
+    'the scrubbed draft text must not remain in aw_meta');
 });
 
 contractTest('FM-05: the gated low-frequency maintenance round also sweeps expired drafts and reports it', async (t) => {
@@ -534,7 +534,7 @@ contractTest('FM-05 transfer freeze: a non-terminal transfer journal skips the s
   clock.now = TTL_EXPIRES;
 
   const repo2 = new Repository(dbPath, { now: () => clock.now });
-  const provider2 = createAssociativeMemoryProvider({ repository: repo2, now: () => clock.now });
+  const provider2 = createAssocWeaveProvider({ repository: repo2, now: () => clock.now });
   ensureCleanup(t).worlds.push({ repo: repo2, provider: provider2 });
   const skipped = provider2.__debug().startupSensitiveCardSweep;
   assert.equal(skipped.ok, true, JSON.stringify(skipped));

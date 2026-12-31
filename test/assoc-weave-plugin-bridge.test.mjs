@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { CAPABILITIES_SNAPSHOT } from '../src/contract/contract-shape.mjs';
-import { createAssociativeMemoryProvider } from '../src/provider/associative-memory-provider.mjs';
+import { createAssocWeaveProvider } from '../src/provider/assoc-weave-provider.mjs';
 import { openDb } from '../src/storage/sqlite.mjs';
 import { Repository } from '../src/storage/repository.mjs';
 import {
@@ -68,7 +68,7 @@ function makeWorld(t, options = {}) {
   const db = openDb(':memory:');
   const repo = new Repository(db, { now: () => clock.now });
   t.after(() => repo.close());
-  const provider = createAssociativeMemoryProvider({ repository: repo, now: () => clock.now });
+  const provider = createAssocWeaveProvider({ repository: repo, now: () => clock.now });
   t.after(() => provider.close());
 
   const world = {
@@ -105,7 +105,7 @@ function makeWorld(t, options = {}) {
       world.handle = handle;
       return () => { world.unregistered = true; try { handle.dispose(); } catch { /* ignore */ } };
     },
-    list: () => [{ id: 'associative-memory-m1' }],
+    list: () => [{ id: 'assoc-weave-m1' }],
   };
   const services = { tools: toolsService, fishMemory: directory };
   const ctx = {
@@ -193,7 +193,7 @@ function decisionWithHuman(text = HER_WORDS) {
 test('host bridge: pre-step calls beforeMemoryStep + projectForStep and injects one provider-marked projection; dedupes same turn', async (t) => {
   const { world, seedRecord, bridge } = makeWorld(t);
   assert.equal(world.registered, true);
-  assert.equal(world.tools.has('assocmem_touch'), true, 'tool must be registered');
+  assert.equal(world.tools.has('assocweave_touch'), true, 'tool must be registered');
   world.handle.bindSession(SESSION, { channelId: OWNER_DESK });
   const recordId = seedRecord();
   const handlers = world.hooks.get('agent/pre-step') ?? [];
@@ -216,10 +216,10 @@ test('host bridge: pre-step calls beforeMemoryStep + projectForStep and injects 
   assert.equal(out.messages[0].id, 'human-1');
   const injected = out.messages[1];
   assert.equal(injected.role, 'user');
-  assert.equal(injected.source.kind, 'plugin:dsh-fish-associative-memory');
+  assert.equal(injected.source.kind, 'plugin:dsh-fish-assoc-weave');
   assert.equal(injected.source.form, 'memory-projection');
   assert.equal(injected.source.turnId, 'turn-1');
-  assert.equal(injected.source.provider, 'associative-memory-m1');
+  assert.equal(injected.source.provider, 'assoc-weave-m1');
   assert.equal(injected.content[0].type, 'text');
   assert.ok(injected.content[0].text.includes('回忆线索'), 'projection text should carry the provider clue header');
   assert.ok(typeof injected.id === 'string' && injected.id.length > 0);
@@ -295,12 +295,12 @@ test('host bridge: non-owner / no-clue / errors return the original decision unc
   );
 });
 
-test('host bridge: assocmem_touch tool forwards sessionId/context and works via handle.internal', async (t) => {
+test('host bridge: assocweave_touch tool forwards sessionId/context and works via handle.internal', async (t) => {
   const { repo, world, bridge, seedRecord } = makeWorld(t);
   world.handle.bindSession(SESSION, { channelId: OWNER_DESK });
   const recordId = seedRecord();
-  const tool = world.tools.get('assocmem_touch');
-  assert.equal(tool.name, 'assocmem_touch');
+  const tool = world.tools.get('assocweave_touch');
+  assert.equal(tool.name, 'assocweave_touch');
   assert.equal(tool.parameters.type, 'object');
   assert.equal(tool.output.schema.type, 'object');
 
@@ -362,7 +362,7 @@ test('host bridge helpers: sessionIdOf/latestHumanText accept host shapes and ig
     { role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text: 'first' }] },
     { role: 'assistant', content: [{ type: 'text', text: 'reply' }] },
     { role: 'user', source: { kind: 'plugin:dsh-fish' }, content: [{ type: 'text', text: 'fish injected' }] },
-    { role: 'user', source: { kind: 'plugin:dsh-fish-associative-memory' }, content: [{ type: 'text', text: 'memory projection' }] },
+    { role: 'user', source: { kind: 'plugin:dsh-fish-assoc-weave' }, content: [{ type: 'text', text: 'memory projection' }] },
     { role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text: '最新的人类消息' }, { type: 'image' }] },
   ];
   assert.equal(latestHumanText(messages), '最新的人类消息');
@@ -396,7 +396,7 @@ test('FM-04: host bridge gates automatic projection on prefetch + audience verdi
   world.turnId = 'turn-fm04-owner';
   const owner = await call(1);
   assert.equal(owner.messages.length, 2, 'pure owner should receive the projection');
-  assert.equal(owner.messages[1].source.kind, 'plugin:dsh-fish-associative-memory');
+  assert.equal(owner.messages[1].source.kind, 'plugin:dsh-fish-assoc-weave');
   assert.deepEqual(verdictCalls.at(-1), { sessionId: SESSION, tool: 'her_recall' });
   let stats = bridge.__debug().stats;
   assert.equal(stats.injected >= 1, true);

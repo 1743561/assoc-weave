@@ -3,7 +3,7 @@
  * REAL fish diary markdown files (`~/.dsh-fish/diary/YYYY-MM-DD.md`).
  *
  * Diary paragraphs are real memory texts written by her, but they are NOT
- * associative-memory `am_record` rows: this is a real-data pilot for the owner's
+ * assoc-weave `aw_record` rows: this is a real-data pilot for the owner's
  * "accurate / useful / overreach" review (H4-style calibration), never X-08
  * completion evidence. Pure, deterministic, no I/O, no clock.
  */
@@ -82,12 +82,12 @@ export function buildDiaryReviewPacket(items, options = {}) {
   return Object.freeze({
     schema: X08_DIARY_PACKET_SCHEMA,
     packet: 'x08-diary-memory-pilot-review',
-    source: 'fish diary markdown (~/.dsh-fish/diary/YYYY-MM-DD.md) — NOT associative-memory am_record',
+    source: 'fish diary markdown (~/.dsh-fish/diary/YYYY-MM-DD.md) — NOT assoc-weave aw_record',
     seed,
     requestedSize: size,
     eligible: selected.eligible,
     sampled: selected.sampled,
     items: outItems,
-    note: 'real diary paragraphs for owner blind review only; not X-08 associative-memory evidence; labels are human judgments and are not generated here',
+    note: 'real diary paragraphs for owner blind review only; not X-08 assoc-weave evidence; labels are human judgments and are not generated here',
   });
 }

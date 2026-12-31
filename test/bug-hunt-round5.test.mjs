@@ -12,7 +12,7 @@ import assert from 'node:assert/strict';
 import { CAPABILITIES_SNAPSHOT } from '../src/contract/contract-shape.mjs';
 import { newCuriosityRecord } from '../src/core/lifecycle.mjs';
 import { createIndexer } from '../src/indexer/indexer.mjs';
-import { createAssociativeMemoryProvider } from '../src/provider/associative-memory-provider.mjs';
+import { createAssocWeaveProvider } from '../src/provider/assoc-weave-provider.mjs';
 import { createTouchService } from '../src/services/touch-service.mjs';
 import { Repository } from '../src/storage/repository.mjs';
 import { openDb } from '../src/storage/sqlite.mjs';
@@ -76,7 +76,7 @@ function addCuriosity(repo, id, overrides = {}) {
 
 function makeWiring(t) {
   const { db, repo } = makeMemoryRepo(t);
-  const provider = createAssociativeMemoryProvider({ repository: repo, now: () => T0 });
+  const provider = createAssocWeaveProvider({ repository: repo, now: () => T0 });
   t.after(() => provider.close());
   const { descriptor } = makeDescriptor();
   const handle = provider.registerConsumer(descriptor);
@@ -240,7 +240,7 @@ test('R5-F3b: paused (invisible by default) FTS rows likewise must not crowd out
 // R5-F4 — unknown FK ids make curiosity_touch UNAVAILABLE and lose the audit
 // ---------------------------------------------------------------------------
 
-test('R5-F4: explore with an inquiry id that is in context but has no am_inquiry row must reject with an audit, not UNAVAILABLE', (t) => {
+test('R5-F4: explore with an inquiry id that is in context but has no aw_inquiry row must reject with an audit, not UNAVAILABLE', (t) => {
   const { repo } = makeMemoryRepo(t);
   addCuriosity(repo, 'rec_a');
   const service = makeTouch(repo);

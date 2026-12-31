@@ -10,7 +10,7 @@
 
 **结论：PASS（M1 owner:desk 隔离实现层）；M1-09 gate 关闭（C1 已关闭）。**
 
-- **C1 关闭证据**：`test/m1-exit.e2e.test.mjs` 已 committed（1 test，848 行，**337 个 assert**），单跑 exit 0（447 ms）；覆盖 gate 的 **19/19** 条 replay 检查；真文件 SQLite Repository + 真 `createAssociativeMemoryProvider`/handle（**无 recallPort 注入**）→ 非自证。复核映射见 §1。
+- **C1 关闭证据**：`test/m1-exit.e2e.test.mjs` 已 committed（1 test，848 行，**337 个 assert**），单跑 exit 0（447 ms）；覆盖 gate 的 **19/19** 条 replay 检查；真文件 SQLite Repository + 真 `createAssocWeaveProvider`/handle（**无 recallPort 注入**）→ 非自证。复核映射见 §1。
 - **最终全量 361/361** = 原 342 条 M1/基础测试 + `curiosity-decay.test.mjs` 18 条（M15-01，lead 已落）+ `m1-exit.e2e.test.mjs` 1 条。M15-01 的 18 条只计入全量，**本报告不替 M15-01 做验收**。
 - **仍不是实机/灰度通过**：真实 DSH/fish 宿主（真实注册、设置页 owner confirm、真实 prompt 消费 `projectForStep`、默认 native 的 committed 断言）仍未验证；M0 gate（M0-05…09）仍未过。**不得宣称真实接入/灰度**；那需要 M0 gate。这里的 PASS 只覆盖 M1 owner:desk 隔离实现层。
 - **是否允许进入 M15**：M1 gate 已关闭，可按序进入/继续 M15 本地实现（lead 已落 M15-01 的 18 测）；M15 自身验收另算。真实宿主/实机接入仍不允许，受 M0 gate 限制。
@@ -20,7 +20,7 @@
 
 - 文件：`test/m1-exit.e2e.test.mjs`（848 行，1 个测试 `M1-09-C1 exit e2e`，**337 个 assert**）；支持 harness `scripts/m1-exit-harness.mjs`（本地 contract-shaped fake descriptor + os.tmpdir 临时目录）。
 - 我独立读完全文，并单独跑：`node --test --test-concurrency=1 --test-isolation=none --test-reporter=tap test/m1-exit.e2e.test.mjs` → **exit 0，447 ms，1/1 pass**。最终全量也包含它：361/361。
-- **不是自证**：测试建临时**文件 SQLite** 的 `new Repository(databasePath, {now})`，配 **真 `createAssociativeMemoryProvider`** 与真 handle（`registerConsumer`→`bindSession`），**没有注入 `recallPort`**（recall/read 懒加载真 recall-service）；记录/Appraisal/evidence link/touch/audit/meta/tombstone/敏感卡都用 Repository 真 canonical 查询断言（`findRecords/findAppraisals/findRecordEvidence/listEvidenceForRecord/findTouches/findAudits/listMeta/getTombstone/listSensitiveCards/whyRemembered`），不只看返回值；关闭 provider+repo 后用**同一个文件**新开 Repository/provider 再验持久化、幂等重放（replayed:true 同 recordId 不新增）、暂停、tombstone、pending 卡、投影。evidence 由 `repo.insertInquiry/insertEvidence` 预置（M1 provider 没有 begin_inquiry，这是明确的 fixture 边界，不是结果替身）。
+- **不是自证**：测试建临时**文件 SQLite** 的 `new Repository(databasePath, {now})`，配 **真 `createAssocWeaveProvider`** 与真 handle（`registerConsumer`→`bindSession`），**没有注入 `recallPort`**（recall/read 懒加载真 recall-service）；记录/Appraisal/evidence link/touch/audit/meta/tombstone/敏感卡都用 Repository 真 canonical 查询断言（`findRecords/findAppraisals/findRecordEvidence/listEvidenceForRecord/findTouches/findAudits/listMeta/getTombstone/listSensitiveCards/whyRemembered`），不只看返回值；关闭 provider+repo 后用**同一个文件**新开 Repository/provider 再验持久化、幂等重放（replayed:true 同 recordId 不新增）、暂停、tombstone、pending 卡、投影。evidence 由 `repo.insertInquiry/insertEvidence` 预置（M1 provider 没有 begin_inquiry，这是明确的 fixture 边界，不是结果替身）。
 - **边界**：`scripts/m1-exit-harness.mjs` 的 fish descriptor 是本地 contract-shaped fake（5 行 ledger、ownerId `m1-exit-e2e-owner`），**不是真实 fish 注册**，也没有 owner confirm UI；不含真实 prompt consumer；默认 native 仍只有 `.isolated` M0 e2e report 证据。因此它足以关闭 C1，但不能当 M0/实机证据。
 - 19 项映射（ad-hoc replay 的结果逐项在 committed e2e 中有对应）：
 
@@ -40,7 +40,7 @@
 | 12 | 50 recalls + 50 real handle.internal.projectForStep calls change no record row / touch / audit / meta | test/m1-exit.e2e.test.mjs:503-534 |
 | 13 | sensitive appraise returns a pending card and writes no record/Appraisal; recall sees nothing; control lists the pending card | test/m1-exit.e2e.test.mjs:535-584 |
 | 14 | sensitive card accept writes the record, and recall/read can see it | test/m1-exit.e2e.test.mjs:585-650 |
-| 15 | pre-restart: second record paused, third record tombstoned; pending state is durable via am_meta | test/m1-exit.e2e.test.mjs:651-721 |
+| 15 | pre-restart: second record paused, third record tombstoned; pending state is durable via aw_meta | test/m1-exit.e2e.test.mjs:651-721 |
 | 16 | restart (same file DB, new Repository/provider): record + accepted sensitive record + anchor readable; deleted record absent/tombstoned; whyRemembered intact | test/m1-exit.e2e.test.mjs:722-738 |
 | 17 | pause state persists across restart (hidden while paused, resume brings it back) | test/m1-exit.e2e.test.mjs:739-808 |
 | 18 | projectForStep still injects a real clue after restart | test/m1-exit.e2e.test.mjs:809-821 |
@@ -63,7 +63,7 @@
 
 逐类计数（361）：core 纯规则 114（write-gates 19 + lifecycle 52 + encounter 25 + idempotency 18）+ isolation 6 + contract 15 + schema 17 + confidence 35 + repository 15 + write-service 28 + bug-hunt round2 5 + provider 25（provider-handle 14 + provider-session-gate 9 + provider-recall-wiring 2）+ recall 14 + projection 10 + projection-wiring 5 + bug-hunt round3 5 + control-service 10 + sensitive-card 20 + sensitive-card-integration 13 + bug-hunt round4 5 + **curiosity-decay 18（M15-01）** + **m1-exit.e2e 1（C1）** = 361。24 个 test 文件逐个单跑均 exit 0；逐文件 count/exit/wallMs 见 evidence JSON `testFiles`。
 
-隔离边界（与 M1 gate 证据分开）：`.isolated/run-e2e.ps1` 的 DSH_HOME/DSH_FISH_HOME/HOME 全在 `.isolated`，真实 DSH headless（假 LLM）只证明 M0 级 `registerMemoryProvider` 挂载/fake provider 的 pending→owner confirm→transfer；它不是 `createAssociativeMemoryProvider`，没有真实 prompt 注入。没有读写真实 `~/.dsh` profile、真实 fish 数据或 backend，没复制 credentials；运行 e2e 只按既有脚本刷新 `.isolated` 内隔离输出。
+隔离边界（与 M1 gate 证据分开）：`.isolated/run-e2e.ps1` 的 DSH_HOME/DSH_FISH_HOME/HOME 全在 `.isolated`，真实 DSH headless（假 LLM）只证明 M0 级 `registerMemoryProvider` 挂载/fake provider 的 pending→owner confirm→transfer；它不是 `createAssocWeaveProvider`，没有真实 prompt 注入。没有读写真实 `~/.dsh` profile、真实 fish 数据或 backend，没复制 credentials；运行 e2e 只按既有脚本刷新 `.isolated` 内隔离输出。
 
 ## 3. 验收矩阵（更新）
 
@@ -87,7 +87,7 @@
 
 ## 4. 四项“特别核实”的逐条结果（未变，仍 PASS）
 
-1. **50 次 recall/projection 不改 `lastTouchedAt` / `touchCount` / `curiosityState`** — **PASS**。`test/recall.test.mjs:378-422`（50 次含 dormant/strong cue/read，records 深等 before，三字段/touches/audits/meta 不变）；`test/projection.test.mjs:363-432`（50 次，shown≥50，全 record 不变）；`test/projection-wiring.test.mjs:253-294`（50 次真 handle projectForStep）；`test/provider-handle.test.mjs:677-706`（50 次真 handle.recall hits≥1，三字段不变，am_touch=0）。新 committed e2e 的 §12 也做 50+50 并深等 records/touches/audits/meta。
+1. **50 次 recall/projection 不改 `lastTouchedAt` / `touchCount` / `curiosityState`** — **PASS**。`test/recall.test.mjs:378-422`（50 次含 dormant/strong cue/read，records 深等 before，三字段/touches/audits/meta 不变）；`test/projection.test.mjs:363-432`（50 次，shown≥50，全 record 不变）；`test/projection-wiring.test.mjs:253-294`（50 次真 handle projectForStep）；`test/provider-handle.test.mjs:677-706`（50 次真 handle.recall hits≥1，三字段不变，aw_touch=0）。新 committed e2e 的 §12 也做 50+50 并深等 records/touches/audits/meta。
 2. **owner:desk gate** — **PASS**。`provider-session-gate.test.mjs:96-130,198-244`（仅 owner:desk 可 bind；cwd/preset/mode 不替代 ledger；每次 authorize 重验 enabled/paused/sessions/owns/context；抛错 fail-closed；release/dispose 拒）；`provider-handle.test.mjs:258-313`（ledger beats spoofed context）；`recall.test.mjs:265-…`、`projection-wiring.test.mjs:221-251`（读写/投影同门）。新 e2e §1 覆盖 group/ledger+spoofed context。
 3. **暂停 / 删除后不可见** — **PASS**。`control-service.test.mjs:318-392`（pause 只改 paused；closeup 全等；0 touch；recall hits=[]、read=null；list/get/why 仍可；resume 恢复；审计 1 条）；`:394-456`（delete→forgotten+tombstone，read null/recall 0/list 排除/get/why INVALID；retract→retracted 无 tombstone，why 仍可）；`:955-1048`（provider handle 链）。新 e2e §8/§9/§10/§17 覆盖 pause/DNM/global pause/delete 及重启后状态。
 4. **敏感卡 pending 不落库且 accept 后可读** — **PASS**。`sensitive-card-integration.test.mjs:146-243`（pending:true/cardId；findRecords=0、findAppraisals=0、findTouches=0、recall 0；dedupe；非敏感/门拒不变）；`:244-…`（pending 占 opKey，STALE，`[]` 不能清文本）；`:663-…`（provider write→pending→control list→accept→recall 命中）；`:578-…`（文件 SQLite 重启 pending 仍 pending，accept 仍可写）。新 e2e §13/§14/§16/§17 也走 pending→accept→recall/read，并留另一张 pending 跨重启。跨 owner 同 opKey 回放读 isolate 已由 `:994-1101` + R4-F5 复验。
@@ -109,9 +109,9 @@
 
 ## 6. 残余边界（非 gate blocker，≤5）
 
-- **B1 — 真实 DSH/fish 宿主仍未验证；M0 gate 仍未过**：`.isolated/run-e2e.ps1` exit 0（M0_FAKE_OK）是 M0 级 fake provider 证据，不是 `createAssociativeMemoryProvider` 真注册；没有真 settings owner confirm UI、没有真实 prompt 消费 `projectForStep`、默认 native 只有 e2e-report `beforeConfirm.backend=native`（M0 e2e）和脚本；无 committed “默认 native” 断言。**不得宣称实机接入/灰度**；这些是实机/M0 gate 条件，不是本次 M1 隔离 gate 的 blocker。未动真实 profile/backend/events/fish 数据；只读 fish lib/contract。
+- **B1 — 真实 DSH/fish 宿主仍未验证；M0 gate 仍未过**：`.isolated/run-e2e.ps1` exit 0（M0_FAKE_OK）是 M0 级 fake provider 证据，不是 `createAssocWeaveProvider` 真注册；没有真 settings owner confirm UI、没有真实 prompt 消费 `projectForStep`、默认 native 只有 e2e-report `beforeConfirm.backend=native`（M0 e2e）和脚本；无 committed “默认 native” 断言。**不得宣称实机接入/灰度**；这些是实机/M0 gate 条件，不是本次 M1 隔离 gate 的 blocker。未动真实 profile/backend/events/fish 数据；只读 fish lib/contract。
 - **B2 — 旧证据/沙箱**：`design/bug-hunt-m1-round1-repro.mjs` exit 1（143 ms）——旧脚本要 round1 当时“未知 noveltySignal 字段也接受”的旧行为，当前正确实现抛 INVALID（`createEncounter: noveltySignal has unknown field "extra"`），脚本无 try/catch 停在第 26 行；**不是当前断言失败**，建议标 superseded/刷新。`npm run test:isolated` exit 1（609 ms，24/24 `spawn EPERM`）——本 DSH pwsh 沙箱禁止 Node test runner 的 per-file 子进程管道（README 已记）；环境限制，不计断言失败；可用基线是 `npm test`（`--test-isolation=none`）361/361。
-- 非本轮缺口的已知边界：M1-06 的“可见入口”是 `handle.internal.control`（非契约 private API），UI/设置页属 M2；M1-07 卡状态在 `am_meta` JSON（无独立表/索引），TTL 只能懒扫/手动 sweep；物理删除/FTS/备份清理属 M2-03。这些按任务表范围不计作 M1 缺口。
+- 非本轮缺口的已知边界：M1-06 的“可见入口”是 `handle.internal.control`（非契约 private API），UI/设置页属 M2；M1-07 卡状态在 `aw_meta` JSON（无独立表/索引），TTL 只能懒扫/手动 sweep；物理删除/FTS/备份清理属 M2-03。这些按任务表范围不计作 M1 缺口。
 
 ## 7. 证据文件与复现入口
 

@@ -5,7 +5,7 @@
  *   - consolidate only dedupes, merges, expires, supersedes and lands a
  *     `Contradiction.resolution`; it never creates a new fact, never raises
  *     `confidence`, never creates or strengthens an `AssociationEdge`, never
- *     touches a record (am_touch, touchCount, lastTouchedAt, curiosityState,
+ *     touches a record (aw_touch, touchCount, lastTouchedAt, curiosityState,
  *     storage/retrieval strength all stay as they were), and never writes a
  *     `beliefs` table (there is none).
  *   - every group keeps its original herWords and every original evidence
@@ -78,7 +78,7 @@
  * generation to still be the current one (the old authorization epoch cannot
  * undo through a newer grant).
  *
- * Change-set ledger: stored in `am_meta` under
+ * Change-set ledger: stored in `aw_meta` under
  *   consolidate.revision                (monotonic integer string, starts 0)
  *   consolidate.last_change_set_id
  *   consolidate.change_set.<changeSetId>
@@ -543,14 +543,14 @@ export function createConsolidateService(options = {}) {
   }
 
   // -------------------------------------------------------------------------
-  // meta ledger helpers (am_meta, no schema migration)
+  // meta ledger helpers (aw_meta, no schema migration)
   // -------------------------------------------------------------------------
 
   function readRevision(tx) {
     const raw = tx.getMeta(META_REVISION);
     if (raw === null || raw === undefined) return '0';
     if (typeof raw !== 'string' || !/^(0|[1-9]\d*)$/.test(raw)) {
-      throw new MemoryRuleError('UNAVAILABLE', 'consolidate revision in am_meta is not an integer string');
+      throw new MemoryRuleError('UNAVAILABLE', 'consolidate revision in aw_meta is not an integer string');
     }
     return raw;
   }
@@ -628,7 +628,7 @@ export function createConsolidateService(options = {}) {
 
   function stateBeforeDispute(tx, recordId, contradictionId) {
     const audits = tx.findAudits({
-      objectType: 'am_record',
+      objectType: 'aw_record',
       objectId: recordId,
       action: CONTRADICTION_AUDIT.RECORD_DISPUTED,
     });
@@ -714,7 +714,7 @@ export function createConsolidateService(options = {}) {
     const before = readRecord(j.tx, id);
     if (!j.records.has(id)) j.records.set(id, recordSnapshot(before));
     const after = j.tx.updateRecord(id, { ...patch, updatedAt: j.now });
-    auditAdd(j, { action, objectType: 'am_record', objectId: id, before, after, note });
+    auditAdd(j, { action, objectType: 'aw_record', objectId: id, before, after, note });
     return after;
   }
 
@@ -723,7 +723,7 @@ export function createConsolidateService(options = {}) {
     if (!before) throw new MemoryRuleError('INVALID', `contradiction ${JSON.stringify(id)} does not exist`);
     if (!j.contradictions.has(id)) j.contradictions.set(id, contradictionSnapshot(before));
     const after = j.tx.updateContradiction(id, { ...patch, updatedAt: j.now });
-    auditAdd(j, { action, objectType: 'am_contradiction', objectId: id, before, after, note });
+    auditAdd(j, { action, objectType: 'aw_contradiction', objectId: id, before, after, note });
     return after;
   }
 
@@ -784,7 +784,7 @@ export function createConsolidateService(options = {}) {
         j.linksAdded.push({ recordId: keep.id, evidenceId });
         auditAdd(j, {
           action: CONSOLIDATE_AUDIT.RECORD_EVIDENCE_LINKED,
-          objectType: 'am_record_evidence',
+          objectType: 'aw_record_evidence',
           objectId: `${keep.id}:${evidenceId}`,
           before: null,
           after: { recordId: keep.id, evidenceId, group: keep.id },
@@ -1123,7 +1123,7 @@ export function createConsolidateService(options = {}) {
       if (winnerPatch.supersedes !== undefined) {
         auditAdd(j, {
           action: CONSOLIDATE_AUDIT.RECORD_SUPERSEDES_LINKED,
-          objectType: 'am_record',
+          objectType: 'aw_record',
           objectId: winner.id,
           before: winner,
           after: winnerAfter,
@@ -1402,7 +1402,7 @@ export function createConsolidateService(options = {}) {
             { tx, now, auditCount: 0 },
             {
               action: CONSOLIDATE_AUDIT.CHANGE_SET_APPLIED,
-              objectType: 'am_consolidate_change_set',
+              objectType: 'aw_consolidate_change_set',
               objectId: changeSetId,
               before: { revision: previousRevision },
               after: { revision, changeSetId, planHash: applied.planHash },
@@ -1709,7 +1709,7 @@ export function createConsolidateService(options = {}) {
         { tx, now, auditCount: 0 },
         {
           action: CONSOLIDATE_AUDIT.RECORD_RESTORED,
-          objectType: 'am_record',
+          objectType: 'aw_record',
           objectId: entry.id,
           before,
           after,
@@ -1727,7 +1727,7 @@ export function createConsolidateService(options = {}) {
           { tx, now, auditCount: 0 },
           {
             action: CONSOLIDATE_AUDIT.RECORD_EVIDENCE_UNLINKED,
-            objectType: 'am_record_evidence',
+            objectType: 'aw_record_evidence',
             objectId: `${link.recordId}:${link.evidenceId}`,
             before: { recordId: link.recordId, evidenceId: link.evidenceId },
             after: null,
@@ -1750,7 +1750,7 @@ export function createConsolidateService(options = {}) {
         { tx, now, auditCount: 0 },
         {
           action: CONSOLIDATE_AUDIT.RECORD_RESTORED,
-          objectType: 'am_contradiction',
+          objectType: 'aw_contradiction',
           objectId: entry.id,
           before,
           after,
@@ -1774,7 +1774,7 @@ export function createConsolidateService(options = {}) {
       { tx, now, auditCount: 0 },
       {
         action: CONSOLIDATE_AUDIT.CHANGE_SET_ROLLED_BACK,
-        objectType: 'am_consolidate_change_set',
+        objectType: 'aw_consolidate_change_set',
         objectId: changeSet.id,
         before: { revision: currentRevision, status: 'applied' },
         after: { revision, changeSetId: changeSet.id, status: 'rolled_back' },

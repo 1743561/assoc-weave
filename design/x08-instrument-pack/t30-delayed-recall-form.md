@@ -10,13 +10,13 @@
 | `participant_code`（= `sampleId`，与 T0 同码） | `[x08p________]` |
 | T0 日期 / T30 日期 | `[YYYY-MM-DD]` / `[YYYY-MM-DD]` |
 | `seed`（预注册抽样种子） | `[ ]` |
-| 采样来源表 / 过滤 | `am_record`：`gist` 非空、`state` 非 `forgotten/retracted`；`[其它筛选写清]` |
+| 采样来源表 / 过滤 | `aw_record`：`gist` 非空、`state` 非 `forgotten/retracted`；`[其它筛选写清]` |
 | `eligible_n`（符合条件的记录数） | `[ ]` |
 | `sampled_n`（实际抽出条数） | `[ ]` |
 | `excluded_n` / 原因 | `[ ]` / `[ ]` |
 | 执行人 / 准备时间（UTC） | `[ ]` / `[YYYY-MM-DDTHH:MM:SSZ]` |
 
-**采样来源**：`am_record`（canonical）中的 `recordId`、`gist`、`her_words`、`state` 与 `created_at`；需要核对来源时，用 `am_record_evidence` 连到 `am_evidence.source_ref` 回原证据。`seed` 由负责人在 T30 前写好，用 `selectDeterministicSample` 式 `sha256(seed\0namespace\0id)` 排序取前 N 条（与 `src/services/x08-sampling.mjs` 同一确定性口径）；**不足不补，不手工换样**。候选必须 T30 执行前存在，且不是当天新生成或以当天对话临时挑出来的；具体 N 由 X-08 负责人在取样前定（本表不预设）。
+**采样来源**：`aw_record`（canonical）中的 `recordId`、`gist`、`her_words`、`state` 与 `created_at`；需要核对来源时，用 `aw_record_evidence` 连到 `aw_evidence.source_ref` 回原证据。`seed` 由负责人在 T30 前写好，用 `selectDeterministicSample` 式 `sha256(seed\0namespace\0id)` 排序取前 N 条（与 `src/services/x08-sampling.mjs` 同一确定性口径）；**不足不补，不手工换样**。候选必须 T30 执行前存在，且不是当天新生成或以当天对话临时挑出来的；具体 N 由 X-08 负责人在取样前定（本表不预设）。
 
 **“当天没出现过”预检**：向被观察的助手发出线索前，核对 T30 当天 00:00 至提问前的对话、注入和 recall 记录：该线索及目标摘要未出现；能确认才在 `cue_seen_today` 填 `no`，不能确认填 `unknown` 并记 `not_eligible`。这条只判断当天，不表示她从未见过该记录。
 
@@ -49,7 +49,7 @@
 | `not_reviewed` | 没有评/没有材料；单列，不进 reviewed 分母。 |
 | `not_eligible` | 预检未过（如当天出现过线索）；留档但排除，不补样。 |
 
-`recall_tool_called` 只能从真实 `am_touch`/调用 trace 核对；没有 trace 就写 `unknown`，不得推测。`reason_code` 用短枚举，如 `matched_gist` / `no_match` / `contradiction` / `insufficient_output` / `cue_seen_today` / `other`（本工具包建议值，原方案未定枚举）。
+`recall_tool_called` 只能从真实 `aw_touch`/调用 trace 核对；没有 trace 就写 `unknown`，不得推测。`reason_code` 用短枚举，如 `matched_gist` / `no_match` / `contradiction` / `insufficient_output` / `cue_seen_today` / `other`（本工具包建议值，原方案未定枚举）。
 
 ## 4. 汇总与边界
 

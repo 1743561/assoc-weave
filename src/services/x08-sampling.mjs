@@ -165,7 +165,7 @@ export function buildAutoWriteReviewPacket(records, options = {}) {
 
 /**
  * X-08 blind review packet: sample up to `size` (default 10) answered
- * questions (am_question state='answered') for the owner's review.
+ * questions (aw_question state='answered') for the owner's review.
  * Items whose explicit state is present and not 'answered' are skipped.
  */
 export function buildAnsweredReviewPacket(questions, options = {}) {

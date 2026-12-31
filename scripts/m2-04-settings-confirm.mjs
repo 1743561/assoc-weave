@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * M2-04 settings/audit UI — confirmation mode on a safe snapshot of the real
- * associative-memory SQLite DB.
+ * assoc-weave SQLite DB.
  *
  * The real database is NEVER opened for writing: its files (sqlite/wal/shm)
  * are copied byte-for-byte into a temp snapshot (default under
@@ -22,7 +22,7 @@ import { fileURLToPath } from 'node:url';
 
 import { createSettingsUiServer } from '../src/ui/settings-server.mjs';
 
-export const DEFAULT_REAL_FM_DB = 'C:/Users/admin/.dsh-associative-memory/associative-memory.sqlite';
+export const DEFAULT_REAL_FM_DB = 'C:/Users/admin/.dsh-assoc-weave/assoc-weave.sqlite';
 export const DEFAULT_SNAPSHOT_DIR = path.join(os.tmpdir(), 'opencode', 'm2-04-confirm-snapshot');
 
 /**
@@ -55,7 +55,7 @@ export function prepareConfirmSnapshot(sourcePath, snapshotPath) {
 
 export async function startConfirmServer({
   sourcePath = DEFAULT_REAL_FM_DB,
-  snapshotPath = path.join(DEFAULT_SNAPSHOT_DIR, 'associative-memory-preview.sqlite'),
+  snapshotPath = path.join(DEFAULT_SNAPSHOT_DIR, 'assoc-weave-preview.sqlite'),
   port = 64321,
   host = '127.0.0.1',
   token,
@@ -79,7 +79,7 @@ export async function startConfirmServer({
 }
 
 function parseArgs(argv) {
-  const out = { port: 64321, host: '127.0.0.1', sourcePath: DEFAULT_REAL_FM_DB, snapshotPath: path.join(DEFAULT_SNAPSHOT_DIR, 'associative-memory-preview.sqlite') };
+  const out = { port: 64321, host: '127.0.0.1', sourcePath: DEFAULT_REAL_FM_DB, snapshotPath: path.join(DEFAULT_SNAPSHOT_DIR, 'assoc-weave-preview.sqlite') };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     const next = () => {

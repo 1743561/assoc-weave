@@ -1,7 +1,7 @@
 /**
  * M2-01 — consolidate provider / handle wiring (local closed loop).
  *
- * Real in-memory Repository + real createAssociativeMemoryProvider / createHandle.
+ * Real in-memory Repository + real createAssocWeaveProvider / createHandle.
  * Covers: handle.consolidate is Session-Gate gated; dryRun/apply/rollback via
  * the handle; opKey replay and STALE; error rollback; authorization generation
  * (shared reader) rotation; FTS/index catch-up after apply and rollback; and
@@ -16,7 +16,7 @@ import assert from 'node:assert/strict';
 import { CAPABILITIES_SNAPSHOT } from '../src/contract/contract-shape.mjs';
 import { POLICY_VERSION } from '../src/core/constants.mjs';
 import { newCuriosityRecord } from '../src/core/lifecycle.mjs';
-import { createAssociativeMemoryProvider } from '../src/provider/associative-memory-provider.mjs';
+import { createAssocWeaveProvider } from '../src/provider/assoc-weave-provider.mjs';
 import { GLOBAL_PAUSE_META_KEY } from '../src/services/control-flags.mjs';
 import { CONSOLIDATE_AUDIT } from '../src/services/consolidate-service.mjs';
 import { openDb } from '../src/storage/sqlite.mjs';
@@ -73,7 +73,7 @@ function makeWorld(t, options = {}) {
   const db = openDb(':memory:');
   const repo = new Repository(db, { now: () => clock.now });
   t.after(() => repo.close());
-  const provider = createAssociativeMemoryProvider({
+  const provider = createAssocWeaveProvider({
     repository: repo,
     now: () => clock.now,
     ...(options.sharedReader === undefined ? {} : { sharedReader: options.sharedReader }),
@@ -171,15 +171,15 @@ function addEdge(repo, id, fromRecordId, toRecordId) {
 function dump(repo) {
   const db = repo.getRawConnection();
   const names = [
-    'am_record',
-    'am_record_evidence',
-    'am_contradiction',
-    'am_touch',
-    'am_association_edge',
-    'am_audit',
-    'am_meta',
-    'am_idempotency',
-    'am_evidence',
+    'aw_record',
+    'aw_record_evidence',
+    'aw_contradiction',
+    'aw_touch',
+    'aw_association_edge',
+    'aw_audit',
+    'aw_meta',
+    'aw_idempotency',
+    'aw_evidence',
   ];
   const out = {};
   for (const name of names) {
@@ -346,7 +346,7 @@ test('M2-01 wiring: handle dryRun writes nothing; apply merges, runs index catch
   assert.deepEqual(w.repo.listRecordEvidence(member), [eMember]);
   assert.deepEqual(w.repo.getAssociationEdge(edge.id), edgeBefore);
   assert.equal(w.repo.findAssociationEdges({}).length, 1);
-  assert.equal(countRows(w.repo, 'am_touch'), 0);
+  assert.equal(countRows(w.repo, 'aw_touch'), 0);
   assert.equal(w.repo.getRecord(keep).touchCount, 0);
   assert.equal(w.repo.getRecord(keep).lastTouchedAt, T0);
 

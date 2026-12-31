@@ -1,9 +1,9 @@
 /**
  * X-01 anchor safety notice (pure helpers, no I/O).
  *
- * The notice state lives in am_meta under `anchor_safety_notice.v1:<recordId>`
+ * The notice state lives in aw_meta under `anchor_safety_notice.v1:<recordId>`
  * as JSON containing only ids / status / timestamps — never gist or herWords
- * (deletion_residual scans am_meta for the erased body text). The readable
+ * (deletion_residual scans aw_meta for the erased body text). The readable
  * notice content is derived from the canonical anchor record at read time.
  *
  *   pending -> acknowledged   (owner has seen/confirmed the safety notice)
@@ -28,7 +28,7 @@ export function isSafetyAnchorRecord(record) {
 }
 
 /**
- * Read the small am_meta state row. Bad/absent JSON is "no state yet"
+ * Read the small aw_meta state row. Bad/absent JSON is "no state yet"
  * (the view then falls back to pending, or revoked for a forgotten record).
  */
 export function readAnchorSafetyNotice(source, recordId) {

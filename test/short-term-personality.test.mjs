@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Repository} from '../src/storage/repository.mjs';
-import {createAssociativeMemoryProvider} from '../src/provider/associative-memory-provider.mjs';
+import {createAssocWeaveProvider} from '../src/provider/assoc-weave-provider.mjs';
 import {CAPABILITIES_SNAPSHOT} from '../src/contract/contract-shape.mjs';
 import {installHostBridge} from '../src/plugin/host-bridge.mjs';
 import {compileFishPersonalities} from '../src/services/short-term-memory.mjs';
@@ -16,7 +16,7 @@ function descriptor(id=ID,ownerId=owner,sessions=['desk','desk2'],sanitizer=s=>s
 }
 function setup(t,extra={},desc=descriptor()){
  const clock={now:T0};const repo=new Repository(':memory:',{now:()=>clock.now});
- const p=createAssociativeMemoryProvider({repository:repo,now:()=>clock.now,...opt,...extra});
+ const p=createAssocWeaveProvider({repository:repo,now:()=>clock.now,...opt,...extra});
  t.after(()=>{p.close();repo.close();});const h=p.registerConsumer(desc);ok(h.bindSession(S.sessionId,S.context));ok(h.bindSession(S2.sessionId,S2.context));
  return {clock,repo,p,h};
 }
@@ -111,13 +111,13 @@ test('phase3: new DNM, owner forget, global pause and release clear volatile raw
  ingest(h,'f','准备释放');h.releaseSession(S.sessionId);ok(h.bindSession(S.sessionId,S.context));assert.equal(list(h).total,0);
 });
 test('phase3: host tool is opt-in, gated by audience, and exposes explicit selection without prefetch',async t=>{
- const clock={now:T0};const repo=new Repository(':memory:');const p=createAssociativeMemoryProvider({repository:repo,now:()=>clock.now,...opt});
+ const clock={now:T0};const repo=new Repository(':memory:');const p=createAssocWeaveProvider({repository:repo,now:()=>clock.now,...opt});
  const registry=new Map();let allow=true;
  const bridge=installHostBridge({tools:{register(tool){registry.set(tool.name,tool);return ()=>registry.delete(tool.name);}}},p,{subjectiveEncoding:true,shortTermMemory:true,prefetchEnabled:false,audienceVerdict:()=>({ownerOnly:allow})});
  t.after(()=>{bridge.close();p.close();repo.close();});
  const h=p.registerConsumer(descriptor());ok(h.bindSession(S.sessionId,S.context));
- assert.ok(p.manifest.tools.includes('assocmem_recent'));ingest(h,'a','合成星空观察');
- const recent=registry.get('assocmem_recent'),choice=registry.get('assocmem_choose');
+ assert.ok(p.manifest.tools.includes('assocweave_recent'));ingest(h,'a','合成星空观察');
+ const recent=registry.get('assocweave_recent'),choice=registry.get('assocweave_choose');
  assert.equal((await recent.execute({action:'list'},{sessionId:'outside'})).ok,false);
  allow=false;assert.equal((await recent.execute({action:'list'},{sessionId:S.sessionId})).ok,false);allow=true;
  const candidate=ok(await recent.execute({action:'list'},{sessionId:S.sessionId})).items[0];
@@ -128,7 +128,7 @@ test('phase3: host tool is opt-in, gated by audience, and exposes explicit selec
 });
 test('phase3: config validation, no shared/dynamic personality injection, defaults unchanged',t=>{
  const {h,p}=setup(t,{shortTermMemory:false});
- assert.equal(h.internal.shortTerm,null);assert.equal(p.manifest.tools.includes('assocmem_recent'),false);
+ assert.equal(h.internal.shortTerm,null);assert.equal(p.manifest.tools.includes('assocweave_recent'),false);
  assert.throws(()=>compileFishPersonalities([{id:ID,ownerId:owner,traits:{exploration:1.2}}]),/Invalid/);
  assert.throws(()=>compileFishPersonalities([{id:ID,ownerId:owner},{id:ID,ownerId:owner}]),/Duplicate/);
 });
@@ -145,7 +145,7 @@ test('phase3: no raw content from a failed receipt, a restart, or a transfer sna
  const snapshot=h.transfer.exportSnapshot(S);assert.equal(JSON.stringify(snapshot).includes(text),false);assert.equal(snapshot.entries.length,0);
  ok(h.internal.transfer.rollback({...S,transactionId:tx}));assert.equal(list(h).total,0);
  ingest(h,'before-restart','进程内短期内容');p.close();
- const p2=createAssociativeMemoryProvider({repository:repo,now:()=>clock.now,...opt});
+ const p2=createAssocWeaveProvider({repository:repo,now:()=>clock.now,...opt});
  try{const after=p2.registerConsumer(descriptor());ok(after.bindSession(S.sessionId,S.context));
   assert.equal(list(after).total,0);assert.equal(ingest(after,'before-restart','进程内短期内容').replayed,true);assert.equal(list(after).total,0);
  }finally{p2.close();}

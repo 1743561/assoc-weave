@@ -17,7 +17,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { CAPABILITIES_SNAPSHOT } from '../src/contract/contract-shape.mjs';
-import { createAssociativeMemoryProvider } from '../src/provider/associative-memory-provider.mjs';
+import { createAssocWeaveProvider } from '../src/provider/assoc-weave-provider.mjs';
 import { createIndexer } from '../src/indexer/indexer.mjs';
 import { createRecallService } from '../src/services/recall-service.mjs';
 import { Repository } from '../src/storage/repository.mjs';
@@ -92,9 +92,9 @@ function makeRecord(index, overrides = {}) {
 
 async function buildPackagedEntry(t) {
   const base = mkdtempSync(path.join(os.tmpdir(), 'fm911-pack-'));
-  const pack = path.join(base, 'dsh-plugin-associative-memory');
+  const pack = path.join(base, 'dsh-plugin-assoc-weave');
   mkdirSync(pack, { recursive: true });
-  cpSync(path.join(ROOT, 'harness', 'dsh-plugin-associative-memory'), pack, { recursive: true });
+  cpSync(path.join(ROOT, 'harness', 'dsh-plugin-assoc-weave'), pack, { recursive: true });
   cpSync(path.join(ROOT, 'src'), path.join(pack, 'src'), { recursive: true });
   cpSync(path.join(ROOT, 'migrations'), path.join(pack, 'migrations'), { recursive: true });
 
@@ -278,7 +278,7 @@ test('FM-09: unload drains a pending deferred index catch-up before closing SQLi
 
   // Reopen the same database: the pending catch-up must have committed its
   // FTS row BEFORE the entry closed the connection.
-  const reopened = new Repository(path.join(dataDir, 'associative-memory.sqlite'), { now: () => NOW });
+  const reopened = new Repository(path.join(dataDir, 'assoc-weave.sqlite'), { now: () => NOW });
   try {
     const row = reopened.getRawConnection()
       .prepare('SELECT COUNT(*) AS n FROM record_index_fts WHERE record_id = ?')
@@ -295,7 +295,7 @@ test('FM-09: unload drains a pending deferred index catch-up before closing SQLi
 
 test('FM-10: 30 register/dispose cycles return the live sets to baseline and keep counters', (t) => {
   const { repo } = memoryRepo(t);
-  const provider = createAssociativeMemoryProvider({ repository: repo, now: () => NOW });
+  const provider = createAssocWeaveProvider({ repository: repo, now: () => NOW });
   t.after(() => provider.close());
   const baseline = provider.registerConsumer(makeDescriptor('base'));
   assert.equal(provider.__debug().handles, 1);
@@ -324,7 +324,7 @@ test('FM-10: 30 register/dispose cycles return the live sets to baseline and kee
 
 test('FM-10: provider.close also empties the live sets of the remaining handles', (t) => {
   const { repo } = memoryRepo(t);
-  const provider = createAssociativeMemoryProvider({ repository: repo, now: () => NOW });
+  const provider = createAssocWeaveProvider({ repository: repo, now: () => NOW });
   provider.registerConsumer(makeDescriptor('a'));
   provider.registerConsumer(makeDescriptor('b'));
   assert.equal(provider.__debug().handles, 2);
@@ -343,7 +343,7 @@ test('FM-10: provider.close also empties the live sets of the remaining handles'
 // FM-11 — cheap pending check + bounded narrow telemetry
 // ---------------------------------------------------------------------------
 
-test('FM-11: synced getStatus uses the dirty queue without scanning am_record; anomalies fall back', (t) => {
+test('FM-11: synced getStatus uses the dirty queue without scanning aw_record; anomalies fall back', (t) => {
   const { db, repo } = memoryRepo(t);
   repo.transaction(() => {
     for (let i = 0; i < 40; i += 1) repo.insertRecord(makeRecord(i));
@@ -354,7 +354,7 @@ test('FM-11: synced getStatus uses the dirty queue without scanning am_record; a
   let fullScans = 0;
   const originalPrepare = db.prepare.bind(db);
   db.prepare = (sql) => {
-    if (typeof sql === 'string' && /FROM am_record\s+ORDER BY id/i.test(sql)) fullScans += 1;
+    if (typeof sql === 'string' && /FROM aw_record\s+ORDER BY id/i.test(sql)) fullScans += 1;
     return originalPrepare(sql);
   };
   try {
@@ -466,7 +466,7 @@ test('FM-11: projection touch telemetry reads a bounded narrow sample, not every
     return originalNarrow(options);
   };
 
-  const provider = createAssociativeMemoryProvider({ repository: repo, now: () => NOW, indexer: null });
+  const provider = createAssocWeaveProvider({ repository: repo, now: () => NOW, indexer: null });
   t.after(() => provider.close());
   const handle = provider.registerConsumer(makeDescriptor('telemetry'));
   const session = 'fm911-session-telemetry';
@@ -506,7 +506,7 @@ test('FM-11 BH4: control-plane forget/retract reconcile the index synchronously'
   repo.insertRecord(makeRecord(2, { gist: '渡鸦 控制面撤回 记录' }));
   const indexer = createIndexer({ repository: repo, now: () => NOW });
   assert.equal(indexer.catchUp().ok, true);
-  const provider = createAssociativeMemoryProvider({ repository: repo, now: () => NOW, indexer });
+  const provider = createAssocWeaveProvider({ repository: repo, now: () => NOW, indexer });
   t.after(() => provider.close());
 
   const handle = provider.registerConsumer(makeDescriptor('bh4'));
@@ -565,7 +565,7 @@ test('FM-11 BH4: control-plane forget/retract reconcile the index synchronously'
 
 test('FM-11 BH4: settings reviewAnchor retract reconciles the index synchronously', async (t) => {
   const { repo } = memoryRepo(t);
-  const provider = createAssociativeMemoryProvider({ repository: repo, now: () => NOW });
+  const provider = createAssocWeaveProvider({ repository: repo, now: () => NOW });
   t.after(() => provider.close());
   const handle = provider.registerConsumer(makeDescriptor('review'));
   const session = 'fm911-session-review';
@@ -599,7 +599,7 @@ test('FM-11 BH4: settings reviewAnchor retract reconciles the index synchronousl
     'settings reviewAnchor retract must reconcile through the shared control service');
 });
 
-test('FM-11: getStatus reads only index_* am_meta, never large ledger/snapshot values', (t) => {
+test('FM-11: getStatus reads only index_* aw_meta, never large ledger/snapshot values', (t) => {
   const { db, repo } = memoryRepo(t);
   repo.insertRecord(makeRecord(1));
   const indexer = createIndexer({ repository: repo, now: () => NOW });
@@ -614,7 +614,7 @@ test('FM-11: getStatus reads only index_* am_meta, never large ledger/snapshot v
   const originalPrepare = db.prepare.bind(db);
   db.prepare = (sql, ...rest) => {
     const statement = originalPrepare(sql, ...rest);
-    if (typeof sql === 'string' && /FROM am_meta\b/.test(sql)) {
+    if (typeof sql === 'string' && /FROM aw_meta\b/.test(sql)) {
       metaQueries += 1;
       const originalAll = statement.all.bind(statement);
       statement.all = (...args) => {
@@ -631,7 +631,7 @@ test('FM-11: getStatus reads only index_* am_meta, never large ledger/snapshot v
     assert.equal(status.pending, 0);
     assert.ok(metaQueries > 0, 'getStatus still reads its index_* metadata');
     assert.ok(metaBytesRead < 4096,
-      `getStatus must not materialise non-index am_meta values (read ${metaBytesRead} chars)`);
+      `getStatus must not materialise non-index aw_meta values (read ${metaBytesRead} chars)`);
   } finally {
     db.prepare = originalPrepare;
   }

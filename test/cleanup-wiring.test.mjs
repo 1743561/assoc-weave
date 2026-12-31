@@ -12,7 +12,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 import { CAPABILITIES_SNAPSHOT } from '../src/contract/contract-shape.mjs';
-import { createAssociativeMemoryProvider } from '../src/provider/associative-memory-provider.mjs';
+import { createAssocWeaveProvider } from '../src/provider/assoc-weave-provider.mjs';
 import { openDb } from '../src/storage/sqlite.mjs';
 import { Repository } from '../src/storage/repository.mjs';
 
@@ -97,7 +97,7 @@ let seq = 0;
 function makeWorld(t, options = {}) {
   const db = openDb(':memory:');
   const repo = new Repository(db, { now: () => NOW });
-  const provider = createAssociativeMemoryProvider({
+  const provider = createAssocWeaveProvider({
     repository: repo,
     now: () => NOW,
     newId: (prefix) => `${prefix}_cw${++seq}`,
@@ -122,8 +122,8 @@ function makeWorld(t, options = {}) {
 // ---------------------------------------------------------------------------
 
 test('M2-03 wiring: handle.internal.cleanup export/backup/rotate are Session-Gate owner-only, path-bounded, and work end to end', (t) => {
-  const backupDir = mkdtempSync(path.join(os.tmpdir(), 'associative-memory-cleanup-backups-'));
-  const escapeDir = mkdtempSync(path.join(os.tmpdir(), 'associative-memory-cleanup-escape-'));
+  const backupDir = mkdtempSync(path.join(os.tmpdir(), 'assoc-weave-cleanup-backups-'));
+  const escapeDir = mkdtempSync(path.join(os.tmpdir(), 'assoc-weave-cleanup-escape-'));
   t.after(() => {
     rmSync(backupDir, { recursive: true, force: true });
     rmSync(escapeDir, { recursive: true, force: true });

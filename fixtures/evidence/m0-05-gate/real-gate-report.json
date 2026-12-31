@@ -6,9 +6,9 @@
   "manifest": {
     "protocol": "dsh.memory-integration",
     "version": 1,
-    "provider": "associative-memory-m1",
-    "backend": "associative-memory-m1",
-    "label": "associative-memory m1 owner:desk",
+    "provider": "assoc-weave-m1",
+    "backend": "assoc-weave-m1",
+    "label": "assoc-weave m1 owner:desk",
     "capabilities": [
       "managed-library",
       "session-binding",
@@ -24,7 +24,7 @@
       "portable-transfer"
     ],
     "tools": [
-      "assocmem_touch"
+      "assocweave_touch"
     ]
   },
   "compatibleProvider": true,
@@ -43,12 +43,12 @@
       "capabilitiesCount": 0,
       "providers": [
         {
-          "id": "associative-memory-m1",
-          "label": "associative-memory m1 owner:desk",
+          "id": "assoc-weave-m1",
+          "label": "assoc-weave m1 owner:desk",
           "compatible": true,
           "connected": false,
           "tools": [
-            "assocmem_touch"
+            "assocweave_touch"
           ],
           "approved": []
         }
@@ -62,48 +62,48 @@
   },
   "enabledAfterRequest": false,
   "ownerAfterConfirmRaw": {
-    "backend": "associative-memory-m1",
+    "backend": "assoc-weave-m1",
     "paused": false,
     "connected": true,
     "detected": true,
     "compatible": true,
-    "provider": "associative-memory-m1",
+    "provider": "assoc-weave-m1",
     "capabilitiesCount": 12,
     "providers": [
       {
-        "id": "associative-memory-m1",
-        "label": "associative-memory m1 owner:desk",
+        "id": "assoc-weave-m1",
+        "label": "assoc-weave m1 owner:desk",
         "compatible": true,
         "connected": true,
         "tools": [
-          "assocmem_touch"
+          "assocweave_touch"
         ],
         "approved": [
-          "assocmem_touch"
+          "assocweave_touch"
         ]
       }
     ],
     "requestsCount": 0
   },
   "ownerAfterConfirm": {
-    "backend": "associative-memory-m1",
+    "backend": "assoc-weave-m1",
     "paused": false,
     "connected": true,
     "detected": true,
     "compatible": true,
-    "provider": "associative-memory-m1",
+    "provider": "assoc-weave-m1",
     "capabilitiesCount": 12,
     "providers": [
       {
-        "id": "associative-memory-m1",
-        "label": "associative-memory m1 owner:desk",
+        "id": "assoc-weave-m1",
+        "label": "assoc-weave m1 owner:desk",
         "compatible": true,
         "connected": true,
         "tools": [
-          "assocmem_touch"
+          "assocweave_touch"
         ],
         "approved": [
-          "assocmem_touch"
+          "assocweave_touch"
         ]
       }
     ],
@@ -115,9 +115,9 @@
   "handleManifestAfterConfirm": {
     "protocol": "dsh.memory-integration",
     "version": 1,
-    "provider": "associative-memory-m1",
-    "backend": "associative-memory-m1",
-    "label": "associative-memory m1 owner:desk",
+    "provider": "assoc-weave-m1",
+    "backend": "assoc-weave-m1",
+    "label": "assoc-weave m1 owner:desk",
     "capabilities": [
       "managed-library",
       "session-binding",
@@ -133,7 +133,7 @@
       "portable-transfer"
     ],
     "tools": [
-      "assocmem_touch"
+      "assocweave_touch"
     ]
   },
   "steps": [
@@ -320,24 +320,24 @@
         "connected": true
       },
       "ownerStatus": {
-        "backend": "associative-memory-m1",
+        "backend": "assoc-weave-m1",
         "paused": false,
         "connected": true,
         "detected": true,
         "compatible": true,
-        "provider": "associative-memory-m1",
+        "provider": "assoc-weave-m1",
         "capabilitiesCount": 12,
         "providers": [
           {
-            "id": "associative-memory-m1",
-            "label": "associative-memory m1 owner:desk",
+            "id": "assoc-weave-m1",
+            "label": "assoc-weave m1 owner:desk",
             "compatible": true,
             "connected": true,
             "tools": [
-              "assocmem_touch"
+              "assocweave_touch"
             ],
             "approved": [
-              "assocmem_touch"
+              "assocweave_touch"
             ]
           }
         ],

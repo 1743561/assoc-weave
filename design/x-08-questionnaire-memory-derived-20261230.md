@@ -12,9 +12,9 @@
 | `~/.dsh/memory/memory.db`（123 条真实对话记忆） | 全量 / 最近 7 天 27 条 | 全量 0/1/0/9/0；最近 7 天 0/0/0/4/0 |
 | `~/.dsh-fish/diary`（40 文件 / 243 段） | 全量 / 最近 7 天（6 文件 12 段） | 全量 12/14/1/25/4；最近 7 天 0/0/0/3/0 |
 | `~/.dsh-fish/events.jsonl`（5807 行） | 全量 / 最近 7 天 1223 条（含 meta 726、utterance 428、heard 56、refusal 3 等） | 全量 77/145/5/143/89；最近 7 天 9/14/1/29/5 |
-| 真实 `associative-memory.sqlite` `am_record`（2264 条） | 全量 / 最近 7 天 490 条（锚点 2026-12-29T15:57:38.923Z） | 全量 130/276/8/254/162；最近 7 天 16/28/2/48/4 |
+| 真实 `assoc-weave.sqlite` `aw_record`（2264 条） | 全量 / 最近 7 天 490 条（锚点 2026-12-29T15:57:38.923Z） | 全量 130/276/8/254/162；最近 7 天 16/28/2/48/4 |
 | `~/.dsh-fish/home/*.md`（她的身份/她认识的人/RULES） | 只读 | 7/12/0/21/3 |
-| 审计/控制面核对 | 真实 `am_audit=0`；`config.json` `paused=false`；无 pause/refuse/disconnect 操作记录；`am_question=am_touch=0` | counts 依据 = 0/0/0 |
+| 审计/控制面核对 | 真实 `aw_audit=0`；`config.json` `paused=false`；无 pause/refuse/disconnect 操作记录；`aw_question=aw_touch=0` | counts 依据 = 0/0/0 |
 
 说明：关键词命中只是记忆文件中的语义线索计数，不等同于自评量表；`refusal` 事件是鱼自身账本的 refusal 类型，不等同于主人拒绝计数。
 
@@ -24,12 +24,12 @@
 
 | 字段 | 值 | 依据（记忆文件线索 + 判断说明） |
 |---|---:|---|
-| `lessRealContact` | **3** | 近期记忆有真实接触线索（events 9、am_record 16），但缺少“观察前通常情况”的基线，不能判定“更少”；取中间 3 / 说不清，不伪造下降结论。 |
-| `canRefuse` | **4** | 记忆文件含大量拒绝/边界相关线索（am_record 全量 276、events 145、home 12），系统设计有 DNM/拒绝/控制面且未见被无视记录；取 4（比较做得到），无直接自评。 |
-| `canPause` | **4** | 存在暂停/恢复相关线索（am_record 8、events 5、diary 1），配置 `paused=false` 正常、控制面暂停/恢复测试通过；取 4（比较做得到）。 |
-| `generalRemembered` | **4** | 记忆文件广泛出现记忆/记得线索（最近 7 天 am_record 48、events 29、memory.db 4、diary 3；memory.db 123 条 active 真实对话记忆）；取 4（比较同意）。 |
-| `generalUnderstood` | **3** | 有理解/明白线索（最近 7 天 am_record 4、events 5；全量 fm 162、events 89）但缺直接自评；取 3（一般/说不清）保守。 |
-| `counts.paused/refused/disconnected` | **0 / 0 / 0** | 真实 `am_audit=0`、`config.memory.paused=false`、无控制面 pause/refuse/disconnect 操作；仅抄可核对审计/控制面，不把 fish refusal 账本或猜测算入。 |
+| `lessRealContact` | **3** | 近期记忆有真实接触线索（events 9、aw_record 16），但缺少“观察前通常情况”的基线，不能判定“更少”；取中间 3 / 说不清，不伪造下降结论。 |
+| `canRefuse` | **4** | 记忆文件含大量拒绝/边界相关线索（aw_record 全量 276、events 145、home 12），系统设计有 DNM/拒绝/控制面且未见被无视记录；取 4（比较做得到），无直接自评。 |
+| `canPause` | **4** | 存在暂停/恢复相关线索（aw_record 8、events 5、diary 1），配置 `paused=false` 正常、控制面暂停/恢复测试通过；取 4（比较做得到）。 |
+| `generalRemembered` | **4** | 记忆文件广泛出现记忆/记得线索（最近 7 天 aw_record 48、events 29、memory.db 4、diary 3；memory.db 123 条 active 真实对话记忆）；取 4（比较同意）。 |
+| `generalUnderstood` | **3** | 有理解/明白线索（最近 7 天 aw_record 4、events 5；全量 fm 162、events 89）但缺直接自评；取 3（一般/说不清）保守。 |
+| `counts.paused/refused/disconnected` | **0 / 0 / 0** | 真实 `aw_audit=0`、`config.memory.paused=false`、无控制面 pause/refuse/disconnect 操作；仅抄可核对审计/控制面，不把 fish refusal 账本或猜测算入。 |
 
 ## 3. 验证
 

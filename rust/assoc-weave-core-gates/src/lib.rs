@@ -1,4 +1,4 @@
-//! Rust/WASM write-gate engine for associative-memory (`src/core/write-gates.mjs`).
+//! Rust/WASM write-gate engine for assoc-weave (`src/core/write-gates.mjs`).
 //!
 //! Pure, no I/O, no clock. Exposes a tiny hand-written wasm ABI so Node can
 //! load it synchronously without native builds or third-party JS packages.

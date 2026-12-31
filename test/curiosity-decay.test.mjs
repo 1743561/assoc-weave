@@ -10,7 +10,7 @@ import {
 } from '../src/contract/contract-shape.mjs';
 import { DAY_MS } from '../src/core/constants.mjs';
 import { newCuriosityRecord } from '../src/core/lifecycle.mjs';
-import { createAssociativeMemoryProvider } from '../src/provider/associative-memory-provider.mjs';
+import { createAssocWeaveProvider } from '../src/provider/assoc-weave-provider.mjs';
 import {
   CURIOSITY_DECAY_AUDIT,
   createCuriosityDecay,
@@ -29,7 +29,7 @@ function isoAt(ms) {
 }
 
 function tempRepo(t) {
-  const dir = mkdtempSync(path.join(os.tmpdir(), 'associative-memory-m15-01-'));
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'assoc-weave-m15-01-'));
   const file = path.join(dir, 'memory.sqlite');
   let repo = new Repository(file, { now: () => T0 });
   t.after(() => {
@@ -161,13 +161,13 @@ function linkEvidence(repo, recordId) {
 }
 
 function recordAudits(repo, id) {
-  return repo.findAudits({ objectType: 'am_record', objectId: id });
+  return repo.findAudits({ objectType: 'aw_record', objectId: id });
 }
 
 function countIdempotencyRows(file) {
   const db = openDb(file);
   try {
-    return db.prepare('SELECT COUNT(*) AS n FROM am_idempotency').get().n;
+    return db.prepare('SELECT COUNT(*) AS n FROM aw_idempotency').get().n;
   } finally {
     closeDb(db);
   }
@@ -720,7 +720,7 @@ test('a bad expiry is isolated: skipped/audited while a healthy fresh record sti
   assert.equal(recordAudits(repo, 'healthy-fresh').length, 1);
 
   const skipAudits = repo.findAudits({
-    objectType: 'am_record',
+    objectType: 'aw_record',
     objectId: 'bad-expiry',
     action: CURIOSITY_DECAY_AUDIT.SKIPPED,
   });
@@ -735,7 +735,7 @@ test('a bad expiry is isolated: skipped/audited while a healthy fresh record sti
   assert.deepEqual(replay.skipped, ['bad-expiry']);
   assert.deepEqual(replay.errors, result.errors);
   assert.equal(repo.findAudits({
-    objectType: 'am_record',
+    objectType: 'aw_record',
     objectId: 'bad-expiry',
     action: CURIOSITY_DECAY_AUDIT.SKIPPED,
   }).length, 1);
@@ -747,7 +747,7 @@ test('a bad expiry is isolated: skipped/audited while a healthy fresh record sti
   assert.deepEqual(later.cooled, []);
   assert.deepEqual(later.skipped, ['bad-expiry']);
   assert.equal(repo.findAudits({
-    objectType: 'am_record',
+    objectType: 'aw_record',
     objectId: 'bad-expiry',
     action: CURIOSITY_DECAY_AUDIT.SKIPPED,
   }).length, 1);
@@ -780,7 +780,7 @@ test('invalid validTo and invalid lastTouchedAt are skipped per record; healthy 
   assert.equal(recordAudits(repo, 'bad-last-touched').length, 1);
 });
 
-test('no-op scans do not add am_idempotency rows; a real change records one receipt and replays', (t) => {
+test('no-op scans do not add aw_idempotency rows; a real change records one receipt and replays', (t) => {
   const harness = tempRepo(t);
   const repo = harness.repo;
   addCuriosity(repo, 'noop-idem', { lastTouchedAt: T0 });
@@ -833,7 +833,7 @@ test('provider maintenance: handle.internal.maintenance.runDecay(now) and provid
   addCuriosity(repo, 'maint-b', { importance: 0.9, lastTouchedAt: T0 });
 
   let seq = 0;
-  const provider = createAssociativeMemoryProvider({
+  const provider = createAssocWeaveProvider({
     repository: repo,
     now: () => T0,
     newId: (prefix) => `${prefix}_maint_${++seq}`,
@@ -866,7 +866,7 @@ test('maintenance inherits authorization: not bound, disabled, paused or globall
   const repo = tempRepo(t).repo;
   addCuriosity(repo, 'gate-maint', { lastTouchedAt: T0 });
   let seq = 0;
-  const provider = createAssociativeMemoryProvider({
+  const provider = createAssocWeaveProvider({
     repository: repo,
     now: () => T0,
     newId: (prefix) => `${prefix}_gate_${++seq}`,

@@ -53,7 +53,7 @@
  *     strongCue?: boolean }
  *   - query 是 fish handle 的入参；clues 是设计 §6 内部接口的形状；两者可同时给。
  *   - mode ∈ companion|task|mixed；缺失 / 歧义 → mixed。也读 context.mode。
- *   - questionId 会读取 am_question（getQuestion）来补 cue 与 gaps；不写任何字段
+ *   - questionId 会读取 aw_question（getQuestion）来补 cue 与 gaps；不写任何字段
  *     （尤其不写 lastShownTurnId —— 去重游标由 projection 的 turn-scope state 管）。
  *
  * 权限：
@@ -61,7 +61,7 @@
  *   - 传入 authorize(request) 时以它为准（它必须自己完成 M1-03 Session Gate 的
  *     绑定 / isEnabled / 未暂停 / sessions / 台账归属 / owner:desk 检查）。
  *   - 另可传 isPaused() / isEnabled()：任一为 true/false 时拒绝（NOT_OWNER）。
- *   - M1-06 全局暂停：store 提供 getMeta 时读 am_meta 'control.global_paused'；
+ *   - M1-06 全局暂停：store 提供 getMeta 时读 aw_meta 'control.global_paused'；
  *     值为 '1' 时自动 recall / read 一律拒绝（NOT_OWNER / null），控制面不受影响。
  *   - M1-06 tombstone：store 提供 getTombstone 时，已 tombstone 的 record 一律过滤。
  *   - 拒绝时返回 { ok:false, code:'NOT_OWNER', hits:[], files:[], errors:['NOT_OWNER'], ... }。
@@ -120,7 +120,7 @@ export const RECALL_CODES = Object.freeze({
 export const RECALL_DEFAULT_TOP_K = 5;
 export const RECALL_MAX_TOP_K = 50;
 export const RECALL_INDEX_CANDIDATE_LIMIT = 100;
-export const RECALL_PROVIDER_SOURCE = 'associative-memory-provider:recall';
+export const RECALL_PROVIDER_SOURCE = 'assoc-weave-provider:recall';
 
 /** Domain weighting per mode. Mode only re-orders; it never mutates a record. */
 export const MODE_AFFINITY = Object.freeze({
@@ -359,7 +359,7 @@ export function createRecallService(options = {}) {
     try {
       if (typeof opts.isPaused === 'function' && opts.isPaused()) return false;
       if (typeof opts.isEnabled === 'function' && !opts.isEnabled()) return false;
-      // M1-06: the owner's persisted global pause (am_meta) blocks automatic
+      // M1-06: the owner's persisted global pause (aw_meta) blocks automatic
       // recall / read for every caller, even one with an injected authorize.
       if (isGlobalAutoPaused(store)) return false;
     } catch {
@@ -481,7 +481,7 @@ export function createRecallService(options = {}) {
       description: `${hit.matchedWhy}｜不确定：${clue.uncertainty}`,
       content,
       entry: { title: clue.title, content },
-      provider: 'associative-memory-provider',
+      provider: 'assoc-weave-provider',
       source: RECALL_PROVIDER_SOURCE,
       recordId: hit.record.id,
       matchedWhy: hit.matchedWhy,
@@ -649,7 +649,7 @@ export function createRecallService(options = {}) {
         // M15-04 review fix: the FTS index is updated asynchronously after a
         // canonical write. indexer.search alone can therefore return only the
         // old hits and silently miss a just-written record. getStatus() is
-        // read-only (it never writes am_meta) and reports pending changes; if
+        // read-only (it never writes aw_meta) and reports pending changes; if
         // anything is pending we union in the canonical scan so immediate
         // recall sees the un-indexed new record too.
         let pending = null;
@@ -874,7 +874,7 @@ export function createRecallService(options = {}) {
         record,
         clue,
         source: {
-          provider: 'associative-memory-provider',
+          provider: 'assoc-weave-provider',
           kind: 'MemoryRecord',
           recordId: record.id,
           ...(Array.isArray(clue.source?.evidenceIds)

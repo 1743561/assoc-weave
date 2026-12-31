@@ -1,6 +1,6 @@
 # M2-06 / M2 gate 报告 — 双模验收与 M2 exit（本地/隔离证据审计）
 
-> 2026-12-29 · 任务原文：`../../design/associative-memory-tasks-v1.1.md` M2-06（及 M2-05 清单 `design/m2-05-gray-rollback-plan.md`）。
+> 2026-12-29 · 任务原文：`../../design/assoc-weave-tasks-v1.1.md` M2-06（及 M2-05 清单 `design/m2-05-gray-rollback-plan.md`）。
 > 结论：**M2 exit 不通过（NOT PASSED）→ M2-06 记 `[~]`**。本地/隔离层的大部分回归与六条架构验收证据已齐（见 §1 矩阵）；但 M2 exit 的硬条件缺三块：**M2-04 真实设置页 UI**、**M2-05 真实灰度/回滚**（M0-09 STOP）、**X-08 依赖/自主与真人观察**。不把本地 741/741 全绿说成 M2 通过。
 
 ## 0. 一句话
@@ -22,7 +22,7 @@ M2 的本地实现（consolidate / transfer 六步 / 清理导出 / 模式路由
 | M2-03 删除/导出回归 | `test/cleanup.test.mjs` 16＋`test/cleanup-wiring.test.mjs` 2＋`test/bug-hunt-m15-round6.test.mjs` | ✅ 本地通过 | — |
 | 双模跨模式一致（task 需求） | `recall-router` / `m15-exit` #1 跨 mode 断言；`mode-router` 单测 | ✅ 规则/隔离层通过 | 未做「同一天 companion／task」端到端剧本；无真实接入/真实用户 |
 | 关系连续性 | `test/association-service.test.mjs`、`test/bug-hunt-m2-round1.test.mjs`、`test/bug-hunt-m15-05.test.mjs` | ✅ 本地通过 | 真实长程连续性只能由 30 天 X-08 观察 |
-| M2-04 设置/审计真实 UI | `test/settings-service.test.mjs` 10＋`test/settings-ui.test.mjs` 4＋`test/settings-slot-probe.test.mjs` 1；隔离 web profile probe bundle；**`m2-04-ui-browser-check-report.md`：本地独立 owner HTTP UI 在 Chromium 真实渲染（10 区域 + why remembered 来源链，内存隔离库）**；**`m2-04-slot-browser-check-report.md`：隔离 web profile 的 DSH settings.section probe 在真实浏览器设置导航出现「Associative Memory M2-04」并挂载（`data-m2-04-settings-slot="mounted"`，无 console error）** | ⚠️ 部分（本地 owner UI 浏览器实测通过；DSH slot 探针隔离浏览器渲染通过） | **probe 是静态最小页未接真实数据；真实 desktop profile／真数据／真实 fish 设置页未证**（M2-04 仍 `[~]`） |
+| M2-04 设置/审计真实 UI | `test/settings-service.test.mjs` 10＋`test/settings-ui.test.mjs` 4＋`test/settings-slot-probe.test.mjs` 1；隔离 web profile probe bundle；**`m2-04-ui-browser-check-report.md`：本地独立 owner HTTP UI 在 Chromium 真实渲染（10 区域 + why remembered 来源链，内存隔离库）**；**`m2-04-slot-browser-check-report.md`：隔离 web profile 的 DSH settings.section probe 在真实浏览器设置导航出现「AssocWeave M2-04」并挂载（`data-m2-04-settings-slot="mounted"`，无 console error）** | ⚠️ 部分（本地 owner UI 浏览器实测通过；DSH slot 探针隔离浏览器渲染通过） | **probe 是静态最小页未接真实数据；真实 desktop profile／真数据／真实 fish 设置页未证**（M2-04 仍 `[~]`） |
 | M2-05 灰度/回滚 | `.isolated/m2-05/rehearse.mjs`（真实 fish `transferMemory` + provider `handle.transfer` 六步：影子读、切换、回滚、故障停回 native）；`design/m2-05-gray-rollback-plan.md` checklist | ⚠️ 部分（隔离演练通过） | **真实灰度未做**；native/dsh-self-improved 同时注入未观察；M2-05 仍 `[~]` |
 | 依赖／自主观察 | `test/x08-sampling.test.mjs` 8（问卷 schema 校验/汇总工具）；`design/x-08-user-study-plan.md` | ❌ 无数据 | X-08 未执行：30 天回访、20+10 盲评、问卷均未做（不能编造） |
 
@@ -53,4 +53,4 @@ M2 的本地实现（consolidate / transfer 六步 / 清理导出 / 模式路由
 - `design/m2-05-gray-rollback-plan.md`、`.isolated/m2-05/rehearse.mjs`、`.isolated/m2-05/rehearsal-report.json`
 - `design/x-08-user-study-plan.md`、`src/services/x08-sampling.mjs`、`test/x08-sampling.test.mjs`
 - `design/m1-gate-report.md`、`design/m15-gate-report.md`、`design/m2-01-consolidate-report.md`、`design/m2-02-transfer-report.md`、`design/m2-04-settings-report.md`
-- 任务表：`../../design/associative-memory-tasks-v1.1.md` M2-04/05/06 行与 §4
+- 任务表：`../../design/assoc-weave-tasks-v1.1.md` M2-04/05/06 行与 §4
