@@ -12,7 +12,7 @@ export function lab(options={}){
   const p=createAssocWeaveProvider({repository:db,now,subjectiveEncoding:true,shortTermMemory:true,...options});
   function register(ownerId='synthetic',id='dsh-fish:one'){
     const h=p.registerConsumer({id,ownerId,label:'Synthetic Fish',protocol:'dsh.memory-integration',
-      versionRange:1,version:'1.3.5',requires:[...CAPABILITIES_SNAPSHOT],
+      versionRange:1,version:'1.4.7',requires:[...CAPABILITIES_SNAPSHOT],
       isEnabled:()=>true,isPaused:()=>false,setEnabled:async()=>{},
       ownsSession:s=>s==='desk',sessions:()=>[{id:'desk',context:S.context}],
       sessionContext:s=>s==='desk'?S.context:{channelId:'workspace:disk'},

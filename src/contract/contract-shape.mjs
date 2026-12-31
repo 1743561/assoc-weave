@@ -1,6 +1,6 @@
 /**
  * Frozen snapshot of the fishMemory public contract as shipped by
- * `@ssamurias/dsh-fish` 1.3.5 (`lib/memory-contract.js` + the consumer
+ * `@ssamurias/dsh-fish` 1.4.7 (`lib/memory-contract.js` + the consumer
  * adapter's checks in `lib/memory-provider.js`).
  *
  * This is a contract-probe expectation, not a second implementation of fish.
@@ -27,7 +27,7 @@ export const CAPABILITIES_SNAPSHOT = Object.freeze([
   'portable-transfer',
 ]);
 
-/** Methods fish 1.3.5 checks on the handle returned by `registerConsumer`. */
+/** Methods fish 1.4.7 checks on the handle returned by `registerConsumer`. */
 export const HANDLE_METHODS = Object.freeze([
   'status',
   'bindSession',
@@ -42,7 +42,7 @@ export const HANDLE_METHODS = Object.freeze([
   'dispose',
 ]);
 
-/** Methods fish 1.3.5 checks on `handle.transfer`. */
+/** Methods fish 1.4.7 checks on `handle.transfer`. */
 export const TRANSFER_METHODS = Object.freeze([
   'freeze',
   'exportSnapshot',
@@ -53,7 +53,7 @@ export const TRANSFER_METHODS = Object.freeze([
 ]);
 
 /**
- * Data fields the 1.3.5 consumer descriptor is known to carry. Only the
+ * Data fields the 1.4.7 consumer descriptor is known to carry. Only the
  * functions are checked for `typeof === 'function'`; the rest are checked for
  * presence by the stub.
  */
@@ -87,7 +87,7 @@ export const DESCRIPTOR_KEYS = Object.freeze([
   ...DESCRIPTOR_FUNCTIONS,
 ]);
 
-/** Representative channel ids fish 1.3.5 can hand to a provider. */
+/** Representative channel ids fish 1.4.7 can hand to a provider. */
 export const CHANNEL_ID_EXAMPLES = Object.freeze([
   'owner:desk',
   'group:g1',

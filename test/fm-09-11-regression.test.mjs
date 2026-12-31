@@ -35,7 +35,7 @@ function makeDescriptor(suffix = 'base') {
     versionRange: 1,
     id: `dsh-fish:fm911-${suffix}`,
     label: 'dsh-fish',
-    version: '1.3.5',
+    version: '1.4.7',
     ownerId: `fm911-owner-${suffix}`,
     requires: [...CAPABILITIES_SNAPSHOT],
     isEnabled: () => true,

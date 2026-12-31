@@ -33,7 +33,7 @@ export function apply(ctx, config = {}) {
   const databasePath = cfg.databasePath
     ? path.resolve(cfg.databasePath)
     : path.join(dataDir, 'assoc-weave.sqlite');
-  // FM-01: the fish 1.3.5 transfer coordinator treats source.backup as
+  // FM-01: the fish 1.4.7 transfer coordinator treats source.backup as
   // mandatory and records its verified file path in the migration journal.
   // Without a provider-configured directory the packaged entry returned
   // UNAVAILABLE for every migration. Default to a directory under dataDir

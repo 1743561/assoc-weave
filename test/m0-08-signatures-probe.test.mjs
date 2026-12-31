@@ -10,7 +10,7 @@ const vector = JSON.parse(
   readFileSync(new URL('../fixtures/contract-vector.json', import.meta.url), 'utf8'),
 );
 
-// M0-08 probe: real handle call signatures exercised by fish 1.3.5. Read-only;
+// M0-08 probe: real handle call signatures exercised by fish 1.4.7. Read-only;
 // missing fish is a hard failure unless M0_ALLOW_MISSING_CONTRACT=1 (same gate
 // as contract.test.mjs).
 const contractPath = findAssocWeaveContractPath();
@@ -45,9 +45,9 @@ function scanHandleCalls() {
   return { called: [...called].sort(), calls };
 }
 
-probe('M0-08: frozen vector version and handle method inventory match fish 1.3.5', () => {
-  assert.equal(vector.vectorVersion, 'm0-08-frozen-20261229');
-  assert.equal(vector.frozenOn, '2026-12-29');
+probe('M0-08: frozen vector version and handle method inventory match fish 1.4.7', () => {
+  assert.equal(vector.vectorVersion, 'm0-08-frozen-20270101');
+  assert.equal(vector.frozenOn, '2027-01-01');
   const provider = readLib('memory-provider.js');
   const m = provider.match(/\['status', 'bindSession', 'releaseSession', 'recall', 'read', 'write', 'update', 'project', 'ingest', 'consolidate', 'dispose'\]/);
   assert.ok(m, 'fish handle method existence check changed; re-verify M0-08 signatures');
@@ -63,7 +63,7 @@ probe('M0-08: frozen vector version and handle method inventory match fish 1.3.5
 probe('M0-08: fish calls exactly the frozen set of handle methods (drift fails this test)', () => {
   const { called } = scanHandleCalls();
   assert.deepEqual(called, [...vector.calledHandleMethods].sort());
-  // write / update / consolidate are required by typeof check but never called by fish 1.3.5.
+  // write / update / consolidate are required by typeof check but never called by fish 1.4.7.
   assert.deepEqual([...vector.declaredOnlyHandleMethods].sort(), ['consolidate', 'update', 'write']);
   for (const name of vector.declaredOnlyHandleMethods) {
     assert.equal(called.includes(name), false, `fish started calling handle.${name}; M0-08 must be re-probed`);
@@ -82,7 +82,7 @@ probe('M0-08: no call site for write / update / consolidate anywhere in fish lib
 probe('M0-08: recorded read / recall / project / ingest / bind / release call shapes still hold', () => {
   const provider = readLib('memory-provider.js');
   const needles = [
-    'const read = args?.id ? await handle.read({ ...scope, id: args.id }) : null',
+    '? await handle.read({ ...scope, id: args.id }).then((read) => read ? { files: [{ id: read.ref.id, content: read.body, description: read.title }] } : null)',
     "handle.recall({ ...scope, query: String(args?.query || ''), topK: args?.brief ? 8 : 5 })",
     'const files = result.files || []',
     'error = result.errors?.join(\'; \') || null',
@@ -95,7 +95,6 @@ probe('M0-08: recorded read / recall / project / ingest / bind / release call sh
     'activeHandle()?.releaseSession(event.sessionId)',
     'return handle.dispose()',
     'const files = result.files || []',
-    'const read = args?.id ? await handle.read',
   ];
   for (const needle of needles) {
     assert.ok(provider.includes(needle), `fish memory-provider.js no longer contains: ${needle}`);

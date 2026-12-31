@@ -13,7 +13,7 @@ const S={sessionId:'desk',context:{channelId:'owner:desk'}};
 const T0='2030-01-01T00:00:00.000Z';
 const opts={subjectiveEncoding:true,semanticRecall:true};
 function descriptor(id='dsh-fish:p0-experiment',ownerId='p0-owner',session=S.sessionId) {
- return {id,ownerId,label:'Synthetic Fish',protocol:'dsh.memory-integration',versionRange:1,version:'1.3.5',requires:[...CAPABILITIES_SNAPSHOT],
+ return {id,ownerId,label:'Synthetic Fish',protocol:'dsh.memory-integration',versionRange:1,version:'1.4.7',requires:[...CAPABILITIES_SNAPSHOT],
  isEnabled:()=>true,isPaused:()=>false,setEnabled:async()=>{},ownsSession:sid=>sid===session,sessions:()=>[{id:session,context:S.context}],
  sessionContext:sid=>({channelId:sid===session?'owner:desk':'workspace:disk'}),requestConnection:()=>({ok:true}),transferStatus:()=>null,
  beforeMemoryStep:()=>{},contextForStep:()=>S.context,sanitizeMemory:s=>s,acceptHuman:m=>m?.role==='user'&&m.source?.kind==='user'};

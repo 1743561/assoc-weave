@@ -62,7 +62,7 @@ function makeDescriptor(flags, receiptRef, spies) {
     versionRange: 1,
     id: 'dsh-fish:transfer-wiring',
     label: 'dsh-fish',
-    version: '1.3.5',
+    version: '1.4.7',
     ownerId: OWNER_ID,
     requires: [...CAPABILITIES_SNAPSHOT],
     isEnabled: () => flags.enabled,
@@ -744,7 +744,7 @@ test('M2-02 transfer: backup needs a configured directory and a snapshot owner m
 });
 
 // ---------------------------------------------------------------------------
-// fish 1.3.5 memory-transaction: two endpoints, source handle != target handle
+// fish 1.4.7 memory-transaction: two endpoints, source handle != target handle
 // (fish only calls source.freeze(); the target is admitted by its receipt)
 // ---------------------------------------------------------------------------
 

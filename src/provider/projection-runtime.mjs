@@ -1,7 +1,7 @@
 /**
  * M1-05 production wiring — per-turn Context Projection runtime.
  *
- * fish 1.3.5 has no provider-side prompt-injection handle method: the only
+ * fish 1.4.7 has no provider-side prompt-injection handle method: the only
  * real provider text path is handle.recall -> files -> "过去留下的记忆".
  * The descriptor exposes read-only contextForStep()/sessionContext() with the
  * current projection (sections/context + turnId). So the bundle exposes a

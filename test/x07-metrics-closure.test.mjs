@@ -35,7 +35,7 @@ function makeDescriptor() {
     versionRange: 1,
     id: 'dsh-fish:x07-closure',
     label: 'dsh-fish',
-    version: '1.3.5',
+    version: '1.4.7',
     ownerId: 'x07-closure-owner',
     requires: [...CAPABILITIES_SNAPSHOT],
     isEnabled: () => true,

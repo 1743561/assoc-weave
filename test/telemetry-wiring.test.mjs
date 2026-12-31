@@ -39,7 +39,7 @@ function makeDescriptor(clock, options = {}) {
     versionRange: 1,
     id: 'dsh-fish:telemetry-wiring',
     label: 'dsh-fish',
-    version: '1.3.5',
+    version: '1.4.7',
     ownerId,
     requires: [...CAPABILITIES_SNAPSHOT],
     isEnabled: () => flags.enabled,

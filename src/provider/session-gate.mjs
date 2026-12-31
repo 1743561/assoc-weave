@@ -38,7 +38,7 @@ export const OWNER_DESK = OWNER_DESK_CHANNEL;
 export const SESSION_GATE_CODE = Object.freeze({ NOT_OWNER: 'NOT_OWNER' });
 
 /**
- * Validate the fish 1.3.5 descriptor against the frozen contract snapshot.
+ * Validate the fish 1.4.7 descriptor against the frozen contract snapshot.
  * Reuses provider-stub's shape check (kept separate from the stub itself).
  *
  * @param {Record<string, any>} descriptor
@@ -50,7 +50,7 @@ export function validateDescriptor(descriptor) {
 }
 
 /**
- * Read the fish ledger row for one session. The real 1.3.5 ledger row is
+ * Read the fish ledger row for one session. The real 1.4.7 ledger row is
  * `{id, context:{channelId}}`; the test double also exposes a top-level
  * channelId. Both are accepted, nothing else is inferred.
  */
@@ -249,7 +249,7 @@ export function createSessionGate(descriptor, options = {}) {
     bound.set(sessionId, {
       sessionId,
       channelId: ctx.channelId,
-      // fish 1.3.5 may call bindSession with channelId only; projection is
+      // fish 1.4.7 may call bindSession with channelId only; projection is
       // optional and is stored untouched when present.
       hasProjection,
       projection: hasProjection ? (ctx.projection ?? null) : null,

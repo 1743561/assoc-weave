@@ -126,7 +126,7 @@ function makeDescriptor(sessionIds) {
     versionRange: 1,
     id: 'dsh-fish:dnm-fullpath',
     label: 'dsh-fish',
-    version: '1.3.5',
+    version: '1.4.7',
     ownerId: 'dnm-fullpath-owner',
     requires: [...CAPABILITIES_SNAPSHOT],
     isEnabled: () => true,

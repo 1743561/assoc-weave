@@ -90,7 +90,7 @@ contractTest('BH1 FM-03: a gate-denied project() must throw so fish replay canno
   assert.ok(before === null || before === undefined);
 
   let cursorAfter = null;
-  // Exact shape of fish 1.3.5 memory-provider.js replay(): await project(event)
+  // Exact shape of fish 1.4.7 memory-provider.js replay(): await project(event)
   // is not inspected before cursor.after is advanced.
   const upstreamReplayStep = async () => {
     await world.handle.project(event);

@@ -11,7 +11,7 @@ const ID='dsh-fish:virtual', owner='virtual-owner';
 const opt={subjectiveEncoding:true,semanticRecall:true,shortTermMemory:true};
 const ok=x=>{assert.equal(x.ok,true,JSON.stringify(x));return x;};
 function descriptor(id=ID,ownerId=owner,sessions=['desk','desk2'],sanitizer=s=>s){
- return {id,ownerId,label:'Synthetic Fish',protocol:'dsh.memory-integration',versionRange:1,version:'1.3.5',requires:[...CAPABILITIES_SNAPSHOT],isEnabled:()=>true,isPaused:()=>false,setEnabled:async()=>{},ownsSession:s=>sessions.includes(s),sessions:()=>sessions.map(id=>({id,context:S.context})),sessionContext:s=>({channelId:sessions.includes(s)?'owner:desk':'workspace:disk'}),requestConnection:()=>({ok:true}),transferStatus:()=>null,beforeMemoryStep:()=>{},contextForStep:()=>S.context,sanitizeMemory:sanitizer,acceptHuman:m=>m?.role==='user'&&m.source?.kind==='user'};
+ return {id,ownerId,label:'Synthetic Fish',protocol:'dsh.memory-integration',versionRange:1,version:'1.4.7',requires:[...CAPABILITIES_SNAPSHOT],isEnabled:()=>true,isPaused:()=>false,setEnabled:async()=>{},ownsSession:s=>sessions.includes(s),sessions:()=>sessions.map(id=>({id,context:S.context})),sessionContext:s=>({channelId:sessions.includes(s)?'owner:desk':'workspace:disk'}),requestConnection:()=>({ok:true}),transferStatus:()=>null,beforeMemoryStep:()=>{},contextForStep:()=>S.context,sanitizeMemory:sanitizer,acceptHuman:m=>m?.role==='user'&&m.source?.kind==='user'};
 }
 function setup(t,extra={},desc=descriptor()){
  const clock={now:T0};const repo=new Repository(':memory:',{now:()=>clock.now});

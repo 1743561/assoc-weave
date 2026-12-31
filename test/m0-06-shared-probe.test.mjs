@@ -14,7 +14,7 @@ const vector = JSON.parse(
   readFileSync(new URL('../fixtures/contract-vector.json', import.meta.url), 'utf8'),
 );
 
-// M0-06 probe: read-only evidence about fish 1.3.5's shared/generation readout.
+// M0-06 probe: read-only evidence about fish 1.4.7's shared/generation readout.
 // Missing fish stays a hard failure unless the explicit degraded switch is set
 // (same gate as contract.test.mjs).
 const contractPath = findAssocWeaveContractPath();

@@ -9,7 +9,7 @@ const vector = JSON.parse(
   readFileSync(new URL('../fixtures/contract-vector.json', import.meta.url), 'utf8'),
 );
 
-// M0-07 probe: read-only evidence about web pre-tool hooks in fish 1.3.5 and
+// M0-07 probe: read-only evidence about pre-tool hooks in fish 1.4.7 and
 // the provider's own approved retrieval path. Missing fish = hard failure unless
 // the explicit degraded switch is set.
 const contractPath = findAssocWeaveContractPath();
@@ -26,7 +26,7 @@ const libDir = contractPath ? path.dirname(contractPath) : null;
 const readLib = (name) => readFileSync(path.join(libDir, name), 'utf8');
 const jsFiles = libDir ? readdirSync(libDir).filter((n) => n.endsWith('.js')).sort() : [];
 
-probe('M0-07: fish 1.3.5 registers no web-specific pre-tool hook', () => {
+probe('M0-07: fish 1.4.7 pre-execute hooks (doing/restrict/turns) are not web-specific', () => {
   assert.equal(vector.preToolHook.fishWebPreToolHook, false);
   const hookSites = [];
   for (const name of jsFiles) {
@@ -42,18 +42,25 @@ probe('M0-07: fish 1.3.5 registers no web-specific pre-tool hook', () => {
     const [file] = site.split(':');
     assert.ok(vector.preToolHook.fishPreToolHookFiles.includes(file), `unexpected hook file ${site}`);
   }
-  // The only pre-execute handlers fish registers are the doing-limit and the
-  // schedule_edit ownership check; neither mentions web_search / web_fetch.
+  // fish 1.4.7 registers three pre-execute handlers: the doing-limit,
+  // the schedule_edit ownership check, and the turns tool-call receipt pairing;
+  // none of them mentions web_search / web_fetch.
   const doing = readLib('doing.js');
   const restrict = readLib('restrict.js');
+  const turns = readLib('turns.js');
   assert.match(doing, /ctx\.on\('tools\/pre-execute', async \(exec, next\) => \{/);
   assert.match(doing, /DOING_TURN/);
   assert.match(restrict, /agent\.ctx\.on\?\.\('tools\/pre-execute', async \(exec, next\) => \{/);
   assert.match(restrict, /'schedule_edit'/);
+  assert.match(turns, /ctx\.on\('tools\/pre-execute', \(exec, next\) => \{/);
+  assert.match(turns, /pendingOf\(sessionId\)/);
   for (const m of doing.matchAll(/\.on\(\s*['"]tools\/pre-execute['"][\s\S]{0,1600}?\n\s*\}\)/g)) {
     assert.equal(/web_search|web_fetch/.test(m[0]), false);
   }
   for (const m of restrict.matchAll(/\.on\(\s*['"]tools\/pre-execute['"][\s\S]{0,1600}?\n\s*\}\)/g)) {
+    assert.equal(/web_search|web_fetch/.test(m[0]), false);
+  }
+  for (const m of turns.matchAll(/\.on\(\s*['"]tools\/pre-execute['"][\s\S]{0,1600}?\n\s*\}\)/g)) {
     assert.equal(/web_search|web_fetch/.test(m[0]), false);
   }
 });

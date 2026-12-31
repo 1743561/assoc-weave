@@ -1,7 +1,7 @@
 /**
  * FM-03 — event-ID-addressed durable ledger for fish project()/ingest().
  *
- * fish 1.3.5's memory-provider replay writes memory-sync.json right after
+ * fish 1.4.7's memory-provider replay writes memory-sync.json right after
  * `await handle.project(event)` (no result check) and never persists a cursor
  * for ingest(). The provider therefore has to make the event durable BEFORE
  * the call resolves:

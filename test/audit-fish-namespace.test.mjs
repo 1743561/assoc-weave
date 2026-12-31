@@ -19,7 +19,7 @@ const SCOPE = { sessionId: 'fish-session', context: { channelId: DESK } };
 function descriptor(id, ownerId, sessions = [SCOPE.sessionId]) {
   return {
     id, ownerId, label: 'compatible-fish', protocol: 'dsh.memory-integration', versionRange: 1,
-    version: '1.3.5', requires: [...CAPABILITIES_SNAPSHOT],
+    version: '1.4.7', requires: [...CAPABILITIES_SNAPSHOT],
     isEnabled: () => true, isPaused: () => false, setEnabled: async () => {},
     ownsSession: (sid) => sessions.includes(sid),
     sessions: () => sessions.map((sid) => ({ id: sid, context: { channelId: DESK } })),
@@ -31,7 +31,7 @@ function descriptor(id, ownerId, sessions = [SCOPE.sessionId]) {
 }
 function temp(t) {
   const dir = mkdtempSync(path.join(os.tmpdir(), 'fm-audit-namespace-'));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  t.after(() => rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 }));
   return dir;
 }
 function event(handle, id, text, context = SCOPE.context) {
@@ -47,7 +47,6 @@ test('AUD-01: distinct owner or identity gets physically separate records, index
   const dir = temp(t);
   const filename = path.join(dir, 'memory.sqlite');
   const provider = createAssocWeaveProvider({ databasePath: filename, now: () => NOW, transferBackupDirectory: path.join(dir, 'backups') });
-  t.after(() => provider.close());
   const a = attach(provider, descriptor('dsh-fish:one', 'owner-a'));
   const b = attach(provider, descriptor('dsh-fish:one', 'owner-b'));
   const c = attach(provider, descriptor('dsh-fish:variant', 'owner-a'));
@@ -81,6 +80,7 @@ test('AUD-01: distinct owner or identity gets physically separate records, index
   assert.ok(await b.read({ ...SCOPE, id: bRec.recordId }));
   assert.equal(a.internal.transfer.rollback({ ...SCOPE, transactionId: tx }).ok, true);
   assert.equal(readdirSync(filename + '.namespaces').filter((name) => name.endsWith('.sqlite')).length, 2);
+  provider.close();
 });
 
 test('AUD-01: restart/reversed registration order does not reassign persistent Fish libraries', async (t) => {
@@ -96,13 +96,13 @@ test('AUD-01: restart/reversed registration order does not reassign persistent F
   provider.close();
 
   provider = createAssocWeaveProvider({ databasePath: filename, now: () => NOW });
-  t.after(() => provider.close());
   const b2 = attach(provider, bDesc);
   const a2 = attach(provider, aDesc);
   assert.ok(await b2.read({ ...SCOPE, id: bb.recordId }));
   assert.equal(await b2.read({ ...SCOPE, id: aa.recordId }), null);
   assert.ok(await a2.read({ ...SCOPE, id: aa.recordId }));
   assert.equal(await a2.read({ ...SCOPE, id: bb.recordId }), null);
+  provider.close();
 });
 
 test('AUD-01: legacy data needs explicit adoption and database identity cannot silently change', async (t) => {
@@ -141,7 +141,7 @@ test('workspace isolation: outer workspace session and mixed message batch denie
   const result = event(h, 'fish-work', 'Fish 自己完成的工作经历', { ...SCOPE.context, mode: 'work', cwd: '/fish/self/work' });
   assert.equal(result.ok, true);
   assert.ok(await h.read({ ...SCOPE, id: result.recordId }));
-  // Normalized real fish 1.3.5 input has no source object after its own filter.
+  // Normalized real fish 1.4.7 input has no source object after its own filter.
   assert.equal(h.ingest({ ...SCOPE, messages: [{ id: 'normalized', role: 'user', content: [{ type: 'text', text: '内部工作对话' }] }] }).ok, true);
   desc.ownerId = 'changed-owner';
   assert.equal(await h.read({ ...SCOPE, id: result.recordId }), null, 'mutable identity cannot reuse old handle');

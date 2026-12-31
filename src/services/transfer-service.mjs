@@ -1,7 +1,7 @@
 /**
  * M2-02 — portable memory transfer, six-step snapshot chain (local).
  *
- * fish 1.3.5 drives a transfer from its own owner-confirmed settings flow
+ * fish 1.4.7 drives a transfer from its own owner-confirmed settings flow
  * (lib/memory-transaction.js):
  *
  *   prepared → backed-up → staged → source-removed → activated → complete

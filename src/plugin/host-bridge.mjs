@@ -1,7 +1,7 @@
 /**
  * DSH host bridge for the assoc-weave provider shell (provider-private, 2026-12-30).
  *
- * fish 1.3.5 gives a provider a fishMemory service and a descriptor with
+ * fish 1.4.7 gives a provider a fishMemory service and a descriptor with
  * read-only `sessionContext` / `beforeMemoryStep` / `contextForStep`, but the
  * provider has no host injection or tool dispatch hook of its own. This module
  * wires the DSH side without touching fish config or memory.backend:

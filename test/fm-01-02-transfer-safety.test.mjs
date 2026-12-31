@@ -4,7 +4,7 @@
  *
  * FM-01: the default packaged plugin entry must provide a working transfer
  * backup directory, and a failed backup / removeSource / activate step must
- * make the REAL fish 1.3.5 transfer coordinator throw (no commit, no
+ * make the REAL fish 1.4.7 transfer coordinator throw (no commit, no
  * `complete`) while leaving the transaction retryable.
  *
  * FM-02: a non-empty target is refused by default. With explicit
@@ -48,7 +48,7 @@ const ORIGINAL_ID = 'rec_fm12_original';
 const ORIGINAL_GIST = '目标原有记忆 fm12';
 
 // ---------------------------------------------------------------------------
-// real fish 1.3.5 coordinator + native endpoint (installed package, read-only)
+// real fish 1.4.7 coordinator + native endpoint (installed package, read-only)
 // ---------------------------------------------------------------------------
 const fishContractPath = findAssocWeaveContractPath();
 const fishLibDir = fishContractPath ? path.dirname(fishContractPath) : null;
@@ -66,12 +66,12 @@ if (fishLibDir) {
 const fishTest = (name, fn) => {
   if (fishLibDir) return test(name, fn);
   return test(name, () => assert.fail(
-    'FM-01/02 regression needs the installed fish 1.3.5 coordinator (memory-transaction.js)',
+    'FM-01/02 regression needs the installed fish 1.4.7 coordinator (memory-transaction.js)',
   ));
 };
 if (fishContractPath) {
   const fishPackage = JSON.parse(readFileSync(path.join(fishLibDir, '..', 'package.json'), 'utf8'));
-  assert.equal(fishPackage.version, '1.3.5', 'regression should run against the released fish 1.3.5');
+  assert.equal(fishPackage.version, '1.4.7', 'regression should run against the installed fish 1.4.7');
 }
 
 // ---------------------------------------------------------------------------
@@ -84,7 +84,7 @@ function makeDescriptor(receiptRef) {
     versionRange: 1,
     id: `dsh-fish:${OWNER}`,
     label: 'dsh-fish',
-    version: '1.3.5',
+    version: '1.4.7',
     ownerId: OWNER,
     requires: [...CAPABILITIES_SNAPSHOT],
     isEnabled: () => true,
@@ -271,7 +271,7 @@ function makeDirectWorld(t, options = {}) {
 // FM-01
 // ===========================================================================
 
-fishTest('FM-01 default packaged entry: real fish 1.3.5 coordinator runs provider→native→provider and uses the default transfer backup directory', async (t) => {
+fishTest('FM-01 default packaged entry: real fish 1.4.7 coordinator runs provider→native→provider and uses the default transfer backup directory', async (t) => {
   const entry = await buildPackagedEntry(t);
   const receiptRef1 = { current: null };
   const src = makePackagedWorld(t, entry, { receiptRef: receiptRef1 });

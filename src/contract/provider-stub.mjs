@@ -2,13 +2,13 @@
  * M0 fishMemory provider stub.
  *
  * This is deliberately not a real provider: there is no database, no real
- * session ledger and no real fish API. It only has the shape fish 1.3.5
+ * session ledger and no real fish API. It only has the shape fish 1.4.7
  * checks, and it makes the one authorization rule the probe can prove
  * fail-closed: only `owner:desk` channel bindings can ever serve reads or
  * accept writes. Group, private, unknown and session channels stay blocked.
  *
  * `recall`/`read`/`write`/`update`/`project`/`ingest`/`consolidate` results
- * are minimal placeholders. Fish 1.3.5 only checks that those methods exist
+ * are minimal placeholders. Fish 1.4.7 only checks that those methods exist
  * (write/update/consolidate have no input signature or call site to observe).
  */
 
@@ -48,7 +48,7 @@ export function isOwnerDeskChannel(channelId) {
 
 /**
  * Minimal descriptor check. The fake fish service sends exactly the
- * descriptor fish 1.3.5 sends; this only guards against an accidental
+ * descriptor fish 1.4.7 sends; this only guards against an accidental
  * partial fixture (missing/wrong protocol, wrong version range, missing
  * required function).
  *
@@ -101,7 +101,7 @@ function noteError(state, where, error) {
 /**
  * Look up the fish-ledger owner and channel for a session. `sessions()` is
  * the authoritative list; a row may expose channelId directly or through
- * its real 1.3.5 shape `{id, context:{channelId}}`.
+ * its real 1.4.7 shape `{id, context:{channelId}}`.
  */
 function ledgerEntry(descriptor, sessionId) {
   let owned;

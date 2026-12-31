@@ -5,7 +5,7 @@
 ## 当前状态（2027-01-01）
 
 - 任务：45 条 = **39 [x] / 6 [~] / 0 [ ]**（任务表 v1.1）。
-- 测试（0.2.0 发布前）：`npm test` → **872 / 877 pass**（Node v24.22.2）；5 项为已知环境失败（3 项 Fish 1.4.7 兼容断言 + 2 项 Windows 临时目录 EPERM 清理）。三态联想实际本地模型合成 smoke 7/7，**不等于真实召回准确率**。
+- 测试（0.2.1 发布前）：`npm test` → **883 / 883 pass**（Node v24.22.2，Fish 1.4.7，DSH 0.4.0-rc.2）。三态联想实际本地模型合成 smoke 7/7，**不等于真实召回准确率**。
 - [本轮工程副本与验证记录](docs/ASW-ENGINEERING-20270101.md)；[后续计划](docs/ASW-ROADMAP.md)。
 - 2026-12-31 已修 FM-01…FM-11，见 `design/fm-*-fix-report.md`；[内部审查问题清单](docs/reviews/internal-review-fm-01-11.md)。
 - 仍为 `[~]`：M2-05、M2-06、X-02、X-06、X-07、X-08；真实灰度、真人回访／盲评／问卷等仍待完成。
@@ -21,7 +21,7 @@
 
 要求 Node.js >= 24（使用内置 `node:sqlite`），ESM，默认 JS 路径零第三方依赖；不需要 `npm install`。可选本地联想 worker 需固定 Python 依赖及模型，见路线图。
 
-DSH 插件兼容基线：`engines.dsh = "^0.4.0-rc.2"`，对应本机 DSH `0.4.0-rc.2`；根包与 `harness/dsh-plugin-assoc-weave` 同步声明。设置页把“敏感卡待确认”放在导航首项、文档首个面板与默认首屏。
+DSH 插件兼容基线：版本 `0.2.1`；`engines.dsh = "^0.4.0-rc.2"`（DSH `0.4.0-rc.2`）；fish 兼容基线 `1.4.7`；根包与 `harness/dsh-plugin-assoc-weave` 同步声明。设置页把“敏感卡待确认”放在导航首项、文档首个面板与默认首屏。
 
 ```powershell
 npm test
@@ -34,7 +34,7 @@ npm test
 | 路径 | 说明 |
 |---|---|
 | `src/` | 记忆核心规则、provider／handle、服务、存储、插件桥与 UI |
-| `test/` | `node:test` 测试（882 项） |
+| `test/` | `node:test` 测试（883 项） |
 | `migrations/` | SQLite schema 与清理迁移 |
 | `scripts/` | 探针、构建、采样与本地设置 UI 脚本 |
 | `fixtures/` | 契约向量、provider 夹具，以及 `fixtures/evidence/` 下的脱敏隔离证据夹具 |

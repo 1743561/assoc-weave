@@ -28,7 +28,7 @@ export const M1_EXIT_OWNER = 'owner:desk';
 let sequence = 0;
 const newId = (prefix) => `${prefix}_m1exit_${++sequence}`;
 
-/** Local fish 1.3.5-shaped fake descriptor; all five ledger rows are visible. */
+/** Local fish 1.4.7-shaped fake descriptor; all five ledger rows are visible. */
 export function makeExitDescriptor() {
   const ledger = [
     { id: M1_EXIT_SESSION, channelId: M1_EXIT_OWNER, context: { channelId: M1_EXIT_OWNER } },
@@ -42,7 +42,7 @@ export function makeExitDescriptor() {
     versionRange: MEMORY_VERSION_SNAPSHOT,
     id: 'dsh-fish:m1-exit-e2e',
     label: 'dsh-fish',
-    version: '1.3.5',
+    version: '1.4.7',
     ownerId: 'm1-exit-e2e-owner',
     requires: [...CAPABILITIES_SNAPSHOT],
     isEnabled: () => true,

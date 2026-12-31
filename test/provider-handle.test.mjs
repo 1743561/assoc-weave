@@ -185,7 +185,7 @@ contractTest('provider: real compatibleProvider accepts the manifest; handle has
   second.dispose();
 });
 
-contractTest('provider: descriptor validation requires every contract key and the 1.3.5 protocol', async (t) => {
+contractTest('provider: descriptor validation requires every contract key and the 1.4.7 protocol', async (t) => {
   const { provider } = makeProvider(t);
   const { descriptor } = await attach(t, provider);
 

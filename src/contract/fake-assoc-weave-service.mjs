@@ -1,5 +1,5 @@
 /**
- * Isolated, in-memory fake of fish 1.3.5's `fishMemory` directory service.
+ * Isolated, in-memory fake of fish 1.4.7's `fishMemory` directory service.
  *
  * This is a test double only. It never imports the fish plugin entry points,
  * never looks up a real profile service and never reads/writes fish data.
@@ -7,7 +7,7 @@
  * `@ssamurias/dsh-fish/memory`, loaded read-only through a file URL so its
  * own `compatibleProvider` / `providerId` judge the fake provider.
  *
- * Shape modelled (fish 1.3.5):
+ * Shape modelled (fish 1.4.7):
  *   service.manifest -> { protocol, version, consumer: 'dsh-fish' }
  *   service.registerProvider(provider) -> unregister
  *   service.list() -> provider summaries
@@ -109,7 +109,7 @@ export async function createFakeAssocWeaveService(options = {}) {
   }
 
   const ownerId = options.ownerId ?? 'm0-owner';
-  const fishVersion = options.fishVersion ?? '1.3.5';
+  const fishVersion = options.fishVersion ?? '1.4.7';
   const ledger = normalizeLedger(options.sessions);
   const ledgerById = new Map(ledger.map((row) => [row.id, row]));
 
@@ -175,7 +175,7 @@ export async function createFakeAssocWeaveService(options = {}) {
       isPaused: () => paused,
 
       /**
-       * Mirror fish 1.3.5: only confirm an already-effective state. It can
+       * Mirror fish 1.4.7: only confirm an already-effective state. It can
        * never create a connection or revoke the current one; the change
        * must go through requestConnection + owner confirmation.
        */
@@ -247,7 +247,7 @@ export async function createFakeAssocWeaveService(options = {}) {
   function registerProvider(provider) {
     if (!contract.compatibleProvider(provider)) {
       incompatibleAttempts += 1;
-      // Like fish 1.3.5's attach(), an incompatible provider is simply not
+      // Like fish 1.4.7's attach(), an incompatible provider is simply not
       // remembered; the returned disposer is harmless.
       return () => {};
     }
@@ -319,7 +319,7 @@ export async function createFakeAssocWeaveService(options = {}) {
           `fishMemory provider manifest does not match its full memory interface: ${missing.join(', ')}`,
         );
       }
-      // fish 1.3.5 does not inspect handle.manifest here, so neither do we.
+      // fish 1.4.7 does not inspect handle.manifest here, so neither do we.
     } catch (error) {
       connection.open = false;
       connection.enabled = false;

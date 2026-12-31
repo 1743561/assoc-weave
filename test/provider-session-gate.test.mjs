@@ -21,7 +21,7 @@ const LEDGER = [
   { id: 'owner-other-1', context: { channelId: 'owner:other' } },
 ];
 
-/** A hand-built fish 1.3.5 descriptor carrying all 19 contract keys. */
+/** A hand-built fish 1.4.7 descriptor carrying all 19 contract keys. */
 function makeGateHarness() {
   const initial = structuredClone(LEDGER);
   const state = {
@@ -40,7 +40,7 @@ function makeGateHarness() {
     versionRange: 1,
     id: 'dsh-fish:gate-owner',
     label: 'dsh-fish',
-    version: '1.3.5',
+    version: '1.4.7',
     ownerId: 'gate-owner',
     requires: [...CAPABILITIES_SNAPSHOT],
     isEnabled: () => {
@@ -72,7 +72,7 @@ function makeGateHarness() {
   return { descriptor, state, gate: createSessionGate(descriptor) };
 }
 
-test('session gate: descriptor must carry every contract key and the 1.3.5 protocol', () => {
+test('session gate: descriptor must carry every contract key and the 1.4.7 protocol', () => {
   const { descriptor } = makeGateHarness();
   assert.equal(validateDescriptor(descriptor), descriptor);
 
@@ -187,7 +187,7 @@ test('session gate: bind accepts channelId only, projection stays optional data'
   assert.equal(binding.hasProjection, true);
   assert.deepEqual(binding.projection, projection);
 
-  // fish 1.3.5's real `sessions()` row shape ({id, context}) is accepted, and
+  // fish 1.4.7's real `sessions()` row shape ({id, context}) is accepted, and
   // the test double's top-level channelId shape is accepted too.
   state.sessions = [{ id: 'desk-1', context: { channelId: OWNER_DESK } }];
   assert.equal(gate.authorize('desk-1', { channelId: OWNER_DESK }).allowed, true);

@@ -610,7 +610,7 @@ function wiringDescriptor(sessionId) {
     versionRange: 1,
     id: 'dsh-fish:recall-wiring',
     label: 'dsh-fish',
-    version: '1.3.5',
+    version: '1.4.7',
     ownerId: 'recall-wiring-owner',
     requires: [...CAPABILITIES_SNAPSHOT],
     isEnabled: () => true,

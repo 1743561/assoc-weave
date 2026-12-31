@@ -69,7 +69,7 @@ function makeInjectionWiring(t) {
     versionRange: 1,
     id: 'dsh-fish:metrics-wiring',
     label: 'dsh-fish',
-    version: '1.3.5',
+    version: '1.4.7',
     ownerId: 'metrics-wired-owner-id',
     requires: [...CAPABILITIES_SNAPSHOT],
     isEnabled: () => flags.enabled,

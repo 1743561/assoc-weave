@@ -4,7 +4,7 @@
  * `createAssocWeaveProvider({ repository | databasePath, ... })` returns the
  * provider object fish registers:
  *
- *   provider.manifest                          fish 1.3.5 compatible manifest
+ *   provider.manifest                          fish 1.4.7 compatible manifest
  *   provider.registerConsumer(descriptor)     synchronous -> handle (11 + transfer 6)
  *
  * The Session Gate lives in session-gate.mjs, the handle in handle.mjs, and
@@ -591,7 +591,7 @@ function createSingleNamespaceProvider(options = {}) {
     recallBridges.add(recallBridge);
     // M1-06 owner control plane: same repository, authorized by THIS handle's
     // Session Gate on every call. It is exposed only as the non-contract
-    // `handle.internal.control` (fish 1.3.5 has no control methods).
+    // `handle.internal.control` (fish 1.4.7 has no control methods).
     const controlService = createControlService({
       store: repository,
       now: opts.now,

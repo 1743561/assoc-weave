@@ -87,7 +87,7 @@ function ownerDescriptor(ownerId, sessionId) {
     versionRange: 1,
     id: `dsh-fish:${ownerId}`,
     label: 'dsh-fish',
-    version: '1.3.5',
+    version: '1.4.7',
     ownerId,
     requires: [...CAPABILITIES_SNAPSHOT],
     isEnabled: () => flags.enabled,
@@ -110,7 +110,7 @@ function ownerDescriptor(ownerId, sessionId) {
 
 // ---------------------------------------------------------------------------
 // BH-M2R2-01 (HIGH, functional): a assoc-weave provider can never be the
-// TARGET of a transfer. fish 1.3.5 lib/memory-transaction.js calls
+// TARGET of a transfer. fish 1.4.7 lib/memory-transaction.js calls
 // source.freeze() only (line 19) and then target.backup(snapshot, journal.id)
 // / target.stage(snapshot, journal.id) with no ctx (lines 29,34). This
 // provider's target-side service has no journal (nobody ever froze it), so

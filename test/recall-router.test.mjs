@@ -486,7 +486,7 @@ function recallRouterDescriptor() {
     versionRange: 1,
     id: 'dsh-fish:recall-router',
     label: 'dsh-fish',
-    version: '1.3.5',
+    version: '1.4.7',
     ownerId: 'recall-router-owner',
     requires: [...CAPABILITIES_SNAPSHOT],
     isEnabled: () => true,

@@ -73,7 +73,7 @@ function descriptorFor(flags) {
     versionRange: MEMORY_VERSION_SNAPSHOT,
     id: 'dsh-fish:m15-exit-e2e',
     label: 'dsh-fish',
-    version: '1.3.5',
+    version: '1.4.7',
     ownerId: 'm15-exit-e2e-owner',
     requires: [...CAPABILITIES_SNAPSHOT],
     isEnabled: () => flags.enabled,

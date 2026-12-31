@@ -34,7 +34,7 @@ function makeDescriptor() {
     versionRange: 1,
     id: 'dsh-fish:cleanup-wiring',
     label: 'cleanup wiring test',
-    version: '1.3.5',
+    version: '1.4.7',
     ownerId: 'cleanup-wiring-owner',
     requires: [...CAPABILITIES_SNAPSHOT],
     isEnabled: () => true,

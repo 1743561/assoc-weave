@@ -1,7 +1,7 @@
 /**
  * M1-03 — fishMemory handle skeleton.
  *
- * The 11 fish 1.3.5 handle methods are present with the minimal contract
+ * The 11 fish 1.4.7 handle methods are present with the minimal contract
  * shapes:
  *   status(): {connected, lastError?}                      (synchronous)
  *   bindSession(sessionId, {channelId, projection?})      (also thenable)
@@ -12,7 +12,7 @@
  * plus handle.transfer.{freeze, exportSnapshot, backup, stage, removeSource, activate}.
  *
  * `write` is the provider-owned entry that reaches the M1-04 write service
- * (fish 1.3.5 only checks that write/update/consolidate exist; it has no
+ * (fish 1.4.7 only checks that write/update/consolidate exist; it has no
  * call site for them, so this request shape is our frozen provider API, not
  * a claim about fish):
  *
@@ -629,7 +629,7 @@ export function createHandle(deps) {
 
   // ---------------------------------------------------------------------
   // M1-05 Context Projection — provider-private per-turn injection path.
-  // fish 1.3.5 has no provider injection hook, so this optional
+  // fish 1.4.7 has no provider injection hook, so this optional
   // handle.internal.projectForStep(payload) is the production entry: a host
   // pre-step hook passes the fish step payload (or explicit sessionId/context
   // + cue) and injects the returned `text` as its own provider-marked block.
@@ -855,7 +855,7 @@ export function createHandle(deps) {
   // ---------------------------------------------------------------------
   // M15-02 curiosity_touch — provider-private tool path (assocweave_touch).
   //
-  // There is no fish 1.3.5 host dispatch for provider tools yet. The optional
+  // There is no fish 1.4.7 host dispatch for provider tools yet. The optional
   // provider-private surface is:
   //   handle.internal.curiosity_touch(args) / .curiosityTouch(args)
   //   handle.internal.assocweave_touch(args) : the manifest.tools name
@@ -2807,7 +2807,7 @@ export function createHandle(deps) {
     if (!verdict.allowed) return deniedWrite(verdict);
     // X-01: the one fish-contract update operation we can verify is the
     // design's anchor pin/unpin ("pin/unpin 走 pinned / update"). The rest of
-    // `update` stays deliberately unimplemented (no signature in fish 1.3.5).
+    // `update` stays deliberately unimplemented (no signature in fish 1.4.7).
     const request = isPlainObject(args.request) ? args.request : args;
     const actionName = typeof args.action === 'string'
       ? args.action
@@ -2863,7 +2863,7 @@ export function createHandle(deps) {
   // ---------------------------------------------------------------------
   // FM-03 — project()/ingest() durable event ledger.
   //
-  // fish 1.3.5 advances memory-sync.json after `await handle.project()` and
+  // fish 1.4.7 advances memory-sync.json after `await handle.project()` and
   // ignores its return value, so a plain {ok:true, stored:false} loses the
   // event. The ledger commit happens INSIDE this call (synchronous SQLite
   // transaction) and the call resolves only afterwards. A persistence error
@@ -3019,7 +3019,7 @@ export function createHandle(deps) {
     if (!eventLedgerService) {
       throw retryableLedgerError('ingest event ledger is not configured; refusing to accept messages silently');
     }
-    // Fish 1.3.5 sends normalized human messages after its own provenance
+    // Fish 1.4.7 sends normalized human messages after its own provenance
     // checks, so the original source may be absent. If the adapter does
     // supply per-message context or original source, fail closed on a
     // conflicting channel/non-human origin rather than accepting a mixed
@@ -3298,7 +3298,7 @@ export function createHandle(deps) {
   }
 
   /**
-   * fish 1.3.5 `transferMemory` only inspects the return value of `stage`
+   * fish 1.4.7 `transferMemory` only inspects the return value of `stage`
    * (hash/count); it ignores `{ ok: false }` from backup / removeSource /
    * activate and would still call commit() and mark the journal `complete`.
    * At the fish contract boundary a failed step must therefore THROW so the

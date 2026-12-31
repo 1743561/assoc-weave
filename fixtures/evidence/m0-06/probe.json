@@ -1,7 +1,7 @@
 {
   "probedAt": "2026-12-29",
   "fishRoot": "<HOME>\\.dsh\\profiles\\desktop\\node_modules\\@ssamurias\\dsh-fish",
-  "fishVersion": "1.3.5",
+  "fishVersion": "1.4.7",
   "packageExports": [
     ".",
     "./adapters",

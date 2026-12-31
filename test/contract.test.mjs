@@ -63,7 +63,7 @@ const SESSIONS = [
   { id: 'session-1', channelId: 'session:s1' },
 ];
 
-// Minimal projection shape recorded from fish 1.3.5. It is only kept and
+// Minimal projection shape recorded from fish 1.4.7. It is only kept and
 // inspected as data; the stub does not build or interpret projections.
 const SAMPLE_PROJECTION = {
   projectionVersion: 1,
@@ -124,7 +124,7 @@ function ownerRecall(handle, extra = {}) {
 // Snapshots and the real contract module
 // ---------------------------------------------------------------------------
 
-test('contract snapshot: fixture shape constants agree with the checked 1.3.5 surface', () => {
+test('contract snapshot: fixture shape constants agree with the checked 1.4.7 surface', () => {
   assert.deepEqual([...HANDLE_METHODS], vector.handleMethods);
   assert.equal(HANDLE_METHODS.length, 11);
   assert.equal(new Set(HANDLE_METHODS).size, 11);
@@ -314,7 +314,7 @@ contractTest('fake service: descriptor exposes the known keys/functions and mirr
   assert.equal(descriptor.id, 'dsh-fish:m0-owner');
   assert.equal(descriptor.ownerId, 'm0-owner');
   assert.equal(descriptor.label, 'dsh-fish');
-  assert.equal(descriptor.version, '1.3.5');
+  assert.equal(descriptor.version, '1.4.7');
   assert.deepEqual([...descriptor.requires], [...loaded.module.MEMORY_CAPABILITIES]);
 
   assert.equal(descriptor.isEnabled(), false);
@@ -355,7 +355,7 @@ contractTest('fake service: connect returns a complete handle; status is sync; u
   for (const name of vector.transferMethods) {
     assert.equal(typeof handle.transfer[name], 'function');
   }
-  assert.equal(handle.manifest, undefined, 'fish 1.3.5 does not check handle.manifest');
+  assert.equal(handle.manifest, undefined, 'fish 1.4.7 does not check handle.manifest');
 
   const status = handle.status();
   assert.equal(typeof status, 'object');

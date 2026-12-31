@@ -791,7 +791,7 @@ function makeDescriptor() {
     versionRange: 1,
     id: 'dsh-fish:inquiry-wiring',
     label: 'dsh-fish',
-    version: '1.3.5',
+    version: '1.4.7',
     ownerId: 'inquiry-wired-owner',
     requires: [...CAPABILITIES_SNAPSHOT],
     isEnabled: () => flags.enabled,

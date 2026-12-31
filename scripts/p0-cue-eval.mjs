@@ -25,7 +25,7 @@ const groups={
   ['图书馆','软件库'],['钥匙','键盘'],['电脑','library'],['海豚','鲸鱼'],['冰箱','烤箱'],
  ],
 };
-function descriptor(i){return {id:'dsh-fish:cue-lab',ownerId:'synthetic-cue-owner-'+i,label:'Synthetic only',protocol:'dsh.memory-integration',versionRange:1,version:'1.3.5',requires:[...CAPABILITIES_SNAPSHOT],isEnabled:()=>true,isPaused:()=>false,setEnabled:async()=>{},ownsSession:id=>id===S.sessionId,sessions:()=>[{id:S.sessionId,context:S.context}],sessionContext:()=>S.context,requestConnection:()=>({ok:true}),transferStatus:()=>null,beforeMemoryStep:()=>{},contextForStep:()=>S.context,sanitizeMemory:s=>s,acceptHuman:m=>m?.role==='user'};}
+function descriptor(i){return {id:'dsh-fish:cue-lab',ownerId:'synthetic-cue-owner-'+i,label:'Synthetic only',protocol:'dsh.memory-integration',versionRange:1,version:'1.4.7',requires:[...CAPABILITIES_SNAPSHOT],isEnabled:()=>true,isPaused:()=>false,setEnabled:async()=>{},ownsSession:id=>id===S.sessionId,sessions:()=>[{id:S.sessionId,context:S.context}],sessionContext:()=>S.context,requestConnection:()=>({ok:true}),transferStatus:()=>null,beforeMemoryStep:()=>{},contextForStep:()=>S.context,sanitizeMemory:s=>s,acceptHuman:m=>m?.role==='user'};}
 const ok=x=>{assert.equal(x.ok,true,JSON.stringify(x));return x;};
 const has=(r,id)=>r.hits.some(x=>x.id===id||x.record?.id===id);
 const results=[];

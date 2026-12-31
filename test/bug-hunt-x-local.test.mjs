@@ -34,7 +34,7 @@ function makeDescriptor() {
     versionRange: 1,
     id: 'dsh-fish:bh-xlocal',
     label: 'dsh-fish',
-    version: '1.3.5',
+    version: '1.4.7',
     ownerId: 'bh-xlocal-owner',
     requires: [...CAPABILITIES_SNAPSHOT],
     isEnabled: () => true,

@@ -36,7 +36,7 @@ New-Item -ItemType Directory -Force -Path "$iso\dsh-home","$iso\home" | Out-Null
 $env:DSH_HOME = "$iso\dsh-home"; $env:HOME = "$iso\home"; $env:USERPROFILE = "$iso\home"
 $env:DSH_TELEMETRY_DISABLED = '1'
 
-# 隔离 profile 先装真 fish 插件（只读 link 到已安装的 1.3.5）+ 本包插件
+# 隔离 profile 先装真 fish 插件（只读 link 到已安装的 1.4.7）+ 本包插件
 dsh plugin --profile web add "C:/Users/admin/.dsh/profiles/desktop/node_modules/@ssamurias/dsh-fish"
 dsh plugin --profile web add "$pack\harness-plugin\dsh-plugin-assoc-weave"
 
@@ -79,7 +79,7 @@ dsh --profile web --no-open --host 127.0.0.1 --port 63113
 ## 3. 这版已知边界（别当已验收）
 
 - 团队内 **M0-09 STOP** 仍有效：真 fish `index.js.apply` 与真 provider 注册只在隔离 web profile 验过；真实设置页/真实数据面/灰度未验；本包是主人自测用，不代表 M0/M2 通过。
-- fish 1.3.5 实际只调用 handle 8 个方法 + 6 个 transfer 方法；`write`/`update`/`consolidate` 无 fish 调用点（未证实，按 provider 自定义签名冻结）。
+- fish 1.4.7 实际只调用 handle 8 个方法 + 6 个 transfer 方法；`write`/`update`/`consolidate` 无 fish 调用点（未证实，按 provider 自定义签名冻结）。
 - 无公开 `sharedSession`/generation 读数 → 只 `owner:desk`，不称已判 shared；fish 无 web pre-tool hook → 预算/脱敏只覆盖 provider 自有 `curiosity_search`/`curiosity_fetch`。
 - `aw_touch` 的 `self_recall` 是自报（`self_report`），真实抽检标签/问卷需你本人做；`dependency_autonomy` 仍是 schema-only。
 - telemetry collector 是 per-owner 内存态（重启丢）；`write/update/consolidate` 语义/真实迁移等以 `assoc-weave/design/` 报告为准。

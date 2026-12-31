@@ -23,7 +23,7 @@ const LEDGER = [
   { id: 'owner-other-1', context: { channelId: 'owner:other' } },
 ];
 
-/** A hand-built fish 1.3.5 descriptor; no real fish host or data is touched. */
+/** A hand-built fish 1.4.7 descriptor; no real fish host or data is touched. */
 function makeDescriptor() {
   const sessions = JSON.parse(JSON.stringify(LEDGER));
   const state = { enabled: true, paused: false, sessions };
@@ -32,7 +32,7 @@ function makeDescriptor() {
     versionRange: 1,
     id: 'dsh-fish:shared-policy-owner',
     label: 'dsh-fish',
-    version: '1.3.5',
+    version: '1.4.7',
     ownerId: 'shared-policy-owner',
     requires: [...CAPABILITIES_SNAPSHOT],
     isEnabled: () => state.enabled,
