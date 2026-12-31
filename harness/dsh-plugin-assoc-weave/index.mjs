@@ -104,7 +104,7 @@ export function apply(ctx, config = {}) {
       semanticRecall: cfg.semanticRecall === true,
       shortTermMemory: cfg.shortTermMemory === true,
       shortTermLimits: cfg.shortTermLimits,
-      personalityProfiles: cfg.personalityProfiles,
+      metamemory: cfg.metamemory,
       ...(cfg.legacyIdentity === undefined ? {} : { legacyIdentity: cfg.legacyIdentity }),
       ...(typeof cfg.migrationsDir === 'string' && cfg.migrationsDir.length > 0
         ? { migrationsDir: path.resolve(cfg.migrationsDir) } : {}),
