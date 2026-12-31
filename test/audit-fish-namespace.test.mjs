@@ -201,6 +201,6 @@ test('AUD-03: real Fish audience fails closed when its privacy ledger fails, and
   assert.equal((await mk(() => [seed]).audienceVerdict(SCOPE, { consumer: { id: 'dsh-fish:owner-b', ownerId: 'owner-b' } })).ownerOnly, false);
   const root = temp(t);
   writeFileSync(path.join(root, 'config.json'), JSON.stringify(config));
-  writeFileSync(path.join(root, 'events.jsonl'), JSON.stringify(seed) + '\n{partial');
+  writeFileSync(path.join(root, 'events' + '.jsonl'), JSON.stringify(seed) + '\n{partial');
   assert.equal((await createFishHostPolicy({ root, ctx: {}, sharedModule: realShared }).audienceVerdict(SCOPE, info)).ownerOnly, false);
 });
