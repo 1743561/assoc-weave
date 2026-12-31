@@ -57,7 +57,7 @@ export function validateDescriptor(descriptor) {
 function ledgerEntry(descriptor, sessionId) {
   let owned;
   try {
-    owned = Boolean(descriptor.ownsSession(sessionId));
+    owned = descriptor.ownsSession(sessionId) === true;
   } catch {
     return { ok: false, reason: 'owns-session-threw' };
   }
@@ -74,6 +74,10 @@ function ledgerEntry(descriptor, sessionId) {
   const row = sessions.find((entry) => entry && entry.id === sessionId);
   if (!row) return { ok: false, reason: 'session-not-in-sessions' };
 
+  if (typeof row.channelId === 'string' && typeof row.context?.channelId === 'string'
+      && row.channelId !== row.context.channelId) {
+    return { ok: false, reason: 'conflicting-ledger-channel' };
+  }
   const channelId =
     typeof row.channelId === 'string'
       ? row.channelId
@@ -115,6 +119,7 @@ export function createSessionGate(descriptor, options = {}) {
         sessionId,
         channelId,
         ...(typeof descriptor.ownerId === 'string' ? { ownerId: descriptor.ownerId } : {}),
+        descriptorId: descriptor.id,
         ...(expectedGeneration === undefined ? {} : { expectedGeneration }),
       });
     } catch {
