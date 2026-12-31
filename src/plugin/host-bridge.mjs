@@ -186,6 +186,95 @@ export function buildTouchTool(getConsumer) {
 }
 
 /**
+ * Opt-in P0 tool. It does not tell Fish what to remember: Fish supplies its
+ * own curiosity verdict and words. The owner/session gate and Write Gate
+ * decide eligibility, never a keyword/importance classifier. No generic
+ * write or owner-anchor action is exposed by this tool.
+ */
+export function buildSubjectiveChoiceTool(getConsumer, audienceAllowed) {
+  const string = { type: 'string' };
+  return {
+    name: 'fishcurio_choose',
+    description: '仅当你自己想留下、理解或继续探索某段经历时使用。可先 open_question，随后 appraise_and_commit，明确说出自己的 curious=true/false 与 herWords。没有记忆配额，也不必因为主人说了一件事就记住；不要假称好奇。不能代主人设锚点，敏感记忆仍须主人确认。',
+    parameters: {
+      type: 'object',
+      properties: {
+        action: { type: 'string', enum: ['open_question', 'appraise_and_commit'] },
+        questionId: string,
+        shortTermId: {type:'string',description:'可选：从 fishcurio_recent 主动选择的短期候选，仅用于 appraise_and_commit'},
+        herWords: { type: 'string', description: '你的原话，而不是复述整段会话' },
+        whyInteresting: string,
+        whyNow: string,
+        gap: { type:'object', properties:{known:{type:'array',items:string},missing:string,guesses:{type:'array',items:string}},required:['known','missing','guesses'],additionalProperties:false },
+        curious: { type:'boolean', description:'你是否真的愿意记住或继续探索' },
+        decision: { type:'string', enum:['commit','skip','park','retry'] },
+        candidate: { type:'object', properties:{kind:{type:'string',enum:['episodic','semantic','procedural','prospective']},gist:string},required:['kind','gist'],additionalProperties:false },
+        domain: {type:'string',enum:['shared','task','self','world']},
+        resolved: {type:'boolean'},
+      },
+      required: ['action','herWords'],
+      additionalProperties: false,
+    },
+    output: {
+      schema: { type:'object', properties:{ ok:{type:'boolean'}, code:string, detail:string, questionId:string, recordId:{type:['string','null']}, cardId:string, pending:{type:'boolean'}, replayed:{type:'boolean'} }, required:['ok'] },
+      render(_args,value){return [{type:'text',text:JSON.stringify(value??{ok:false})}];},
+    },
+    async execute(args={}, exec={}) {
+      try {
+        const sessionId=sessionIdOf(exec);
+        const consumer=getConsumer(sessionId);
+        if (!consumer || typeof audienceAllowed!=='function'
+            || await audienceAllowed(exec,sessionId,consumer)!==true
+            || getConsumer(sessionId)!==consumer) return {ok:false, code:'NOT_OWNER'};
+        const context=consumer.descriptor.sessionContext?.(sessionId);
+        if (context?.channelId!=='owner:desk') return {ok:false, code:'NOT_OWNER'};
+        if (!isPlainObject(args) || !['open_question','appraise_and_commit'].includes(args.action)
+            || typeof args.herWords!=='string' || args.herWords.length>8000) return {ok:false,code:'INVALID'};
+        const request={opKey:'fishcurio-choose:'+String(exec.callId || randomUUID()),herWords:args.herWords};
+        // Forward only explicitly supported fields. No identity, scores,
+        // confidence, anchorKind, evidence or owner confirmation from args.
+        const fields=args.action==='open_question'
+          ? ['whyInteresting','whyNow','gap']
+          : ['questionId','curious','decision','candidate','domain','resolved'];
+        if (args.action==='appraise_and_commit' && typeof args.curious!=='boolean') return {ok:false,code:'INVALID',detail:'explicit curiosity decision required'};
+        for (const field of fields) if (Object.hasOwn(args,field)) request[field]=args[field];
+        if(args.shortTermId!==undefined){
+          if(args.action!=='appraise_and_commit'||typeof args.shortTermId!=='string'||!consumer.handle.internal?.shortTerm?.choose)return {ok:false,code:'INVALID'};
+          return jsonSafe(await consumer.handle.internal.shortTerm.choose({sessionId,context,id:args.shortTermId,request}));
+        }
+        return jsonSafe(await consumer.handle.write({sessionId,context,action:args.action,request}));
+      } catch (error) {
+        return {ok:false,code:'UNAVAILABLE',detail:String(error?.message||error)};
+      }
+    },
+  };
+}
+
+/** Voluntary review of volatile recent experiences. Profile cues never
+ * imply that a record should be written or automatically change confidence. */
+export function buildShortTermTool(getConsumer,audienceAllowed){
+  return {
+    name:'fishcurio_recent',
+    description:'仅当你自己愿意回顾最近经历时使用。list 可按虚拟性格关注顺序 attention 或纯时间 recent 查看；性格提示不是命令。可用 get 查看候选或 discard/clear 放下它们。若你自己想保留，先 open_question 再 fishcurio_choose(appraise_and_commit, shortTermId)，写出自己的判断。未选择内容自动过期，不是长期记忆。',
+    parameters:{type:'object',properties:{action:{type:'string',enum:['list','get','discard','clear']},id:{type:'string'},query:{type:'string'},order:{type:'string',enum:['attention','recent']},limit:{type:'integer',minimum:1,maximum:32},offset:{type:'integer',minimum:0}},required:['action'],additionalProperties:false},
+    output:{schema:{type:'object',properties:{ok:{type:'boolean'},items:{type:'array',items:{type:'object'}},item:{type:'object'},profile:{type:'object'},code:{type:'string'},discarded:{type:['boolean','integer']},total:{type:'integer'},nextOffset:{type:['integer','null']}},required:['ok']},
+      render(_args,value){return [{type:'text',text:JSON.stringify(value??{ok:false})}];}},
+    async execute(args={},exec={}){
+      try{
+        const sessionId=sessionIdOf(exec),consumer=getConsumer(sessionId);
+        if(!consumer||typeof audienceAllowed!=='function'||await audienceAllowed(exec,sessionId,consumer)!==true||getConsumer(sessionId)!==consumer)return {ok:false,code:'NOT_OWNER'};
+        const context=consumer.descriptor.sessionContext?.(sessionId);
+        if(context?.channelId!=='owner:desk')return {ok:false,code:'NOT_OWNER'};
+        if(!isPlainObject(args)||!['list','get','discard','clear'].includes(args.action))return {ok:false,code:'INVALID'};
+        const port=consumer.handle.internal?.shortTerm;
+        if(!port)return {ok:false,code:'UNAVAILABLE'};
+        return jsonSafe(await port[args.action]({sessionId,context,id:args.id,query:args.query,order:args.order,limit:args.limit,offset:args.offset}));
+      }catch{return {ok:false,code:'UNAVAILABLE'};}
+    },
+  };
+}
+
+/**
  * Install the host bridge on a provider instance.
  *
  * @param {object} ctx Cordis plugin context (on/inject/tools/logger optional)
@@ -273,6 +362,23 @@ export function installHostBridge(ctx, provider, options = {}) {
       return { allowed: false, reason: 'audience-not-owner-only' };
     }
     return { allowed: true, reason: null, ownerOnly: true };
+  }
+
+  // A voluntary choice need not enable automatic prefetch, but still
+  // requires a fresh, trusted owner-only audience decision.
+  async function hostChoiceAllowed(payload, sessionId, consumer) {
+    try {
+      let policy = null;
+      if (typeof options.hostPolicyForConsumer === 'function') {
+        policy = await options.hostPolicyForConsumer(consumer.identity);
+        if (!isPlainObject(policy)) return false;
+      }
+      const audience = typeof options.audienceVerdict === 'function' ? options.audienceVerdict
+        : policy ? policy.audienceVerdict ?? policy.audience : audienceSource;
+      if (typeof audience !== 'function') return false;
+      const verdict=await audience(payload,{sessionId,consumer:consumer.identity,tool:'fishcurio_choose'});
+      return verdict?.ownerOnly===true;
+    } catch { return false; }
   }
 
   // Capture the real fish descriptor + handle while keeping registerConsumer
@@ -477,6 +583,10 @@ export function installHostBridge(ctx, provider, options = {}) {
           : (scope ?? ctx?.tools);
         if (!tools || typeof tools.register !== 'function') return;
         disposers.push(toDisposer(tools.register(buildTouchTool(getConsumer))));
+        if (options.subjectiveEncoding === true) {
+          disposers.push(toDisposer(tools.register(buildSubjectiveChoiceTool(getConsumer, hostChoiceAllowed))));
+          if(options.shortTermMemory===true)disposers.push(toDisposer(tools.register(buildShortTermTool(getConsumer,hostChoiceAllowed))));
+        }
       } catch (error) {
         warn(`tool registration failed: ${String(error?.message || error)}`);
       }
