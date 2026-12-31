@@ -1,0 +1,41 @@
+name: Rust graph scoring consolidation experiment
+on:
+  push:
+    branches: [experiment/rust-recall]
+    paths:
+      - 'experiments/rust-recall/kernels.rs'
+      - 'experiments/rust-recall/remaining.mjs'
+      - '.github/workflows/rust-remaining-experiment.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  parity-benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install official Rust wasm target
+        run: |
+          rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown
+          rustc +stable --version
+      - name: Compile and run native Rust unit tests
+        run: |
+          rustc +stable --edition=2021 --test experiments/rust-recall/kernels.rs -o /tmp/remaining-tests
+          /tmp/remaining-tests
+      - name: Compile experimental WASM
+        run: |
+          rustc +stable --edition=2021 --crate-type=cdylib --target wasm32-unknown-unknown -C opt-level=3 -C lto -C panic=abort experiments/rust-recall/kernels.rs -o experiments/rust-recall/kernels.wasm
+      - name: Compare original JS, optimized JS and Rust WASM
+        run: |
+          set -o pipefail
+          node experiments/rust-recall/remaining.mjs | tee rust-remaining-results.txt
+          cat rust-remaining-results.txt >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rust-remaining-test-evidence
+          path: rust-remaining-results.txt
+          retention-days: 14
