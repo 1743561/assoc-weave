@@ -580,6 +580,34 @@ export function createRecallService(options = {}) {
 
     const range = parseTimeRange(isPlainObject(request.clues) ? request.clues.timeRange : null);
     const ranked = [];
+    let candidateCount = 0;
+    function compareHits(left, right) {
+      if (right.score !== left.score) return right.score - left.score;
+      if (right.retrievalStrength !== left.retrievalStrength) {
+        return right.retrievalStrength - left.retrievalStrength;
+      }
+      if (right.importance !== left.importance) return right.importance - left.importance;
+      const leftCreated = left.record.createdAt ?? '';
+      const rightCreated = right.record.createdAt ?? '';
+      if (leftCreated !== rightCreated) return leftCreated < rightCreated ? -1 : 1;
+      if (left.record.id === right.record.id) return 0;
+      return left.record.id < right.record.id ? -1 : 1;
+    }
+    // Only hold the top-K entries, preserving the original stable order and total count.
+    function offerHit(hit) {
+      candidateCount += 1;
+      if (topK === 0) return;
+      if (ranked.length === topK && compareHits(hit, ranked[topK - 1]) >= 0) return;
+      let lo = 0;
+      let hi = ranked.length;
+      while (lo < hi) {
+        const mid = (lo + hi) >>> 1;
+        if (compareHits(ranked[mid], hit) <= 0) lo = mid + 1;
+        else hi = mid;
+      }
+      ranked.splice(lo, 0, hit);
+      if (ranked.length > topK) ranked.pop();
+    }
     let candidateSource = 'scan';
     let indexBackend = null;
     let indexPending = null;
@@ -652,14 +680,21 @@ export function createRecallService(options = {}) {
         if (!passesHardFilters(record, { channelId, nowMs, dnm })) continue;
         if (hasTombstone(store, record.id)) continue;
         const haystack = recordHaystack(record);
-        const matched = terms.filter((term) => haystack.includes(term.term));
+        const matched = [];
+        let matchedWeight = 0;
+        let highWeight = false;
+        for (const term of terms) {
+          if (!haystack.includes(term.term)) continue;
+          matched.push(term);
+          matchedWeight += term.weight;
+          if (term.weight >= 2.2) highWeight = true;
+        }
         if (matched.length === 0) continue;
 
-        const matchedWeight = matched.reduce((sum, term) => sum + term.weight, 0);
         const relevance = Math.min(1, matchedWeight / totalWeight);
         const dormant = isDormant(record);
         const strong = request.strongCue === true
-          || matched.some((term) => term.weight >= 2.2)
+          || highWeight
           || (matched.length >= 3 && relevance >= 0.5);
         if (dormant && !strong) continue;
 
@@ -675,7 +710,7 @@ export function createRecallService(options = {}) {
         if (inWindow) matchedWhy += '；在时间窗内';
         if (dormant) matchedWhy += '；dormant 强线索低优先';
 
-        ranked.push({
+        offerHit({
           record,
           matchedWhy,
           id: record.id,
@@ -691,18 +726,6 @@ export function createRecallService(options = {}) {
       }
     }
 
-    ranked.sort((left, right) => {
-      if (right.score !== left.score) return right.score - left.score;
-      if (right.retrievalStrength !== left.retrievalStrength) {
-        return right.retrievalStrength - left.retrievalStrength;
-      }
-      if (right.importance !== left.importance) return right.importance - left.importance;
-      const leftCreated = left.record.createdAt ?? '';
-      const rightCreated = right.record.createdAt ?? '';
-      if (leftCreated !== rightCreated) return leftCreated < rightCreated ? -1 : 1;
-      if (left.record.id === right.record.id) return 0;
-      return left.record.id < right.record.id ? -1 : 1;
-    });
 
     // OpenQuestion candidates (projection shows at most one per turn).
     const questionItems = [];
@@ -749,7 +772,7 @@ export function createRecallService(options = {}) {
       questions: questionItems,
       mode,
       topK,
-      candidateCount: ranked.length,
+      candidateCount,
       candidateSource,
       indexBackend,
       indexPending,
