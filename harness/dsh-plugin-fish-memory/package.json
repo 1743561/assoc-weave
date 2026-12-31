@@ -2,7 +2,7 @@
   "name": "dsh-plugin-fish-memory",
   "version": "0.1.0",
   "description": "fish-memory provider (owner:desk local implementation) for DSH fishMemory backend testing and real-data collection.",
-  "license": "MIT",
+  "license": "Apache-2.0",
   "type": "module",
   "exports": {
     ".": "./index.mjs",
