@@ -115,6 +115,7 @@ import { createSessionGate, validateDescriptor } from './session-gate.mjs';
 import { createSharedPolicy } from '../services/shared-policy.mjs';
 import { createMaintenanceScheduler } from './maintenance-scheduler.mjs';
 import { createTelemetryCollector } from '../telemetry/collector.mjs';
+import { createNamespacedProvider } from './namespace-router.mjs';
 
 export const PROVIDER_ID = 'fish-memory-m1';
 export const BACKEND_ID = PROVIDER_ID;
@@ -195,6 +196,10 @@ function assertRepositoryShape(repository) {
  * }} [options]
  */
 export function createFishMemoryProvider(options = {}) {
+  return createNamespacedProvider(options, createSingleNamespaceProvider);
+}
+
+function createSingleNamespaceProvider(options = {}) {
   const opts = options ?? {};
   const sharedPolicy = resolveProviderSharedPolicy(opts);
   const recallTimeoutMs = Number.isFinite(opts.recallTimeoutMs) && opts.recallTimeoutMs > 0
@@ -579,8 +584,8 @@ export function createFishMemoryProvider(options = {}) {
       policyVersion: opts.policyVersion,
       telemetry,
       authorize: (request) => gate.authorize(request?.sessionId, request?.context),
-      // M1-07 owner isolation: the same provider/repository can serve two
-      // ownerIds; cards are scoped to descriptor.ownerId.
+      // Owner isolation: this core is scoped to a single consumer namespace;
+      // cards additionally remain scoped to descriptor.ownerId.
       ...(typeof descriptor.ownerId === 'string' && descriptor.ownerId.length > 0
         ? { ownerId: descriptor.ownerId }
         : {}),

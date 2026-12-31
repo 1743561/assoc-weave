@@ -5,7 +5,7 @@ DSH fish 记忆系统：本地优先的陪伴记忆实现。
 ## 当前状态（2026-12-31）
 
 - 任务：45 条 = **39 [x] / 6 [~] / 0 [ ]**（任务表 v1.1）。
-- 测试：`npm test` → **830 / 830 pass**（Node v24.22.2）。
+- 测试：`npm test` → **837 / 837 pass**（Node v24.24.0（独立环境验证））。
 - 2026-12-31 已修 FM-01…FM-11，见 `design/fm-*-fix-report.md`；[内部审查问题清单](docs/reviews/internal-review-fm-01-11.md)。
 - 仍为 `[~]`：M2-05、M2-06、X-02、X-06、X-07、X-08；真实灰度、真人回访／盲评／问卷等仍待完成。
 - 当前是 `owner:desk` 的本地／隔离实现，**不是 production ready**。
@@ -27,7 +27,7 @@ npm test
 | 路径 | 说明 |
 |---|---|
 | `src/` | 记忆核心规则、provider／handle、服务、存储、插件桥与 UI |
-| `test/` | `node:test` 测试（830 项） |
+| `test/` | `node:test` 测试（837 项） |
 | `migrations/` | SQLite schema 与清理迁移 |
 | `scripts/` | 探针、构建、采样与本地设置 UI 脚本 |
 | `fixtures/` | 契约向量、provider 夹具，以及 `fixtures/evidence/` 下的脱敏隔离证据夹具 |
@@ -42,6 +42,15 @@ npm test
 - [设计 v1.0](docs/design/fish-memory-design-v1.0.md) — 规则与语义
 - [架构 v1.0](docs/design/fish-memory-architecture-v1.0.md) — 数据与模块架构
 - [全部 12 份设计／架构文档](docs/design/README.md)
+
+## 多 Fish 兼容与工作区隔离（独立审查修复）
+
+- 按可信 Fish descriptor 的 `id + ownerId` 分配独立 SQLite 记忆库、索引、备份和迁移服务。多个 Fish 或主人不共享记忆正文。
+- 外部工作区的会话、磁盘和文件不作为记忆来源；Fish 自己授权的 `owner:desk` 会话内的工作属性不因 `work` 标记被拒绝。
+- 非空的旧版无归属数据库需要核实原 Fish 身份并明确配置 `legacyIdentity` 才可接入，避免新 Fish 误继承旧记忆。
+- 不同 Fish 根目录的自动注入由各自的可信隐私判定控制；支持 `fishRoots` 或 `hostPolicyForConsumer`。
+
+详见 [多 Fish 与工作区隔离修复记录](docs/reviews/audit-fish-namespace-2026-12-31.md)。
 
 ## 隐私与边界
 

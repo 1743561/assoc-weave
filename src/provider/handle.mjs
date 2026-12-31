@@ -717,6 +717,22 @@ export function createHandle(deps) {
     return callbacks;
   }
 
+  // Host-side audience checks can await after projection returns. The
+  // projection object itself is an unforgeable in-process receipt for the
+  // exact session/epoch; validate it again immediately before injection.
+  const projectionReceipts = new WeakMap();
+  function rememberProjection(outcome, sessionId, context, epoch) {
+    if (outcome?.ok === true) projectionReceipts.set(outcome, { sessionId, context, epoch });
+    return outcome;
+  }
+  function validateProjection(outcome) {
+    const proof = outcome && typeof outcome === 'object' ? projectionReceipts.get(outcome) : null;
+    if (!proof) return false;
+    if (!stillAuthorized({ sessionId: proof.sessionId, context: proof.context }, proof.epoch).allowed) return false;
+    const current = projectionRuntime.getTurn(proof.sessionId);
+    return (current?.turnId ?? null) === (outcome.turnId ?? null);
+  }
+
   function projectForStep(payload = {}) {
     if (!isPlainObject(payload)) return projectionDenied('invalid-args');
     if (state.disposed) return projectionDenied('disposed');
@@ -792,7 +808,7 @@ export function createHandle(deps) {
             const post = stillAuthorized({ sessionId, context: context ?? undefined }, epochAtStart);
             if (!post.allowed) return projectionDenied(post.reason);
             noteProjectionSideEffects(sideEffectBefore, sessionId, value?.turnId ?? authoritativeTurnId);
-            return noteProjectedTurn(sessionId, value, callbacks);
+            return rememberProjection(noteProjectedTurn(sessionId, value, callbacks), sessionId, context, epochAtStart);
           },
           (error) => {
             noteError(state, 'projectForStep', error);
@@ -803,7 +819,7 @@ export function createHandle(deps) {
       const post = stillAuthorized({ sessionId, context: context ?? undefined }, epochAtStart);
       if (!post.allowed) return projectionDenied(post.reason);
       noteProjectionSideEffects(sideEffectBefore, sessionId, out?.turnId ?? authoritativeTurnId);
-      return noteProjectedTurn(sessionId, out, callbacks);
+      return rememberProjection(noteProjectedTurn(sessionId, out, callbacks), sessionId, context, epochAtStart);
     } catch (error) {
       noteError(state, 'projectForStep', error);
       return projectionUnavailable('projection failed');
@@ -2899,6 +2915,29 @@ export function createHandle(deps) {
     if (!eventLedgerService) {
       throw retryableLedgerError('ingest event ledger is not configured; refusing to accept messages silently');
     }
+    // Fish 1.3.5 sends normalized human messages after its own provenance
+    // checks, so the original source may be absent. If the adapter does
+    // supply per-message context or original source, fail closed on a
+    // conflicting channel/non-human origin rather than accepting a mixed
+    // workspace batch under the outer owner:desk context.
+    if (Array.isArray(args.messages)) {
+      for (const message of args.messages) {
+        if (message?.role !== 'user') continue;
+        const rowContext = message.context;
+        if (rowContext && (rowContext.channelId !== undefined && rowContext.channelId !== OWNER_DESK_CHANNEL
+            || rowContext.sessionId !== undefined && rowContext.sessionId !== args.sessionId)) {
+          ledgerGateDenied('ingest', { reason: 'message-context-not-fish-desk' });
+        }
+        if (message.source !== undefined && message.source !== null) {
+          let accepted = false;
+          try {
+            accepted = message.source.kind === 'user'
+              && descriptor.acceptHuman(message, args.sessionId) === true;
+          } catch { /* no trusted origin */ }
+          if (!accepted) ledgerGateDenied('ingest', { reason: 'message-origin-not-fish-human' });
+        }
+      }
+    }
     let out;
     try {
       out = eventLedgerService.acceptIngest(args, eventLedgerScopeOf(args));
@@ -3299,6 +3338,7 @@ export function createHandle(deps) {
       // handle closure; gated; no persistence, no touch).
       projectForStep,
       projectionForStep: projectForStep,
+      validateProjection,
       // M1-06 owner control plane. Same Session Gate (every method re-checks
       // gate.authorize); not part of fish's 11-method contract.
       // Re-wrap the one debug-only no-arg read from the control service so

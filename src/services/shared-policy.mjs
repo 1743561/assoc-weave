@@ -199,7 +199,8 @@ export function createSharedPolicy(options = {}) {
     const started = startRead.value;
     stats.readerCalls += 1;
 
-    const readerInput = { sessionId, channelId, ownerId };
+    const readerInput = { sessionId, channelId, ownerId,
+      ...(typeof request.descriptorId === 'string' ? { descriptorId: request.descriptorId } : {}) };
     let raw;
     try {
       raw = readerIsFunction ? reader(readerInput) : reader.read(readerInput);

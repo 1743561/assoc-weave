@@ -78,9 +78,9 @@ export function createFishHostPolicy(options = {}) {
     if (typeof opts.readEvents === 'function') {
       try {
         const value = opts.readEvents();
-        return Array.isArray(value) ? value : [];
+        return Array.isArray(value) && value.every(isPlainObject) ? value : null;
       } catch {
-        return [];
+        return null;
       }
     }
     try {
@@ -94,15 +94,18 @@ export function createFishHostPolicy(options = {}) {
         if (trimmed.length === 0) continue;
         try {
           const parsed = JSON.parse(trimmed);
-          if (isPlainObject(parsed)) events.push(parsed);
+          if (!isPlainObject(parsed)) return null;
+          events.push(parsed);
         } catch {
-          // skip an unreadable line: fish's own reader does the same
+          // A truncated or unreadable event could be the shared-session latch.
+          // An unknown privacy state is NOT the same as an empty ledger.
+          return null;
         }
       }
       eventsCache = { key, events };
       return events;
     } catch {
-      return [];
+      return null;
     }
   }
 
@@ -140,14 +143,29 @@ export function createFishHostPolicy(options = {}) {
      * Reuse fish's own per-turn audience verdict. Any missing module/config
      * or throw returns ownerOnly:false; the host bridge then skips injection.
      */
-    async audienceVerdict(payload) {
+    async audienceVerdict(payload, info = {}) {
       const shared = await loadShared();
       const config = readConfig();
       if (shared === null || config === null) return { ownerOnly: false, room: '' };
       try {
+        const events = readEvents();
+        if (events === null) return { ownerOnly: false, room: '' };
+        // A default adapter may only read the Fish root it actually belongs
+        // to. Never apply A's private audience verdict to a different Fish.
+        if (info.consumer) {
+          const seed = events.find((event) => event.type === 'seed');
+          const { id, ownerId } = info.consumer;
+          const expectedId = opts.consumerId ?? (seed?.id ? `dsh-fish:${seed.id}` : null);
+          if (!seed?.id || seed.id !== ownerId || expectedId !== id) {
+            return { ownerOnly: false, room: '' };
+          }
+          if (opts.ownerId !== undefined && opts.ownerId !== ownerId) {
+            return { ownerOnly: false, room: '' };
+          }
+        }
         const verdict = shared.audienceVerdict(ctx, payload, 'her_recall', {
           config,
-          events: readEvents(),
+          events,
           root,
         });
         if (!verdict || typeof verdict !== 'object') return { ownerOnly: false, room: '' };
