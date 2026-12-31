@@ -1,16 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { createFakeFishMemoryService } from '../src/contract/fake-fish-memory-service.mjs';
-import { loadFishMemoryContract } from '../src/contract/fish-contract-loader.mjs';
+import { createFakeAssociativeMemoryService } from '../src/contract/fake-associative-memory-service.mjs';
+import { loadAssociativeMemoryContract } from '../src/contract/fish-contract-loader.mjs';
 import {
-  createFishMemoryProvider,
+  createAssociativeMemoryProvider,
   PROVIDER_ID,
-} from '../src/provider/fish-memory-provider.mjs';
+} from '../src/provider/associative-memory-provider.mjs';
 import { openDb } from '../src/storage/sqlite.mjs';
 import { Repository } from '../src/storage/repository.mjs';
 
-const loaded = await loadFishMemoryContract();
+const loaded = await loadAssociativeMemoryContract();
 const allowMissingContract = process.env.M0_ALLOW_MISSING_CONTRACT === '1';
 const contractTest = (name, fn) => {
   if (loaded) return test(name, fn);
@@ -42,13 +42,13 @@ async function createWiredHarness(t) {
   const repo = new Repository(db, { now: () => NOW });
   t.after(() => repo.close());
   let seq = 0;
-  const provider = createFishMemoryProvider({
+  const provider = createAssociativeMemoryProvider({
     repository: repo,
     now: () => NOW,
     newId: (prefix) => `${prefix}_w${++seq}`,
     // No recallPort: the M1-05 recall-service.mjs is discovered lazily.
   });
-  const service = await createFakeFishMemoryService({ loaded, ownerId: 'wiring-owner', sessions: SESSIONS });
+  const service = await createFakeAssociativeMemoryService({ loaded, ownerId: 'wiring-owner', sessions: SESSIONS });
   const unregister = service.registerProvider(provider);
   t.after(() => unregister());
   const handle = service.connect(PROVIDER_ID);
@@ -106,7 +106,7 @@ contractTest('provider wiring: lazy-discovers the M1-05 recall-service and retur
   assert.equal(typeof hit.matchedWhy, 'string');
   assert.ok(result.files.some((file) => file.id === recordId));
   const file = result.files.find((entry) => entry.id === recordId);
-  assert.equal(file.provider, 'fish-memory-provider');
+  assert.equal(file.provider, 'associative-memory-provider');
   assert.equal(typeof file.content, 'string');
   assert.ok(file.content.length > 0);
   assert.equal(result.mode, 'mixed');

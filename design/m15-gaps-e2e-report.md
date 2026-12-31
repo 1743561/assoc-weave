@@ -3,7 +3,7 @@
 - 日期：2026-12-27
 - Builder：m15-gaps-e2e-builder
 - 范围：只新增 `test/m15-exit.e2e.test.mjs`、`scripts/m15-exit-harness.mjs`、本报告；未改任何 `src`、既有 test、`package.json`、migrations。
-- 边界：真 file-SQLite `Repository` + 真 `createFishMemoryProvider`/`handle`，descriptor 是按 contract shape 的本地 fake（与 provider 测试同款）。每个 case 用 `os.tmpdir()` 下独立 mkdtemp 库，结束即清理；不碰真实 DSH/fish profile、events.jsonl、memsys。
+- 边界：真 file-SQLite `Repository` + 真 `createAssociativeMemoryProvider`/`handle`，descriptor 是按 contract shape 的本地 fake（与 provider 测试同款）。每个 case 用 `os.tmpdir()` 下独立 mkdtemp 库，结束即清理；不碰真实 DSH/fish profile、events.jsonl、memsys。
 
 ## 1. 运行结果
 
@@ -20,7 +20,7 @@
 
 ### #1 `test/m15-exit.e2e.test.mjs:207` — write→web evidence→recall/projection→decay→touch→encounter→DNM→restart
 
-1. `open_question`：真 Repository 里 0 record → 1 question；group context 的 `recall` 被 `NOT_OWNER` 拒绝；默认 shared 是 `owner-desk-only-fallback` / `sharedKnown:false` / `sharedAccessEnabled:false`，manifest 只有 `fishcurio_touch`。
+1. `open_question`：真 Repository 里 0 record → 1 question；group context 的 `recall` 被 `NOT_OWNER` 拒绝；默认 shared 是 `owner-desk-only-fallback` / `sharedKnown:false` / `sharedAccessEnabled:false`，manifest 只有 `assocmem_touch`。
 2. `begin_inquiry`（manual）→ question=`in_check`、interest=`probing`；**2 search / 3 fetch 预算**：第 3 次 search、第 4 次 fetch 均 `BUDGET`，transport 恰被调 5 次且 kind 顺序为 `web_search×2 + web_fetch×3`；search 结果不自动成 Evidence。
 3. `record_evidence`：quote/URL/accessedAt 后 `accepted:true`；`snapshot_verified` 只来自本次 fetch 写入的 `snapshotHash/snapshotRef`（行内值逐项等于 fetch step）；credibility/state/inquiryId 等逐项断言。
 4. `appraise_and_commit`：record provisional、confidence 0.5、`evidenceIds=[evidenceId]`、`fromQuestionId`、touch=0、lastTouchedAt=T0；同 opKey 回放 `replayed:true`，record/appraisal 数不增；真 index catch-up 后 `index.search` 命中。
@@ -34,7 +34,7 @@
 
 ### #2 `test/m15-exit.e2e.test.mjs:1113` — conflict→resolve(superseded)→supersede→expiry→restore→restart
 
-- 通过 `handle.write` 造 A/B/C/D/E（A-B 都有真 `fm_record_evidence` link）。
+- 通过 `handle.write` 造 A/B/C/D/E（A-B 都有真 `am_record_evidence` link）。
 - B 的 appraise 带 `conflictsWith:[A]`：Contradiction(open)、recordIds=[B,A]、双方 disputed、evidenceIds 为双边并集、两条证据各自仍 active、原 gist 未被覆盖；`findRecords` 仍 2。
 - 用 **`handle.internal.contradiction.resolve`**（gated provider wrapper）`superseded` → A superseded+supersededBy=B，B provisional+supersedes=A；evidence link 原样；同 opKey replay。
 - `handle.internal.contradiction.supersede` B→C → A→B、B→C 双向链保持、B.supersedes=A、C.supersedes=B，证据仍逐条保留。
@@ -93,9 +93,9 @@
 ## 6. 复现
 
 ```powershell
-cd D:\Documents\deepseek-harness\default-workspace\fish-memory-m0-sandbox
+cd D:\Documents\deepseek-harness\default-workspace\associative-memory
 node --test --test-concurrency=1 --test-isolation=none --test-reporter=spec test/m15-exit.e2e.test.mjs
 npm test
 ```
 
-（临时库位于 `%TEMP%\fish-memory-m15-exit-*`，每个 test 的 `t.after` 调 `removeM15ExitTempDir` 清掉；失败中断时只留该前缀临时目录，不触真实数据。）
+（临时库位于 `%TEMP%\associative-memory-m15-exit-*`，每个 test 的 `t.after` 调 `removeM15ExitTempDir` 清掉；失败中断时只留该前缀临时目录，不触真实数据。）

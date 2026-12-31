@@ -14,7 +14,7 @@ import {
   validEvidenceUrl,
 } from '../src/services/inquiry-service.mjs';
 import { createWriteService } from '../src/services/write-service.mjs';
-import { createFishMemoryProvider } from '../src/provider/fish-memory-provider.mjs';
+import { createAssociativeMemoryProvider } from '../src/provider/associative-memory-provider.mjs';
 import { openDb } from '../src/storage/sqlite.mjs';
 import { Repository } from '../src/storage/repository.mjs';
 
@@ -825,7 +825,7 @@ test('provider handle: gated begin_inquiry/record_evidence/curiosity_search reac
   const clock = { now: T0 };
   const repo = new Repository(db, { now: () => clock.now });
   t.after(() => repo.close());
-  const provider = createFishMemoryProvider({
+  const provider = createAssociativeMemoryProvider({
     repository: repo,
     now: () => clock.now,
     searchTransport: transport,
@@ -839,7 +839,7 @@ test('provider handle: gated begin_inquiry/record_evidence/curiosity_search reac
   const context = { channelId: OWNER_DESK };
   const scope = { sessionId: SESSION, context };
 
-  assert.deepEqual(provider.manifest.tools, ['fishcurio_touch']);
+  assert.deepEqual(provider.manifest.tools, ['assocmem_touch']);
   assert.equal(handle.internal.begin_inquiry, handle.internal.beginInquiry);
   assert.equal(handle.internal.record_evidence, handle.internal.recordEvidence);
   assert.equal(handle.internal.curiosity_search, handle.internal.curiositySearch);
@@ -966,7 +966,7 @@ test('review regression: forged snapshot_verified via handle (0 fetch, allowActi
   const db = openDb(':memory:');
   const repo = new Repository(db, { now: () => T0 });
   t.after(() => repo.close());
-  const provider = createFishMemoryProvider({
+  const provider = createAssociativeMemoryProvider({
     repository: repo,
     now: () => T0,
     allowActive: true,
@@ -1049,7 +1049,7 @@ test('review regression: handle search passes authoritative sessionId/ownerId/in
   const db = openDb(':memory:');
   const repo = new Repository(db, { now: () => T0 });
   t.after(() => repo.close());
-  const provider = createFishMemoryProvider({
+  const provider = createAssociativeMemoryProvider({
     repository: repo,
     now: () => T0,
     searchTransport: (args) => { calls.push(structuredClone(args)); return { ok: true, items: [] }; },

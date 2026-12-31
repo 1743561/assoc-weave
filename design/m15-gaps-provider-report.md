@@ -1,7 +1,7 @@
 # M15 gate 缺口补齐 — provider 侧 G1 自动维护 + G3 接线（2026-12-27）
 
 - 执行：m15-gaps-provider-builder
-- 范围：`src/provider/{maintenance-scheduler,handle,fish-memory-provider}.mjs` 的接线，加一份新的
+- 范围：`src/provider/{maintenance-scheduler,handle,associative-memory-provider}.mjs` 的接线，加一份新的
   provider 集成测试。**没有改 consolidate / evidence-lifecycle / contradiction / inquiry / touch
   service 本体**，没有改 schema、迁移或 `package.json`。
 - 对应 gate：[`m15-gate-report.md`](m15-gate-report.md) 的 G1 与 G3（M15-01-08、M15-02-08、
@@ -9,14 +9,14 @@
   M1.5 全链 e2e 由其它 lane 交，见其报告。
 - 验证（round-8 修复后本机，含其它 lane 的并行新增）：**`npm test` → tests 614 / pass 614 /
   fail 0 / skipped 0**；本 lane 新文件 `test/m15-gaps-provider-wiring.test.mjs` **14/14**。全部
-  `openDb(':memory:')` 真 Repository + 真 `createFishMemoryProvider` / `createHandle`，无 fake
+  `openDb(':memory:')` 真 Repository + 真 `createAssociativeMemoryProvider` / `createHandle`，无 fake
   repository、无定时器。
 
 ## 0. 结论
 
 | gate 缺口 | 本轮交付 | 状态 |
 |---|---|---|
-| G1 M15-01-08 自动 lazy/低峰 sweep | `maintenance-scheduler.mjs` + `recall` / `write` 自动入口 + `provider.runMaintenance` 组合入口 + fm_meta 水位 + 测试 | **关闭（本地层）** |
+| G1 M15-01-08 自动 lazy/低峰 sweep | `maintenance-scheduler.mjs` + `recall` / `write` 自动入口 + `provider.runMaintenance` 组合入口 + am_meta 水位 + 测试 | **关闭（本地层）** |
 | G1 M15-06-07 Encounter TTL 自动扫 | 同一自动轮：`sweepExpired` | **关闭（本地层）** |
 | G1/G3 M15-10-07 `expireDue` 接线 + handle 冲突 e2e | provider 建 `contradictionService`；`handle.internal.contradiction.*`（gated）；自动轮调用 `expireDue`；handle `conflictsWith` → `resolve` e2e 测试 | **关闭（本地层）** |
 | G3 M15-02-08 turn context 自动写入 | `write()` 的 begin_inquiry / record_evidence 成功后自动 `projectionRuntime.addTurnContext` | **关闭（本地层）** |
@@ -34,7 +34,7 @@ sqlite-vec、evidence retract（其它 lane）、anchor reviewAt 复核队列、
 `createMaintenanceScheduler({store, now, lazyIntervalMs?, lowPeakHoursUtc?})` →
 `{plan(now?), mark(plan), __debug()}`。它**只做 due/水位计算，不做鉴权**（handle 做）：
 
-- `fm_meta` 两个字符串键：
+- `am_meta` 两个字符串键：
   - `maintenance.lazy_at`（ISO）：上次被接受的 lazy/sweep 轮时刻；
   - `maintenance.sweep_day`（UTC `YYYY-MM-DD`）：上次被接受的低峰 sweep 日。
 - `lazy` due = 没有 `lazy_at` 或 `now - lazy_at >= 1h`（默认 `DEFAULT_LAZY_INTERVAL_MS`，
@@ -58,7 +58,7 @@ sqlite-vec、evidence retract（其它 lane）、anchor reviewAt 复核队列、
 
 > 为什么不是 `projectForStep`：M15-02 的「50 次只读」验收要求 50 次真实
 > `projectForStep` 后 records / `lastTouchedAt` / `touchCount` / `curiosityState` /
-> fm_meta 全等；把会改 `curiosityState` 与 fm_meta 的 decay 挂进注入读路径会直接破坏该
+> am_meta 全等；把会改 `curiosityState` 与 am_meta 的 decay 挂进注入读路径会直接破坏该
 > 硬验收。本轮把 lazy 轮放在「下一轮真实记忆 round」= recall/write（同样满足
 > gate C1 的 “normal owner:desk 路径后自动 decay/sweep”），`projectForStep` 保持纯注入
 > 读。round-8 起口径见 §8：50 次 **projectForStep 注入**仍全等；`recall` 是 lazy 维护轮
@@ -229,7 +229,7 @@ Repository，注入可变 `clock.now` 与 descriptor；无 date.now / 无文件 
     `lazy_at` 用 provider 时钟。另 `bug-hunt-m15-round8.test.mjs` R8-1 改为断言 future
     now 不污染水位（扫描仍用 caller now）。
 13. **B3 冷启动**：冷启动首 recall（无预热水位）按维护例外可时间派生 decay、写
-    `lazy_at`；`lastTouchedAt/touchCount/touchKinds/fm_touch` 不变。随后同小时 50 次
+    `lazy_at`；`lastTouchedAt/touchCount/touchKinds/am_touch` 不变。随后同小时 50 次
     recall 全等；50 次 `projectForStep` 注入全等。
 14. **G4 evidence-lifecycle gated 入口**：真 provider 走 begin→fetch(snapshot)→
     record_evidence→appraise 到 active；`handle.internal.evidence.retract`（actor user→owner）
@@ -254,7 +254,7 @@ Repository，注入可变 `clock.now` 与 descriptor；无 date.now / 无文件 
   `internal.contradiction` 新别名；`__debug().maintenance`。round-8：replay 不执行
   afterInquirySuccess；runMaintenanceBatch force / provider-now 水位 / 回拨 due / opKey
   子 key；`handle.internal.evidence.{retract,markStale,restore}`（evidenceLifecycleCall）。
-- `src/provider/fish-memory-provider.mjs`：创建/传递 contradictionService、
+- `src/provider/associative-memory-provider.mjs`：创建/传递 contradictionService、
   maintenanceScheduler、evidenceLifecycleService；`runMaintenance` 改为组合 watermark-aware 入口；
   新增 `runContradictionMaintenance`；导出 `contradictionService` /
   `maintenanceScheduler` / `evidenceLifecycleService`；新 provider options。
@@ -279,8 +279,8 @@ round-8 改过 m15-exit e2e 一处 trigger 断言、inquiry-service.test 一处�
 
 - `projectForStep` 仍是纯读：不触发自动维护（见 §1.2 的硬验收理由）；lazy 轮在
   recall/write。**round-8 B3 口径**：50 次「只读」只对注入（projectForStep）字面成立；
-  `recall` 是 lazy 维护轮，冷启动首 recall 可时间派生 `curiosityState` 并写 fm_meta 水位
-  与 decay 审计 —— 但 `lastTouchedAt` / `touchCount` / `touchKinds` / `fm_touch` 永不变。
+  `recall` 是 lazy 维护轮，冷启动首 recall 可时间派生 `curiosityState` 并写 am_meta 水位
+  与 decay 审计 —— 但 `lastTouchedAt` / `touchCount` / `touchKinds` / `am_touch` 永不变。
   旧 50 次 recall 断言是「水位已暖」窗口下成立，不能当冷启动零改动证据。已加冷启动测试
   （§5 #13）并在 README 写明这条例外，待 gate 口径采用。
 - 触发权威是 provider 入口边界：所有 handle begin_inquiry（含 `handle.write`）归一

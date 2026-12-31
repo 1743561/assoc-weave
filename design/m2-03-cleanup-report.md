@@ -1,6 +1,6 @@
 # M2-03 导出／删除清理报告（2026-12-27）
 
-任务：`design/fish-memory-tasks-v1.0.md` M2-03 — `forget` 同事务清 canonical 正文＋FTS；
+任务：`design/associative-memory-tasks-v1.0.md` M2-03 — `forget` 同事务清 canonical 正文＋FTS；
 向量回 canonical 查 tombstone；回执/审计只 id/hash；备份/snapshot 按保留期轮转；导出需
 owner 授权并脱敏；`deletion_residual=0`（可检索现场）；retract 保留版本链但不再作依据。
 
@@ -14,7 +14,7 @@ owner 授权并脱敏；`deletion_residual=0`（可检索现场）；retract 保
   `test/cleanup-wiring.test.mjs`、`migrations/002_cleanup_forget.sql`、本报告。
 - 修改：`src/services/control-service.mjs`（只改 `deleteInner` 删除路径＋两处 import）、
   `src/services/association-service.mjs`（forget 后 canonical guard + `exposesRecord`）、
-  `src/provider/handle.mjs` / `fish-memory-provider.mjs`（`internal.cleanup` 接线）、
+  `src/provider/handle.mjs` / `associative-memory-provider.mjs`（`internal.cleanup` 接线）、
   `test/schema.test.mjs` / `test/indexer.test.mjs`（迁移版本旧断言）、
   `test/isolation.test.mjs`（cleanup 临时文件白名单）。
 
@@ -55,23 +55,23 @@ owner 授权并脱敏；`deletion_residual=0`（可检索现场）；retract 保
 
 ## 可删单元（已定义）
 
-`forget` 的**可删单元 = `fm_record` 的两列可检索正文 `gist` / `her_words` ＋ 该 record 的
+`forget` 的**可删单元 = `am_record` 的两列可检索正文 `gist` / `her_words` ＋ 该 record 的
 FTS5 派生行**。
 
-- 同一 `store.executeOperation(...)` 事务内：`UPDATE fm_record SET state='forgotten',
+- 同一 `store.executeOperation(...)` 事务内：`UPDATE am_record SET state='forgotten',
   gist='', her_words=NULL` → 写 tombstone → 写 hash/id-only audit → `DELETE FROM
   record_index_fts WHERE record_id = ?`。
-- **不 DELETE 行**；`fm_tombstone` 留下 `record_id/action/at/reason_hash`（reason 只存
+- **不 DELETE 行**；`am_tombstone` 留下 `record_id/action/at/reason_hash`（reason 只存
   sha256，不存原文）。
-- **保留**：审计、tombstone、`supersedes` / `superseded_by`（版本链 id）、`fm_touch`、
-  `fm_evidence` / `quote` / `fm_question` / `fm_appraisal` 等来路账本（设计：
+- **保留**：审计、tombstone、`supersedes` / `superseded_by`（版本链 id）、`am_touch`、
+  `am_evidence` / `quote` / `am_question` / `am_appraisal` 等来路账本（设计：
   "审计与证据不能随记录消失"；它们不在 recall/read/search 检索面上；forgotten 的
   `whyRemembered` 也已被 control 拒绝）。
 - **不碰** fish 原始 `events.jsonl`（不属于 provider；设计明确 forget 不删它）。本仓库
   也不读写任何真实 fish 数据。
 - `anchor_source_ref`、`from_question_id`、`proposition_id` 等是来源指针/id，非正文，保留。
   anchor 行的 gist 可以抹（只对 forgotten 放宽 CHECK），anchor 校验约束对非 forgotten 仍生效。
-- 重放/二次 forget：同 opKey 由 `fm_idempotency` 回放（replayed=true）；新 opKey 且已
+- 重放/二次 forget：同 opKey 由 `am_idempotency` 回放（replayed=true）；新 opKey 且已
   forgotten+tombstone → 纯 no-op（changed=false，不再写第二条审计）。**升级兼容**：若旧库
   的 forgotten 行仍有正文/FTS 行，重复 forget 会在事务里补抹；另提供
   `cleanup.scrubLegacyForgotten()` 显式清扫（不加 tombstone/audit，幂等）。
@@ -79,15 +79,15 @@ FTS5 派生行**。
 ## Schema 最小迁移 `002_cleanup_forget.sql`
 
 001 的两个 CHECK 使"真正清空正文"不可能：`gist` 必须非空，`entry='curiosity'` 必须
-非空 `her_words`；SQLite 不能改 CHECK。因此 002 在迁移事务内原地重建 `fm_record`：
+非空 `her_words`；SQLite 不能改 CHECK。因此 002 在迁移事务内原地重建 `am_record`：
 
 - 只把这两条 CHECK 改为 `state='forgotten' OR …` 才放宽；非 forgotten 仍拒绝空正文。
 - 列清单/顺序/类型/默认值、`learned_at` 生成列、自 FK、4 个索引、24 个 FK 全保留；
-  **canonical fm_* 表数仍是 16**（`schema.test` 的原断言原样通过）。
+  **canonical am_* 表数仍是 16**（`schema.test` 的原断言原样通过）。
 - 用 `PRAGMA defer_foreign_keys=ON`（迁移事务内）让有子行的旧表可 DROP，再 rename 新表；
   COMMIT 由 SQLite 复查 FK。已在"001 库有数据（record + tombstone + touch）后升级"的测试里
   验证行保留、foreign_key_check 空、integrity_check ok、RESTRICT 仍生效。
-- `schema_migrations` 从 1 行变 2 行、`schemaVersion` 从 1 变 2；`fm_meta.schema_version`
+- `schema_migrations` 从 1 行变 2 行、`schemaVersion` 从 1 变 2；`am_meta.schema_version`
   **保持 '1'**（设计 schema 标记；`indexer.test` 对此有断言）。这是随之更新的陈旧断言：
   `test/schema.test.mjs` 的首次 apply / 幂等 / reopen 三处、`test/indexer.test.mjs:210`
   的迁移计数（1→2）。
@@ -113,7 +113,7 @@ FTS5 派生行**。
   `missing` / `do-not-mention` 等。未来真向量路径必须先过这道闸。
 - **回执/审计**：现有 `safeResultSummary`（只 id/enum/数字/摘要）与 `auditChange`（只
   before/after sha256＋枚举 note）不存正文。`deletion_residual` 用**删除前抓到的
-  gist/herWords 原文**去扫 `fm_idempotency.result_json`、`fm_audit`、`fm_meta`，还扫
+  gist/herWords 原文**去扫 `am_idempotency.result_json`、`am_audit`、`am_meta`，还扫
   canonical 行、FTS 行（按 id + 正文命中）。测试覆盖：receipt 无 gist/herWords 键、无正文、
   只 64 位 hash / id；reason 只 reasonHash；forget 结果里的 `deletion_residual` 是数字
   0（也进 receipt，是安全摘要）。
@@ -143,7 +143,7 @@ FTS5 派生行**。
 - **边界（设计原文）**：`deletion_residual` 只算"清理完成后可检索的现场"，**不表示备份
   瞬时为 0**。旧备份在保留期内仍含当时正文（测试特意验证：forget 前的 backup 仍有原文，
   轮转后才删）；备份不进入 residual 的 checks，结果里 `note` 明说。
-- 测试证明它不是常数 0：往 audit note / receipt result_json / fm_meta / ghost FTS 行塞回
+- 测试证明它不是常数 0：往 audit note / receipt result_json / am_meta / ghost FTS 行塞回
   正文，checks 对应项变 1、residual>0；清掉后回到 0。
 
 ## 导出（owner 授权＋脱敏）
@@ -154,7 +154,7 @@ FTS5 派生行**。
   （`sessionId` 非空且 `context.channelId ?? channelId === 'owner:desk'`；可注入
   authorize，异步 authorize 判否）。非 owner → `{ok:false, code:'NOT_OWNER', records:[]}`。
 - 只导出非 forgotten / 非 tombstoned、scope 匹配 channel 的记录；`recordIds` 可选收窄。
-  输出 `{ok, format:'fish-memory-export.v1', exportedAt, redacted, counts, records}`。
+  输出 `{ok, format:'associative-memory-export.v1', exportedAt, redacted, counts, records}`。
 - **M15-07 接线**：直接 import 共享 `src/services/dnm.mjs` 的
   `loadDoNotMentionMatcher(store,{nowMs,sessionId,channelId})`；逐条 `dnm.blocksRecord(record)`
   过滤（scope/expiresAt/revoked 全在共享 matcher 里）。DNM 读取抛错时 **fail closed**：
@@ -169,12 +169,12 @@ FTS5 派生行**。
 
 ## 备份／snapshot 轮转
 
-- `rotateBackupFiles({directory, prefix='fish-memory-backup-', keep=5, maxAgeDays=30, now,
+- `rotateBackupFiles({directory, prefix='associative-memory-backup-', keep=5, maxAgeDays=30, now,
   dryRun})`（也导出）：只处理该目录下前缀匹配的 regular file（按 mtime 新→旧）；保留
   同时满足"最前 keep 份"且"未超 maxAgeDays"的文件，其余 unlink；不碰任何非前缀文件。
   `dryRun:true` 只报告。无效参数/目录返回 `{ok:false, code:'INVALID'}`。
 - `createCleanupService(...).createBackup(req)`：owner gate；`VACUUM INTO` 生成一致的
-  SQLite 快照到 `fish-memory-backup-<UTC compact>.sqlite`（重名加序号），回
+  SQLite 快照到 `associative-memory-backup-<UTC compact>.sqlite`（重名加序号），回
   `{file,name,bytes,sha256 (64 hex),at}`；成功后默认按 keep/maxAgeDays 轮转（`rotate:false`
   可关）。`rotateBackups` 也 owner gate。`listBackups` 只列名字/大小/mtime（无正文）。
 - 测试在 os.tmpdir() 临时目录：keep+maxAgeDays 轮转、前缀隔离、dryRun；VACUUM 备份能打开

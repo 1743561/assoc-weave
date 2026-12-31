@@ -17,7 +17,7 @@ const LATER = '2026-12-27T01:00:00.000Z';
 const TTL = '2026-12-28T00:00:00.000Z';
 
 function tempRepo(t, options) {
-  const dir = mkdtempSync(path.join(os.tmpdir(), 'fish-memory-m1-02-'));
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'associative-memory-m1-02-'));
   const file = path.join(dir, 'memory.sqlite');
   const state = { dir, file, repo: new Repository(file, options) };
   t.after(() => {
@@ -303,7 +303,7 @@ test('M1-02: touch op_key is unique; encounter, contradiction, edge, audit, meta
   assert.equal(touch.recordId, 'r1');
   assert.throws(
     () => addTouch(repo, 't2', { opKey: 'op-shared' }),
-    /UNIQUE constraint failed: fm_touch\.op_key/,
+    /UNIQUE constraint failed: am_touch\.op_key/,
   );
   assert.equal(repo.getTouch('t2'), null);
   assert.equal(repo.getTouchByOpKey('op-shared').id, 't1');
@@ -532,7 +532,7 @@ test('M1-02: same opKey with a different payload or method throws STALE (cause O
   assert.deepEqual(replay.result, first.result);
 });
 
-test('M1-02: fm_idempotency.result_json stores only safe receipts, never herWords/gist/quote body text', (t) => {
+test('M1-02: am_idempotency.result_json stores only safe receipts, never herWords/gist/quote body text', (t) => {
   const state = tempRepo(t);
   const { repo, file } = state;
   const secret = '只该留在 canonical 的私密原话-secret';
@@ -584,12 +584,12 @@ test('M1-02: fm_idempotency.result_json stores only safe receipts, never herWord
   const raw = openDb(file);
   let rawText;
   try {
-    const row = raw.prepare('SELECT result_json AS resultJson FROM fm_idempotency WHERE op_key = ?')
+    const row = raw.prepare('SELECT result_json AS resultJson FROM am_idempotency WHERE op_key = ?')
       .get('op-safe-receipt');
     assert.ok(row && typeof row.resultJson === 'string');
     rawText = row.resultJson;
     assert.deepEqual(JSON.parse(rawText), first.result);
-    assert.equal(raw.prepare('SELECT COUNT(*) AS n FROM fm_idempotency WHERE result_json IS NULL').get().n, 0);
+    assert.equal(raw.prepare('SELECT COUNT(*) AS n FROM am_idempotency WHERE result_json IS NULL').get().n, 0);
   } finally {
     closeDb(raw);
   }
@@ -635,7 +635,7 @@ test('M1-02: fm_idempotency.result_json stores only safe receipts, never herWord
   assert.deepEqual(custom.result, { ok: true, recordId: 'r2', method: 'record.create' });
   const customRaw = openDb(file);
   try {
-    const text = customRaw.prepare('SELECT result_json AS resultJson FROM fm_idempotency WHERE op_key = ?')
+    const text = customRaw.prepare('SELECT result_json AS resultJson FROM am_idempotency WHERE op_key = ?')
       .get('op-custom-receipt').resultJson;
     assert.equal(text.includes('custom gist-secret'), false);
     assert.equal(text.includes('custom herWords-secret'), false);
@@ -679,7 +679,7 @@ test('M1-02: a committed NULL placeholder is retried and filled, never a permane
   const seed = openDb(file);
   try {
     seed.prepare(
-      `INSERT INTO fm_idempotency (op_key, method, payload_hash, result_json, created_at)
+      `INSERT INTO am_idempotency (op_key, method, payload_hash, result_json, created_at)
        VALUES (?, ?, ?, NULL, ?)`,
     ).run(opKey, method, payloadHash, TS);
   } finally {
@@ -713,7 +713,7 @@ test('M1-02: a committed NULL placeholder is retried and filled, never a permane
   const seed2 = openDb(file);
   try {
     seed2.prepare(
-      `INSERT INTO fm_idempotency (op_key, method, payload_hash, result_json, created_at)
+      `INSERT INTO am_idempotency (op_key, method, payload_hash, result_json, created_at)
        VALUES (?, ?, ?, NULL, ?)`,
     ).run(conflictKey, method, payloadHash, TS);
   } finally {
@@ -763,8 +763,8 @@ test('M1-02: a failing callback rolls back writes and the placeholder; the same 
   assert.equal(repo.getIdempotency('op-retry'), null);
   const raw = openDb(state.file);
   try {
-    assert.equal(raw.prepare('SELECT COUNT(*) AS n FROM fm_idempotency WHERE op_key = ?').get('op-retry').n, 0);
-    assert.equal(raw.prepare('SELECT COUNT(*) AS n FROM fm_idempotency WHERE result_json IS NULL').get().n, 0);
+    assert.equal(raw.prepare('SELECT COUNT(*) AS n FROM am_idempotency WHERE op_key = ?').get('op-retry').n, 0);
+    assert.equal(raw.prepare('SELECT COUNT(*) AS n FROM am_idempotency WHERE result_json IS NULL').get().n, 0);
   } finally {
     closeDb(raw);
   }
@@ -812,7 +812,7 @@ test('M1-02: a failing callback rolls back writes and the placeholder; the same 
 });
 
 test('M1-02: write primitives use BEGIN IMMEDIATE when called on an existing DatabaseSync', (t) => {
-  const dir = mkdtempSync(path.join(os.tmpdir(), 'fish-memory-m1-02-'));
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'associative-memory-m1-02-'));
   const file = path.join(dir, 'memory.sqlite');
   const db = openDb(file);
   const repo = new Repository(db);
@@ -1001,8 +1001,8 @@ test('M1-02: an abrupt exit inside an operation rolls back placeholder and write
     assert.equal(reopened.getIdempotency(opKey), null);
     const raw = openDb(state.file);
     try {
-      assert.equal(raw.prepare('SELECT COUNT(*) AS n FROM fm_idempotency WHERE op_key = ?').get(opKey).n, 0);
-      assert.equal(raw.prepare('SELECT COUNT(*) AS n FROM fm_idempotency WHERE result_json IS NULL').get().n, 0);
+      assert.equal(raw.prepare('SELECT COUNT(*) AS n FROM am_idempotency WHERE op_key = ?').get(opKey).n, 0);
+      assert.equal(raw.prepare('SELECT COUNT(*) AS n FROM am_idempotency WHERE result_json IS NULL').get().n, 0);
     } finally {
       closeDb(raw);
     }
@@ -1114,9 +1114,9 @@ test('M1-02: two independent connections racing the same opKey commit exactly on
 
   const raw = openDb(state.file);
   try {
-    assert.equal(raw.prepare('SELECT COUNT(*) AS n FROM fm_encounter').get().n, 1);
-    assert.equal(raw.prepare('SELECT COUNT(*) AS n FROM fm_idempotency WHERE op_key = ?').get(opKey).n, 1);
-    assert.equal(raw.prepare('SELECT COUNT(*) AS n FROM fm_encounter WHERE id = ?').get(outcomes[0].result.encounterId).n, 1);
+    assert.equal(raw.prepare('SELECT COUNT(*) AS n FROM am_encounter').get().n, 1);
+    assert.equal(raw.prepare('SELECT COUNT(*) AS n FROM am_idempotency WHERE op_key = ?').get(opKey).n, 1);
+    assert.equal(raw.prepare('SELECT COUNT(*) AS n FROM am_encounter WHERE id = ?').get(outcomes[0].result.encounterId).n, 1);
   } finally {
     closeDb(raw);
   }

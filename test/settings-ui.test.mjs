@@ -7,9 +7,9 @@ import {
   assertHostBindAllowed,
   createSettingsUiServer,
 } from '../src/ui/settings-server.mjs';
-import { loadFishMemoryContract } from '../src/contract/fish-contract-loader.mjs';
+import { loadAssociativeMemoryContract } from '../src/contract/fish-contract-loader.mjs';
 
-const loaded = await loadFishMemoryContract();
+const loaded = await loadAssociativeMemoryContract();
 const allowMissingContract = process.env.M0_ALLOW_MISSING_CONTRACT === '1';
 const contractTest = (name, fn) => {
   if (loaded) return test(name, fn);
@@ -97,7 +97,7 @@ contractTest('M2-04 UI: local page/API require the owner token and expose the se
   const viaHeader = await view(ui);
   assert.equal(viaHeader.status, 200);
   assert.equal(viaHeader.json.ok, true);
-  assert.equal(viaHeader.json.schema, 'fish-memory-settings-view.v1');
+  assert.equal(viaHeader.json.schema, 'associative-memory-settings-view.v1');
   assert.equal(viaHeader.json.connection.connected, true);
   assert.equal(viaHeader.json.connection.channel, 'owner:desk');
   assert.equal(viaHeader.json.connection.sessionId, 'settings-ui-desk-1');

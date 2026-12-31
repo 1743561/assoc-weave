@@ -1,4 +1,4 @@
-# fish-memory 独立 bug hunt · round 2
+# associative-memory 独立 bug hunt · round 2
 
 日期：2026-12-27；角色：第二轮独立 bug 查找者（非 builder，只读 source，只新增报告/复现测试）。
 范围（只新代码）：`src/storage/repository.mjs`、`src/services/write-service.mjs`、`src/services/confidence.mjs` 及其新增测试；
@@ -25,7 +25,7 @@ SQLite，不写盘）。单跑：`node --test --test-concurrency=1 --test-isolat
 
 ## 1. Findings
 
-### R2-F1【高】`fm_idempotency.result_json` 存下完整业务正文，违背“只存 id / 摘要不存正文”
+### R2-F1【高】`am_idempotency.result_json` 存下完整业务正文，违背“只存 id / 摘要不存正文”
 - 位置：`src/storage/repository.mjs:600-610` 把 `fn` 的整个结果 `JSON.stringify` 后写入 `result_json`，
   `:587` replay 原样 `JSON.parse`；`getIdempotency()`（`:614-631`）注释写“never stores body text”，实际返回完整正文。
   `src/services/write-service.mjs:807-817` 的成功结果含完整 `record`、`appraisal`，`:682-694` 的拒绝结果也含
@@ -36,7 +36,7 @@ SQLite，不写盘）。单跑：`node --test --test-concurrency=1 --test-isolat
   `"gist":"只该留在 canonical 里的候选 gist"` 及整个 `record`/`appraisal`；
   测试失败输出完整打印了这份 `result_json`。这不是只存 id。
 - 违背：设计 v1.1 `:467`、`:511`；architecture `:253`、`:256`；tasks M1-02 `:64` 都明确写
-  “`fm_idempotency.result_json`／`fm_audit` 只存 id／摘要不留正文”。而且 `getIdempotency()` 把正文原样交回
+  “`am_idempotency.result_json`／`am_audit` 只存 id／摘要不留正文”。而且 `getIdempotency()` 把正文原样交回
   control surface。后续 `forget` 只清 canonical 正文时，这份回执仍是残留副本（包括 health anchor 的原话）。
 - 建议：回执只落 id / digest / revision（拒绝结果只存 code + appraisalId 等），replay 时按 id 从 canonical
   重建对外结果；至少给 result_json 建白名单并保证 `forget` 同事务清回执。回归断言应检查原始 `result_json`
@@ -49,7 +49,7 @@ SQLite，不写盘）。单跑：`node --test --test-concurrency=1 --test-isolat
   更早 `:641-671` 已先把 Question/Interest 状态改了（此路径在 confidence 之前）。
 - 证据（R2-F2，真实 Repository）：policy 第一次 throw、之后恢复。
   第一次 `appraiseAndCommit` 返回 `{ok:false, code:'UNAVAILABLE', replayed:false}`，但
-  question/interest 已是 `answered/answered`，`fm_appraisal`=1、`fm_record`=0；
+  question/interest 已是 `answered/answered`，`am_appraisal`=1、`am_record`=0；
   policy 恢复后用**同一 opKey**重试：`{ok:false, code:'UNAVAILABLE', replayed:true}`，policyCalls 仍为 1，
   永远不写 record。换新 opKey 才会成功，并产生第二条 appraisal。
 - 影响：UNAVAILABLE 本应是内部失败/可重试（architecture `:243` 任何一步失败全回滚；tasks M1-02 `:64` 失败回滚占位、可重试）。

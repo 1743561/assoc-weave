@@ -18,7 +18,7 @@ import {
   MEMORY_PROTOCOL_SNAPSHOT,
   MEMORY_VERSION_SNAPSHOT,
 } from '../src/contract/contract-shape.mjs';
-import { createFishMemoryProvider } from '../src/provider/fish-memory-provider.mjs';
+import { createAssociativeMemoryProvider } from '../src/provider/associative-memory-provider.mjs';
 import { Repository } from '../src/storage/repository.mjs';
 
 export const M1_EXIT_NOW = '2026-12-27T04:00:00.000Z';
@@ -66,7 +66,7 @@ export function makeExitDescriptor() {
 /** Open one Repository + provider over the same file. The caller owns repo. */
 export function openExitHarness(databasePath) {
   const repo = new Repository(databasePath, { now: () => M1_EXIT_NOW });
-  const provider = createFishMemoryProvider({
+  const provider = createAssociativeMemoryProvider({
     repository: repo,
     now: () => M1_EXIT_NOW,
     newId,
@@ -79,7 +79,7 @@ export function openExitHarness(databasePath) {
 
 /** Fresh temp directory + SQLite file path for one exit e2e run. */
 export function makeExitTempDir() {
-  const dir = mkdtempSync(path.join(os.tmpdir(), 'fish-memory-m1-exit-'));
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'associative-memory-m1-exit-'));
   return { dir, databasePath: path.join(dir, 'm1-exit.sqlite') };
 }
 

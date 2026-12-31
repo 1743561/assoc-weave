@@ -32,7 +32,7 @@ test('X-08 harness pilot: deterministic 20-of-N sample from active native memori
   assert.equal(packet.schema, X08_HARNESS_PACKET_SCHEMA);
   assert.equal(packet.packet, 'x08-harness-native-memory-pilot-review');
   assert.match(packet.source, /harness native memory/);
-  assert.match(packet.source, /NOT fish-memory/);
+  assert.match(packet.source, /NOT associative-memory/);
   assert.equal(packet.requestedSize, 20);
   assert.equal(packet.eligible, 123);
   assert.equal(packet.sampled, 20);
@@ -57,7 +57,7 @@ test('X-08 harness pilot: deterministic 20-of-N sample from active native memori
   const again = buildHarnessNativeMemoryPacket(input);
   assert.deepEqual(packet.items.map((i) => i.sampleId), again.items.map((i) => i.sampleId));
   assert.equal(JSON.stringify(input), snapshot, 'input rows must not be mutated');
-  assert.match(packet.note, /not X-08 fish-memory evidence/);
+  assert.match(packet.note, /not X-08 associative-memory evidence/);
   assert.equal(Object.isFrozen(packet), true);
 });
 

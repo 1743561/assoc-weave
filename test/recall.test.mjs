@@ -13,7 +13,7 @@ import {
 } from '../src/services/recall-service.mjs';
 import { normalizeMode } from '../src/services/projection.mjs';
 import { CAPABILITIES_SNAPSHOT } from '../src/contract/contract-shape.mjs';
-import { createFishMemoryProvider } from '../src/provider/fish-memory-provider.mjs';
+import { createAssociativeMemoryProvider } from '../src/provider/associative-memory-provider.mjs';
 
 const NOW = '2026-12-27T04:00:00.000Z';
 const OWNER_DESK = 'owner:desk';
@@ -152,8 +152,8 @@ test('recall: hits carry record + matchedWhy; files/errors map to the fish handl
   assert.ok(res.files[0].content.includes(raven.id));
   assert.ok(res.files[0].content.includes('来源'));
   assert.ok(res.files[0].content.includes('不确定'));
-  assert.equal(res.files[0].provider, 'fish-memory-provider');
-  assert.equal(res.files[0].source, 'fish-memory-provider:recall');
+  assert.equal(res.files[0].provider, 'associative-memory-provider');
+  assert.equal(res.files[0].source, 'associative-memory-provider:recall');
   assert.equal(typeof res.files[0].entry.title, 'string');
   assert.equal(typeof res.files[0].entry.content, 'string');
   assert.equal(res.mode, 'mixed');
@@ -631,7 +631,7 @@ function wiringDescriptor(sessionId) {
 test('provider handle wiring: lazy discovery reaches this recall service; recall/read work and never touch', async (t) => {
   const { repo } = createHarness(t);
   addRecord(repo, { id: 'rec_wired_raven' });
-  const provider = createFishMemoryProvider({ repository: repo, now: () => NOW });
+  const provider = createAssociativeMemoryProvider({ repository: repo, now: () => NOW });
   t.after(() => provider.close());
   const handle = provider.registerConsumer(wiringDescriptor('desk-wired'));
 

@@ -24,7 +24,7 @@ import {
   OWNER_DESK_CHANNEL,
   TRANSFER_METHODS,
 } from './contract-shape.mjs';
-import { loadFishMemoryContract } from './fish-contract-loader.mjs';
+import { loadAssociativeMemoryContract } from './fish-contract-loader.mjs';
 
 /** Ledger rows used when a test does not inject its own. */
 export const DEFAULT_FAKE_LEDGER_SESSIONS = Object.freeze([
@@ -92,10 +92,10 @@ function connectionStatus(connection, paused) {
  * }} [options]
  * @returns {Promise<Record<string, any> | null>} null when no real contract module is found
  */
-export async function createFakeFishMemoryService(options = {}) {
+export async function createFakeAssociativeMemoryService(options = {}) {
   const loaded =
     options.loaded ??
-    (await loadFishMemoryContract({ env: options.env, homedir: options.homedir }));
+    (await loadAssociativeMemoryContract({ env: options.env, homedir: options.homedir }));
   if (!loaded) return null;
 
   const contract = loaded.module;

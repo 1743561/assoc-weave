@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 
 import { CAPABILITIES_SNAPSHOT } from '../src/contract/contract-shape.mjs';
 import { newCuriosityRecord } from '../src/core/lifecycle.mjs';
-import { createFishMemoryProvider } from '../src/provider/fish-memory-provider.mjs';
+import { createAssociativeMemoryProvider } from '../src/provider/associative-memory-provider.mjs';
 import { openDb } from '../src/storage/sqlite.mjs';
 import { Repository } from '../src/storage/repository.mjs';
 import {
@@ -60,7 +60,7 @@ function makeInjectionWiring(t) {
   const db = openDb(':memory:');
   const repo = new Repository(db, { now: () => INJ_T0 });
   t.after(() => repo.close());
-  const provider = createFishMemoryProvider({ repository: repo, now: () => INJ_T0 });
+  const provider = createAssociativeMemoryProvider({ repository: repo, now: () => INJ_T0 });
   t.after(() => provider.close());
   const flags = { enabled: true, paused: false };
   const ledger = [{ id: INJ_SESSION, context: { channelId: INJ_OWNER_DESK } }];

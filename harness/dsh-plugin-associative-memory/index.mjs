@@ -1,37 +1,38 @@
 /**
- * dsh-plugin-fish-memory — registers the fish-memory provider (provider id
- * `fish-memory-m1`, owner:desk local implementation) into the fish plugin's
+ * dsh-plugin-associative-memory — registers the associative-memory provider (provider id
+ * `associative-memory-m1`, owner:desk local implementation) into the fish plugin's
  * public `fishMemory` Cordis service so it can be tested in a DSH profile and
- * used to collect real fm_* data.
+ * used to collect real am_* data.
  *
- * Data lives in its own SQLite file (default ~/.dsh-fish-memory/fish-memory.sqlite;
- * override with config.dataDir/databasePath or env DSH_FISH_MEMORY_DIR). It
+ * Data lives in its own SQLite file (default ~/.dsh-associative-memory/associative-memory.sqlite;
+ * override with config.dataDir/databasePath or env DSH_ASSOCIATIVE_MEMORY_DIR). It
  * never writes fish's real data or switches fish's memory.backend by itself:
  * backend selection still needs the owner's confirmation in fish settings.
  *
- * 2026-12-30: host bridge (agent/pre-step projection injection + fishcurio_touch
+ * 2026-12-30: host bridge (agent/pre-step projection injection + assocmem_touch
  * DSH tool) and default per-owner telemetry live in ./src/plugin/host-bridge.mjs;
  * the provider is still only registered into fish's public service.
  */
 import os from 'node:os';
 import path from 'node:path';
 import { mkdirSync } from 'node:fs';
-import { createFishMemoryProvider, PROVIDER_ID, BACKEND_ID } from './src/provider/fish-memory-provider.mjs';
+import { createAssociativeMemoryProvider, PROVIDER_ID, BACKEND_ID } from './src/provider/associative-memory-provider.mjs';
 import { Repository } from './src/storage/repository.mjs';
 import { installHostBridge } from './src/plugin/host-bridge.mjs';
+import { installSettingsUiBridge } from './src/plugin/settings-ui-bridge.mjs';
 import { createFishHostPolicy } from './src/plugin/fish-host-policy.mjs';
 
-export const name = 'fish-memory-provider';
+export const name = 'associative-memory-provider';
 
 export function apply(ctx, config = {}) {
   const cfg = config && typeof config === 'object' ? config : {};
   const dataDir = path.resolve(
-    cfg.dataDir || process.env.DSH_FISH_MEMORY_DIR || path.join(os.homedir(), '.dsh-fish-memory'),
+    cfg.dataDir || process.env.DSH_ASSOCIATIVE_MEMORY_DIR || path.join(os.homedir(), '.dsh-associative-memory'),
   );
   mkdirSync(dataDir, { recursive: true });
   const databasePath = cfg.databasePath
     ? path.resolve(cfg.databasePath)
-    : path.join(dataDir, 'fish-memory.sqlite');
+    : path.join(dataDir, 'associative-memory.sqlite');
   // FM-01: the fish 1.3.5 transfer coordinator treats source.backup as
   // mandatory and records its verified file path in the migration journal.
   // Without a provider-configured directory the packaged entry returned
@@ -95,8 +96,9 @@ export function apply(ctx, config = {}) {
         : {}),
       ...(typeof cfg.now === 'function' ? { now: cfg.now } : {}),
     });
-    provider = createFishMemoryProvider({
+    provider = createAssociativeMemoryProvider({
       repository,
+      dataPath: databasePath,
       namespaceStrictLegacy: true,
       subjectiveEncoding: cfg.subjectiveEncoding === true,
       semanticRecall: cfg.semanticRecall === true,
@@ -170,6 +172,13 @@ export function apply(ctx, config = {}) {
     bridge = installHostBridge(ctx, provider, {
       ...hostPolicyOption, subjectiveEncoding: cfg.subjectiveEncoding === true, shortTermMemory: cfg.shortTermMemory === true,
     });
+    // M2-04 native DSH settings.section: serve the existing owner settings/audit
+    // page and its API on DSH's WebServer. No webServer (headless) → no route.
+    try {
+      installSettingsUiBridge(ctx, bridge, { logger: ctx.logger });
+    } catch (error) {
+      try { ctx.logger?.warn?.(`associative-memory settings UI bridge failed: ${String(error?.message || error)}`); } catch { /* ignore */ }
+    }
   } catch (error) {
     // Startup failure after the Repository was opened: close everything that
     // was already created instead of leaking the connection, then rethrow.
@@ -203,10 +212,10 @@ export function apply(ctx, config = {}) {
       } catch { /* ignore */ }
     });
   } catch (error) {
-    try { ctx.logger?.warn?.(`fish-memory provider registration failed: ${String(error?.message || error)}`); } catch { /* ignore */ }
+    try { ctx.logger?.warn?.(`associative-memory provider registration failed: ${String(error?.message || error)}`); } catch { /* ignore */ }
   }
   try {
-    ctx.logger?.info?.(`fish-memory provider ready (${PROVIDER_ID}); dataDir=${dataDir}; database=${databasePath}; registered=${registered}`);
+    ctx.logger?.info?.(`associative-memory provider ready (${PROVIDER_ID}); dataDir=${dataDir}; database=${databasePath}; registered=${registered}`);
   } catch { /* ignore */ }
   return undefined;
 }

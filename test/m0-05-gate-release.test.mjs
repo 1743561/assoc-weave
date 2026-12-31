@@ -9,11 +9,11 @@ import { readFileSync } from 'node:fs';
 
 import { openDb } from '../src/storage/sqlite.mjs';
 import { Repository } from '../src/storage/repository.mjs';
-import { createFishMemoryProvider, PROVIDER_ID } from '../src/provider/fish-memory-provider.mjs';
-import { createFakeFishMemoryService } from '../src/contract/fake-fish-memory-service.mjs';
-import { loadFishMemoryContract } from '../src/contract/fish-contract-loader.mjs';
+import { createAssociativeMemoryProvider, PROVIDER_ID } from '../src/provider/associative-memory-provider.mjs';
+import { createFakeAssociativeMemoryService } from '../src/contract/fake-associative-memory-service.mjs';
+import { loadAssociativeMemoryContract } from '../src/contract/fish-contract-loader.mjs';
 
-const loaded = await loadFishMemoryContract();
+const loaded = await loadAssociativeMemoryContract();
 const contractTest = (name, fn) => {
   if (loaded) return test(name, fn);
   return test(name, () => assert.fail('M0 contract gate: real fish memory contract module is missing'));
@@ -36,12 +36,12 @@ const projection = {
 async function realProvider(t) {
   const repo = new Repository(openDb(':memory:'), { now: () => NOW });
   let seq = 0;
-  const provider = createFishMemoryProvider({
+  const provider = createAssociativeMemoryProvider({
     repository: repo,
     now: () => NOW,
     newId: prefix => `${prefix}_m005_${++seq}`,
   });
-  const service = await createFakeFishMemoryService({
+  const service = await createFakeAssociativeMemoryService({
     loaded,
     ownerId: 'm0-gate-owner',
     paused: false,
@@ -67,7 +67,7 @@ contractTest('M0-05 real provider: handle.manifest supplies fish runtime.status 
   assert.equal(handle.manifest.provider, PROVIDER_ID);
   assert.equal(handle.manifest.backend, PROVIDER_ID);
   assert.equal(handle.manifest.capabilities.length, 12);
-  assert.deepEqual(handle.manifest.tools, ['fishcurio_touch']);
+  assert.deepEqual(handle.manifest.tools, ['assocmem_touch']);
   assert.equal(service.list()[0].connected, true);
   assert.equal(handle.status().connected, true);
 });
@@ -149,11 +149,11 @@ test('M0-05 real-host evidence: actual provider manifest and release/dispose gat
   assert.equal(report.stage, 'done');
   assert.equal(report.error, null);
   assert.equal(report.compatibleProvider, true);
-  assert.equal(report.ownerAfterConfirm.provider, 'fish-memory-m1');
+  assert.equal(report.ownerAfterConfirm.provider, 'associative-memory-m1');
   assert.equal(report.ownerAfterConfirm.capabilitiesCount, 12);
-  assert.equal(report.handleManifestAfterConfirm.provider, 'fish-memory-m1');
-  assert.equal(report.ownerAfterConfirm.providers[0].id, 'fish-memory-m1');
-  assert.deepEqual(report.ownerAfterConfirm.providers[0].tools, ['fishcurio_touch']);
+  assert.equal(report.handleManifestAfterConfirm.provider, 'associative-memory-m1');
+  assert.equal(report.ownerAfterConfirm.providers[0].id, 'associative-memory-m1');
+  assert.deepEqual(report.ownerAfterConfirm.providers[0].tools, ['assocmem_touch']);
 
   assert.equal(report.evaluate.allowedReads.recall.ok, true);
   assert.equal(report.evaluate.allowedReads.projectForStep.ok, true);

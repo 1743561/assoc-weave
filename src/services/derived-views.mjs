@@ -8,7 +8,7 @@
  * (tone / boundaries / mood / topic) stay null/[] — never invented.
  */
 
-export const DERIVED_VIEWS_VERSION = 'fish-memory-derived-views.v1';
+export const DERIVED_VIEWS_VERSION = 'associative-memory-derived-views.v1';
 
 const EXCLUDED_RECORD_STATES = new Set(['forgotten', 'retracted', 'superseded', 'expired']);
 

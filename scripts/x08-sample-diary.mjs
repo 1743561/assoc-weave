@@ -5,7 +5,7 @@
  *
  * Reads only the given diary file(s); writes only the review packet + meta JSON
  * to --out (default: a temp directory outside the project). Diary paragraphs are
- * real memory texts but NOT fish-memory fm_record: pilot only, does not close X-08.
+ * real memory texts but NOT associative-memory am_record: pilot only, does not close X-08.
  *
  * Usage:
  *   node scripts/x08-sample-diary.mjs [--diary <file-or-dir>] [--out <dir>]

@@ -1,6 +1,6 @@
 # M2-05 — 灰度切换与回滚：隔离演练 + 真实切换清单
 
-> 2026-12-29 · 任务原文：`../../design/fish-memory-tasks-v1.1.md` M2-05。
+> 2026-12-29 · 任务原文：`../../design/associative-memory-tasks-v1.1.md` M2-05。
 > 状态：**进行中 `[~]`** —— 隔离演练已通过（真实 fish 1.3.5 `transferMemory` 六步 + 真实 provider `handle.transfer` + 真实 Repository），**真实灰度切换未执行**（被 M0-09 STOP、M2-04 真实设置页 UI、DEC 待拍板阻塞）。本文件同时是真实切换的操作清单。
 
 ## 0. 一眼结论
@@ -18,19 +18,19 @@
 
 ## 1. 隔离演练做了什么（`node .isolated/m2-05/rehearse.mjs`）
 
-全部在 `.isolated/m2-05/work/`（每次重置）；脚本引用真实安装 fish 的 `lib/memory-transaction.js`（只 import，不改它），真实 `createFishMemoryProvider` + `Repository`（隔离 SQLite），"native" 端是本地快照形状 fake（**不是**真实 fish native 端点）。没有碰真实 fish 数据、真实 profile、真实 `memory.backend`。产出 `rehearsal-report.json`。
+全部在 `.isolated/m2-05/work/`（每次重置）；脚本引用真实安装 fish 的 `lib/memory-transaction.js`（只 import，不改它），真实 `createAssociativeMemoryProvider` + `Repository`（隔离 SQLite），"native" 端是本地快照形状 fake（**不是**真实 fish native 端点）。没有碰真实 fish 数据、真实 profile、真实 `memory.backend`。产出 `rehearsal-report.json`。
 
 ### A. 影子读（owner:desk 副本）
 - 用真实 handle 写 1 条记录（`open_question → appraise_and_commit`）→ 关闭；把 DB 及 WAL/SHM 复制为 `shadow-copy.sqlite`。
 - 在副本上新建 provider + handle，`bindSession(owner:desk)` → `recall` 命中 1、`read` 返回该 gist；`group:g1` 会话 recall 被拒（`NOT_OWNER`）；**原 DB 文件 SHA-256 前后一致**（`originalDbUntouched=true`）。
 
-### B. 切换（native → fish-memory-m1）与回滚（fish-memory-m1 → native）
+### B. 切换（native → associative-memory-m1）与回滚（associative-memory-m1 → native）
 - native 快照含 2 条：`owner:desk`（雨声旧事）与 `group:g1`（群聊见闻，不应进 owner:desk 召回）。
-- 用真实 fish `transferMemory({root, from:'native', to:'fish-memory-m1', source: nativeFake, target: handle.transfer, pause, commit})`：
-  - `pause(journal)` 写入 `descriptor.transferStatus()` 的 pending receipt 并置 `paused=true`；`commit(to)` 置 `enabled = (to === fish-memory-m1)`、`paused=false`（模拟 fish 设置页确认后的串行事务；provider 自身不切 backend）。
+- 用真实 fish `transferMemory({root, from:'native', to:'associative-memory-m1', source: nativeFake, target: handle.transfer, pause, commit})`：
+  - `pause(journal)` 写入 `descriptor.transferStatus()` 的 pending receipt 并置 `paused=true`；`commit(to)` 置 `enabled = (to === associative-memory-m1)`、`paused=false`（模拟 fish 设置页确认后的串行事务；provider 自身不切 backend）。
   - 结果：`memory-transfer.json` 最终 `phase=complete`、`error=null`；provider `internal.transfer.status(scope).phase=complete`；`bindSession` 后 recall 命中 owner:desk 旧事 1 条、group 见闻 0 条（scope 不泄漏）；`providerBackupDir`/`nativeBackupDir` 存在、`journal.backup` 文件存在。
-  - 回滚：反向 `transferMemory({from:'fish-memory-m1', to:'native', source: handle.transfer, target: nativeFake2, pause, commit})` → `phase=complete`、`error=null`、`enabledAfter=false`（回到 native）、native 侧恢复 2 条、provider recall 0。
-  - 说明：fixture 里每条记录都在 `fm_record`/`extensions` 里按真实快照格式保存并恢复；不是只切一个标志。
+  - 回滚：反向 `transferMemory({from:'associative-memory-m1', to:'native', source: handle.transfer, target: nativeFake2, pause, commit})` → `phase=complete`、`error=null`、`enabledAfter=false`（回到 native）、native 侧恢复 2 条、provider recall 0。
+  - 说明：fixture 里每条记录都在 `am_record`/`extensions` 里按真实快照格式保存并恢复；不是只切一个标志。
 
 ### C. 故障即停回 native
 - native 源故意导出 `ownerId` 不匹配的 snapshot；目标 `backup` 通过、`stage` 返回 `INVALID`（`ownerId does not match this provider owner`）→ fish 抛 `target memory verification failed; source retained`；`memory-transfer.json` 停在 `phase=backed-up`、`error` 记录在案；来源 1 条完好、未被 `removeSource`。
@@ -43,7 +43,7 @@
 - [ ] **主人拍板** DEC-08（shared 无 API 时是否先 owner:desk-only 上线）/ DEC-09（是否接受 provider 自有检索通路）；其余 DEC 与本阶段有关的阈值记录工程默认。
 - [ ] **M2-04 真实 UI 验证**：设置页渲染、连接状态、pending 请求、工具授权清单可见、确认/拒绝/断开按钮可用。
 - [ ] **备份**：真实 fish 数据根（`~/.dsh-fish`）与 `~/.dsh` 相关配置快照（含 SHA-256）；确认 `memory-transfer.json` 无未完成事务；确认 `memory.backend=native`、`paused=false`。
-- [ ] **工具授权快照**：`approvedTools` 仅勾选主人确认的私有记忆工具（当前 provider manifest 只声明 `fishcurio_touch`）；`web_` 类工具不在可批准清单（M0-07）。
+- [ ] **工具授权快照**：`approvedTools` 仅勾选主人确认的私有记忆工具（当前 provider manifest 只声明 `assocmem_touch`）；`web_` 类工具不在可批准清单（M0-07）。
 - [ ] 记录浮现/注入观察方法（用于第 4 步对比）。
 
 ### 阶段 1 · 影子读（隔离，不接真实）
@@ -54,7 +54,7 @@
 ### 阶段 2 · 切换（真实）
 - [ ] 在隔离 profile 中先预演（若可以）；确认 `dsh-self-improved` 是否在切换后仍注入（这是 M2-05 必测项，不能只靠假设）。
 - [ ] 主人在 fish 设置页点「确认连接」→ fish 生成 pending receipt → 观察 `memory-transfer.json` 状态链 `prepared → backed-up → staged → source-removed → activated → complete`；若任一步失败：**保持 paused、不手工删 journal**，按阶段 4 处理。
-- [ ] 完成后：`memory.backend=fish-memory-m1`、`paused=false`；provider handle 绑定后 `recall/read` 正常；group scope 不泄漏；备份文件与审计（`fm_audit`、`memory-transfer.json`、备份目录）留档。
+- [ ] 完成后：`memory.backend=associative-memory-m1`、`paused=false`；provider handle 绑定后 `recall/read` 正常；group scope 不泄漏；备份文件与审计（`am_audit`、`memory-transfer.json`、备份目录）留档。
 
 ### 阶段 3 · 切换后观察（灰度期）
 - [ ] 观察 `native` 是否已停注入；`dsh-self-improved` 是否与 provider 同时注入（若同时注入：记录内容/频次并交 lead 评估，不私自关它）。

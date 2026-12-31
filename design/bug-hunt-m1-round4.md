@@ -1,10 +1,10 @@
-# fish-memory 独立 bug hunt · round 4（M1-07 新接线）
+# associative-memory 独立 bug hunt · round 4（M1-07 新接线）
 
 日期：2026-12-27。角色：第 4 轮独立 bug hunter。范围仅 M1-07 新接线：
 `write-service.mjs` 的 `appraiseAndCommit` / `recordAnchor` 前敏感门、
 `sensitive-card.mjs` 的共用状态机、`control-service.mjs` 的
 `listSensitiveCards` / `getSensitiveCard` / `resolveSensitiveCard`，以及
-`fish-memory-provider.mjs` / `handle.mjs` 的共享 card/control 接线。
+`associative-memory-provider.mjs` / `handle.mjs` 的共享 card/control 接线。
 
 **审计结论（最终冻结快照）：本轮共发现 5 个新接线问题（R4-F1…F5），都在审计过程中被
 builder 并发修复；我在最终版本逐条复验，5 条 round4 回归测试全绿。当前范围内没有
@@ -23,7 +23,7 @@ builder 并发修复；我在最终版本逐条复验，5 条 round4 回归测�
   - `write-service.mjs` `AE9BFE3F7E279B09...`（15:47:10）
   - `sensitive-card.mjs` `A4D0326B80EFF6D4...`（15:47:50）
   - `control-service.mjs` `121512767B19E64F...`（15:50:32）
-  - `fish-memory-provider.mjs` `FAA5BA848A4F0BC2...`（15:47:18）
+  - `associative-memory-provider.mjs` `FAA5BA848A4F0BC2...`（15:47:18）
   - `handle.mjs` `B138E40D0002773C...`（15:47:12）
 - 审计中源文件在 15:43 → 15:47 → 15:50 被 builder 多次并发修改（不是我改的）。
   最初发现的三条中，有两项在 15:43 前就已被 concurrent 修改碰掉，之后每轮的
@@ -39,7 +39,7 @@ builder 并发修复；我在最终版本逐条复验，5 条 round4 回归测�
 - 原始复现：`control.pauseGlobal(...)` 后，直调
   `write.appraiseAndCommit(sensitiveAppraise(...))` 返回
   `{ok:true,pending:true,cardId}`（0 record），pending 卡 1 张、staged 审计 +1、
-  `fm_idempotency[原 opKey]` 留下 pending 回执；`handle.write` 自己的 pause 预检
+  `am_idempotency[原 opKey]` 留下 pending 回执；`handle.write` 自己的 pause 预检
   会挡，但 `writeService` 公开服务层没有。违反“全局暂停阻断自动读写（控制面除外）”。
 - 修复验证：最终 `sensitiveCardGate` 最前先 `if (isGlobalAutoPaused(store)) return null;`
   （`write-service.mjs:1060`），同时 `sensitive-card.mjs` 的 `stageWrite` /
@@ -53,14 +53,14 @@ builder 并发修复；我在最终版本逐条复验，5 条 round4 回归测�
   `store.executeOperation(..., () => cardsService.resolve(delegated))`）。
   `commitStagedWrite` 内层瞬时错误被 `writeService.runOperation` 转成
   `{ok:false, code:'UNAVAILABLE'|'NOT_OWNER'}` 返回，外层把它当成已完成结果存入
-  `fm_idempotency`。
+  `am_idempotency`。
 - 原始复现：`confidencePolicy` 抛一次 → accept 返回 `UNAVAILABLE, replayed:false`，
   0 record；恢复 policy 后同 opKey 重试仍 `UNAVAILABLE, replayed:true`（policy
   不再被调用），换 control opKey 才成功。pause 变体同样：暂停时 accept →
   `NOT_OWNER`；resume 后同 opKey 仍 `NOT_OWNER` 回放，换 key 才成功。
 - 修复验证：控制面现在对 `NOT_OWNER`/`UNAVAILABLE` 在
   `executeOperation` 回调内 throw 回滚 placeholder；失败返回补 `replayed:false`，
-  `fm_idempotency` 无该 key。最终“confidence 瞬时失败→恢复→同 opKey 重试成功”
+  `am_idempotency` 无该 key。最终“confidence 瞬时失败→恢复→同 opKey 重试成功”
   和 pause→resume 同 opKey 成功均通过（builder 回归 + R4-F2 测试）。
 - 建议（已落地）：可重试失败不写 result_json；终态业务失败（CARD_SETTLED /
   CARD_EXPIRED）才作为可回放结果。
@@ -74,17 +74,17 @@ builder 并发修复；我在最终版本逐条复验，5 条 round4 回归测�
   pending 后 owner 点 delete：`preview===null`、0 record，但
   `JSON.stringify(findAudits({}))` 与 `JSON.stringify(listMeta())` 仍含原文；
   `getCard(cardId).categories` 也仍保留。TTL expire 同样。这打破
-  “fm_audit 只枚举/hash、终态 scrub 原文”的承诺。
+  “am_audit 只枚举/hash、终态 scrub 原文”的承诺。
 - 修复验证：最终 `scrubDraft` 把 `categories: []`；所有 sensitive-card 审计 note
   不再插 category 原文（stage 用 `categoryCount=`，其余只留 entry/ids/by）。
-  最终 R4-F3 测试通过：pending 阶段可见 unknown label；delete 后 fm_audit 与
-  fm_meta 都不再含原文；TTL 回归同绿。
+  最终 R4-F3 测试通过：pending 阶段可见 unknown label；delete 后 am_audit 与
+  am_meta 都不再含原文；TTL 回归同绿。
 - 建议（已落地）：保留 unknown label 的保守 classification，但终态清 categories，
   审计绝不插 caller 标签（只要计数/hash）；不要退回“whitelist 丢弃未知标签”
   的 fail-open 变体。
 
 ### R4-F4【中（条件）】同一 provider 上两个 ownerId 共享敏感卡 —— 已修已验
-- 位置：`fish-memory-provider.mjs:111-176` 的单一 `writeService` / 共享
+- 位置：`associative-memory-provider.mjs:111-176` 的单一 `writeService` / 共享
   `sensitiveCards` 与 `createControlService` 的 owner scope；卡片无 owner 字段时
   只以 `owner:desk` channel 和 session 鉴权。
 - 原始复现：同 provider 注册两个 fake service（ownerId 不同、各有自己的 owner:desk
@@ -107,7 +107,7 @@ builder 并发修复；我在最终版本逐条复验，5 条 round4 回归测�
 - 复现：该轮修复后 A/B ownerId 不同、同一 sessionId（fake 的默认 session 也可）
   时，A 用 opKey `r4-replay-resolve` accept 成功；B 用自己的 scope + A 的
   cardId + 同一个 opKey 调 `resolveSensitiveCard`：Session Gate 过；外层
-  `fm_idempotency` 的 payload 相同 → replay A 成功回执；hydrate 的 getCard 没有
+  `am_idempotency` 的 payload 相同 → replay A 成功回执；hydrate 的 getCard 没有
   owner 过滤 → B 拿到 `card.ownerId:'owner-A'`、`record.gist/herWords` 原文
   (`replayed:true`)。根因是 owner 未进外层幂等 scope 且 hydrate 未封口。
 - 修复验证：最终 owner preflight 在碰 idempotency 前要求
@@ -120,14 +120,14 @@ builder 并发修复；我在最终版本逐条复验，5 条 round4 回归测�
 
 ## 2. 复核过、**不算**未决 bug / 已满足的验收点
 
-- **pending 生命周期**：敏感请求（gate 过）→ pending 只落 `fm_meta` 卡（`sensitive_card.v1:<id>`）
-  和 pending opKey 回执；无 `fm_record` / `fm_appraisal` / `fm_touch`，`recall` 无 hit、
-  不算 touch。pending 原文只在 fm_meta/preview（owner control）里，`recall` /
-  `control.search` 不读 fm_meta；没有对非 owner 的入口（control gate 先挡）。
+- **pending 生命周期**：敏感请求（gate 过）→ pending 只落 `am_meta` 卡（`sensitive_card.v1:<id>`）
+  和 pending opKey 回执；无 `am_record` / `am_appraisal` / `am_touch`，`recall` 无 hit、
+  不算 touch。pending 原文只在 am_meta/preview（owner control）里，`recall` /
+  `control.search` 不读 am_meta；没有对非 owner 的入口（control gate 先挡）。
 - **TTL**：get/list/resolve/stage 懒过期 + `sweepExpired()`；到期边界
   `now>=expiresAt` 正确；expire 会 scrub writeRequest/preview/reason/categories，
   并写 expired 审计。无后台定时 sweeper——若从不再触达任何 card API，过期草稿
-  在 fm_meta 物理上不会自行消失；这是报告自陈的明示限制（非新 bug，不要把
+  在 am_meta 物理上不会自行消失；这是报告自陈的明示限制（非新 bug，不要把
   “TTL 到期”说成有定时清理保证）。
 - **restart**：file SQLite 既有测试通过；pending 跨 close/reopen 仍 pending，
   dismissed 不会自动可写；同 opKey pending 重放仍 pending（不落 record）。
@@ -152,7 +152,7 @@ builder 并发修复；我在最终版本逐条复验，5 条 round4 回归测�
   （F4/F5 修复后）；records、audits、recall 等仍是全局旧设计，M1 文档是单 owner:desk。
   **如果产品真正支持同 provider 多 owner，剩余全局 records/audits/recall 是
   一个仍未做的跨 owner 边界**（本轮只修敏感卡新接线，不把旧设计重复计数）。
-- **审计**：普通 herWords/gist 不进入 fm_audit note / fm_idempotency result；
+- **审计**：普通 herWords/gist 不进入 am_audit note / am_idempotency result；
   F3 的 unknown category 原文泄漏已修复；审计字段只剩 ids/count/enums。
 
 ## 3. 文件与测试

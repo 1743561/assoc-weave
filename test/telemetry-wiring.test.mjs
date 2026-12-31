@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { CAPABILITIES_SNAPSHOT } from '../src/contract/contract-shape.mjs';
-import { createFishMemoryProvider } from '../src/provider/fish-memory-provider.mjs';
+import { createAssociativeMemoryProvider } from '../src/provider/associative-memory-provider.mjs';
 import { openDb } from '../src/storage/sqlite.mjs';
 import { Repository } from '../src/storage/repository.mjs';
 import {
@@ -65,7 +65,7 @@ function makeWorld(t) {
   const db = openDb(':memory:');
   const repo = new Repository(db, { now: () => clock.now });
   t.after(() => repo.close());
-  const provider = createFishMemoryProvider({ repository: repo, now: () => clock.now });
+  const provider = createAssociativeMemoryProvider({ repository: repo, now: () => clock.now });
   t.after(() => provider.close());
   const handle = provider.registerConsumer(makeDescriptor(clock));
   const bound = handle.bindSession(SESSION, { channelId: OWNER_DESK });
@@ -242,7 +242,7 @@ test('X-07 wiring: handle.write emits write_gate_attempt pass/reject; internal.m
   const { handle, scope } = makeWorld(t);
   const initial = handle.internal.metrics({ ...scope });
   assert.equal(initial.ok, true);
-  assert.equal(initial.schema, 'fish-memory-telemetry.v1');
+  assert.equal(initial.schema, 'associative-memory-telemetry.v1');
   assert.equal(initial.wiring, 'PARTIAL');
   assert.equal(initial.counts.write_gate_attempt ?? 0, 0);
   assert.equal(handle.internal.metrics({ sessionId: 'not-bound', context: { channelId: OWNER_DESK } }).ok, false);

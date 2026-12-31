@@ -18,7 +18,7 @@ import { randomUUID } from 'node:crypto';
 import { renderSettingsPage } from '../ui/settings-page.mjs';
 import { settingsViewParams } from '../ui/settings-view-params.mjs';
 
-export const SETTINGS_UI_PREFIX = '/fish-memory-ui';
+export const SETTINGS_UI_PREFIX = '/associative-memory-ui';
 const BODY_LIMIT = 256 * 1024;
 
 function isPlainObject(value) {
@@ -320,7 +320,7 @@ export function performSettingsAction(target, body) {
  */
 export function createSettingsUiHandler({ listConsumers, logger = null } = {}) {
   const warn = (message) => {
-    try { logger?.warn?.(`fish-memory settings UI: ${message}`); } catch { /* ignore */ }
+    try { logger?.warn?.(`associative-memory settings UI: ${message}`); } catch { /* ignore */ }
   };
 
   return async function handleSettingsUiRequest(req, res) {
@@ -362,7 +362,7 @@ export function createSettingsUiHandler({ listConsumers, logger = null } = {}) {
           sendJson(res, 403, {
             ok: false,
             code: 'NOT_OWNER',
-            detail: '当前没有可用的 owner:desk fish-memory 会话（需先启用 fish-memory 后端或开始一次会话）',
+            detail: '当前没有可用的 owner:desk associative-memory 会话（需先启用 associative-memory 后端或开始一次会话）',
           });
           return;
         }
@@ -446,7 +446,7 @@ export function installSettingsUiBridge(ctx, hostBridge, options = {}) {
       });
       if (typeof scope?.effect === 'function') scope.effect(() => dispose);
     } catch (error) {
-      try { ctx?.logger?.warn?.(`fish-memory settings UI route failed: ${String(error?.message ?? error)}`); } catch { /* ignore */ }
+      try { ctx?.logger?.warn?.(`associative-memory settings UI route failed: ${String(error?.message ?? error)}`); } catch { /* ignore */ }
     }
   };
 
@@ -454,7 +454,7 @@ export function installSettingsUiBridge(ctx, hostBridge, options = {}) {
     if (typeof ctx?.inject === 'function') ctx.inject(['webServer'], register);
     else if (ctx?.webServer) register(ctx);
   } catch (error) {
-    try { ctx?.logger?.warn?.(`fish-memory settings UI inject failed: ${String(error?.message ?? error)}`); } catch { /* ignore */ }
+    try { ctx?.logger?.warn?.(`associative-memory settings UI inject failed: ${String(error?.message ?? error)}`); } catch { /* ignore */ }
   }
   return handler;
 }

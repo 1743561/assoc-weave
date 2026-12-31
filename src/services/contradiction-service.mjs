@@ -2,7 +2,7 @@
  * M15-10 — Contradiction / expiry / supersede (owner:desk local layer).
  *
  * Design v1.0 §3.2 / architecture §2 (M15-10):
- *   - A conflict opens `fm_contradiction(state='open')`; every involved
+ *   - A conflict opens `am_contradiction(state='open')`; every involved
  *     MemoryRecord becomes `disputed` in the same transaction. Both sides,
  *     their evidence links and supersede chains stay untouched.
  *   - Resolutions: superseded / provisional / retracted / needs_more, plus
@@ -27,7 +27,7 @@
  *     A disputed record / any record in an open contradiction is refused
  *     (resolve is the only exit); old state allowed active/provisional/
  *     expired, successor active/provisional.
- *   - Every state transition writes one `fm_audit` row (actor + before/after
+ *   - Every state transition writes one `am_audit` row (actor + before/after
  *     hashes + ids/enums only in `note`). No belief table is written.
  *   - Every mutating method is wrapped in the Repository opKey envelope:
  *     same opKey + same payload replays the stored receipt and re-hydrates
@@ -43,7 +43,7 @@
  *   else is INVALID and the whole appraisal rolls back. No silent overwrite
  *   is possible: the old record keeps its gist/herWords/evidence; both sides
  *   join the contradiction's recordIds (new record first) and its
- *   evidenceIds is the union of both sides' `fm_record_evidence` links.
+ *   evidenceIds is the union of both sides' `am_record_evidence` links.
  *
  * Public API (`createContradictionService({repository|store, now?, newId?,
  * policyVersion?})`):
@@ -110,7 +110,7 @@ export const CONTRADICTION_METHOD = Object.freeze({
 
 /**
  * Values accepted by resolve(). `dismissed` is a contradiction STATE, not a
- * stored resolution (fm_contradiction.resolution stays NULL for it).
+ * stored resolution (am_contradiction.resolution stays NULL for it).
  */
 export const CONTRADICTION_RESOLUTIONS = Object.freeze([
   'superseded',
@@ -241,7 +241,7 @@ export function validateConflictTargets(tx, conflictRecordIds) {
   return { ok: true, ids, records };
 }
 
-/** Union of every record's fm_record_evidence ids, preserving first-seen order. */
+/** Union of every record's am_record_evidence ids, preserving first-seen order. */
 function collectEvidenceIds(tx, recordIds) {
   const out = [];
   const seen = new Set();
@@ -331,7 +331,7 @@ export function openContradictionForAppraisal(tx, options) {
     at: now,
     actor: 'provider',
     action: CONTRADICTION_AUDIT.CONTRADICTION_OPENED,
-    objectType: 'fm_contradiction',
+    objectType: 'am_contradiction',
     objectId: contradictionId,
     beforeHash: null,
     afterHash: sha256(contradiction),
@@ -347,7 +347,7 @@ export function openContradictionForAppraisal(tx, options) {
       at: now,
       actor: 'provider',
       action: CONTRADICTION_AUDIT.RECORD_DISPUTED,
-      objectType: 'fm_record',
+      objectType: 'am_record',
       objectId: recordId,
       beforeHash: sha256(before),
       afterHash: sha256(after),
@@ -546,7 +546,7 @@ export function createContradictionService(options = {}) {
    */
   function stateBeforeDispute(tx, recordId, contradictionId) {
     const audits = tx.findAudits({
-      objectType: 'fm_record',
+      objectType: 'am_record',
       objectId: recordId,
       action: CONTRADICTION_AUDIT.RECORD_DISPUTED,
     });
@@ -725,7 +725,7 @@ export function createContradictionService(options = {}) {
         now,
         'her',
         CONTRADICTION_AUDIT.INTEREST_STATE_CHANGED,
-        'fm_interest',
+        'am_interest',
         interest.id,
         beforeInterest,
         tx.getInterest(interest.id),
@@ -745,7 +745,7 @@ export function createContradictionService(options = {}) {
       now,
       'her',
       CONTRADICTION_AUDIT.CONTRADICTION_FOLLOW_UP_LINKED,
-      'fm_contradiction',
+      'am_contradiction',
       contradiction.id,
       contradiction,
       after,
@@ -803,7 +803,7 @@ export function createContradictionService(options = {}) {
       now,
       'her',
       CONTRADICTION_AUDIT.QUESTION_REOPENED,
-      'fm_question',
+      'am_question',
       questionId,
       null,
       question,
@@ -820,7 +820,7 @@ export function createContradictionService(options = {}) {
       now,
       'her',
       CONTRADICTION_AUDIT.INTEREST_STATE_CHANGED,
-      'fm_interest',
+      'am_interest',
       interest.id,
       beforeInterest,
       tx.getInterest(interest.id),
@@ -886,7 +886,7 @@ export function createContradictionService(options = {}) {
       now,
       'her',
       action,
-      'fm_record',
+      'am_record',
       record.id,
       record,
       after,
@@ -987,7 +987,7 @@ export function createContradictionService(options = {}) {
           now,
           'her',
           CONTRADICTION_AUDIT.CONTRADICTION_NEEDS_MORE,
-          'fm_contradiction',
+          'am_contradiction',
           contradiction.id,
           contradiction,
           after,
@@ -1050,7 +1050,7 @@ export function createContradictionService(options = {}) {
           now,
           'her',
           CONTRADICTION_AUDIT.CONTRADICTION_DISMISSED,
-          'fm_contradiction',
+          'am_contradiction',
           contradiction.id,
           contradiction,
           after,
@@ -1067,7 +1067,7 @@ export function createContradictionService(options = {}) {
             now,
             'her',
             CONTRADICTION_AUDIT.RECORD_STATE_CHANGED,
-            'fm_record',
+            'am_record',
             record.id,
             record,
             after,
@@ -1086,7 +1086,7 @@ export function createContradictionService(options = {}) {
           now,
           'her',
           CONTRADICTION_AUDIT.CONTRADICTION_RESOLVED,
-          'fm_contradiction',
+          'am_contradiction',
           contradiction.id,
           contradiction,
           after,
@@ -1119,7 +1119,7 @@ export function createContradictionService(options = {}) {
             now,
             'her',
             CONTRADICTION_AUDIT.RECORD_SUPERSEDED,
-            'fm_record',
+            'am_record',
             loser.id,
             loser,
             after,
@@ -1139,7 +1139,7 @@ export function createContradictionService(options = {}) {
           now,
           'her',
           CONTRADICTION_AUDIT.RECORD_RESTORED,
-          'fm_record',
+          'am_record',
           winner.id,
           winner,
           after,
@@ -1153,7 +1153,7 @@ export function createContradictionService(options = {}) {
             now,
             'her',
             CONTRADICTION_AUDIT.RECORD_SUPERSEDES_LINKED,
-            'fm_record',
+            'am_record',
             winner.id,
             winner,
             after,
@@ -1170,7 +1170,7 @@ export function createContradictionService(options = {}) {
           now,
           'her',
           CONTRADICTION_AUDIT.CONTRADICTION_RESOLVED,
-          'fm_contradiction',
+          'am_contradiction',
           contradiction.id,
           contradiction,
           afterContradiction,
@@ -1185,7 +1185,7 @@ export function createContradictionService(options = {}) {
               now,
               'her',
               CONTRADICTION_AUDIT.RECORD_RETRACTED,
-              'fm_record',
+              'am_record',
               record.id,
               record,
               after,
@@ -1205,7 +1205,7 @@ export function createContradictionService(options = {}) {
           now,
           'her',
           CONTRADICTION_AUDIT.CONTRADICTION_RESOLVED,
-          'fm_contradiction',
+          'am_contradiction',
           contradiction.id,
           contradiction,
           after,
@@ -1255,7 +1255,7 @@ export function createContradictionService(options = {}) {
         now,
         'provider',
         CONTRADICTION_AUDIT.RECORD_EXPIRED,
-        'fm_record',
+        'am_record',
         before.id,
         before,
         after,
@@ -1473,7 +1473,7 @@ export function createContradictionService(options = {}) {
         now,
         'her',
         CONTRADICTION_AUDIT.RECORD_RESTORED,
-        'fm_record',
+        'am_record',
         record.id,
         record,
         after,
@@ -1565,7 +1565,7 @@ export function createContradictionService(options = {}) {
         now,
         'her',
         CONTRADICTION_AUDIT.RECORD_SUPERSEDED,
-        'fm_record',
+        'am_record',
         oldRecord.id,
         oldRecord,
         afterOld,
@@ -1581,7 +1581,7 @@ export function createContradictionService(options = {}) {
           now,
           'her',
           CONTRADICTION_AUDIT.RECORD_SUPERSEDES_LINKED,
-          'fm_record',
+          'am_record',
           newRecord.id,
           newRecord,
           afterNew,

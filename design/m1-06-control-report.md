@@ -5,7 +5,7 @@
 - 范围：新增 M1-06 控制面服务与测试；为「全局暂停阻断自动读写」对
   recall / write / handle 做了小范围接线。**未改** `src/core/*`、`src/storage/*`、
   `migrations/*`、`src/contract/*`、`package.json`、`README.md`、任务清单；
-  **无 schema 变更**（全局暂停只用现有 `fm_meta` 的 `getMeta/setMeta`）。
+  **无 schema 变更**（全局暂停只用现有 `am_meta` 的 `getMeta/setMeta`）。
 - 基线：开工时 `npm test` 为 282/282（同任务清单快照）。并行期间独立 bug hunter
   新增了 `test/bug-hunt-round3.test.mjs`（R3-F1…F5）与另一个组新增了
   sensitive-card 测试；这些不是本组改动。**lead 已明确 R3-F1…F4 转 Recall 组长统一处理，
@@ -21,7 +21,7 @@
 | `design/m1-06-control-report.md`（新） | 本报告 |
 | `src/services/recall-service.mjs`（改，3 处） | 见 §4；全局暂停 + tombstone 硬过滤 |
 | `src/services/write-service.mjs`（改，1 处） | 见 §4；全局暂停时自动写入口返回 `NOT_OWNER` |
-| `src/provider/fish-memory-provider.mjs`（改） | 见 §4；每个 handle 建一个用该 handle Session Gate 鉴权的 control service |
+| `src/provider/associative-memory-provider.mjs`（改） | 见 §4；每个 handle 建一个用该 handle Session Gate 鉴权的 control service |
 | `src/provider/handle.mjs`（改） | 见 §4；`handle.internal.control` 非枚举入口 + handle 层全局暂停兜底 |
 
 ## 2. 接口
@@ -50,15 +50,15 @@ const control = createControlService({ store, now?, newId?, policyVersion?, auth
 |---|---|---|
 | `list(req)` / `search(req)` | `query?, state?/states?, entry?, paused?, sensitivity?, domain?, kind?, limit?, offset?` | `{ok, records:[summary], total, count, globalPaused}`；summary 含 `gist, herWords, confidence, curiosityState, lastTouchedAt, touchCount, touchKinds, sensitivity, paused, state, entry, kind, domain, scope, source{questionId,evidenceIds,evidence[],anchor}, createdAt, updatedAt`；按 createdAt↓（同刻 id↑）；排除 forgotten/tombstoned。`search` 即带 query 的 list |
 | `get(req)` / `getRecord(req)` | `id` | `{ok, record: summary, globalPaused}`；已删/不存在 → INVALID（暂停/DNM 仍可看） |
-| `pauseRecord(req)` / `pause(req)` | `recordId, reason?` | `{ok, recordId, record, changed, replayed}`；只改 `paused=true` + `updatedAt`；不动 `lastTouchedAt/touchCount/curiosityState`，不写 fm_touch；已暂停→changed:false 无新审计 |
+| `pauseRecord(req)` / `pause(req)` | `recordId, reason?` | `{ok, recordId, record, changed, replayed}`；只改 `paused=true` + `updatedAt`；不动 `lastTouchedAt/touchCount/curiosityState`，不写 am_touch；已暂停→changed:false 无新审计 |
 | `resumeRecord(req)` / `resume(req)` | 同上 | 同上，`paused=false`；恢复后 recall/read 重新可见 |
-| `deleteRecord(req)` / `delete(req)` / `forget(req)` | `recordId, reason?` | 置 `state='forgotten'`，写 `fm_tombstone{action:'forget', at, reasonHash=sha256(reason)}`，审计 `record_forgotten`；已有 tombstone → changed:false；之后 read/recall/控制面 list/get/why 均不可见，但记录行与审计还在 |
+| `deleteRecord(req)` / `delete(req)` / `forget(req)` | `recordId, reason?` | 置 `state='forgotten'`，写 `am_tombstone{action:'forget', at, reasonHash=sha256(reason)}`，审计 `record_forgotten`；已有 tombstone → changed:false；之后 read/recall/控制面 list/get/why 均不可见，但记录行与审计还在 |
 | `retractRecord(req)` / `retract(req)` | `recordId, reason?` | 置 `state='retracted'`（不写 tombstone），审计 `record_retracted`；recall/read 不可见，来源链仍可由 why 查看；控制面 list 仍显示 state=retracted |
 | `whyRemembered(req)` / `why_remembered(req)` | `recordId` 或 `id` | `{ok, recordId, record(+evidenceIds), evidenceIds, question, interest, appraisal(主), appraisals[], evidence[], touches[], audits[], anchor, chain[], why{...}}`。chain 顺序 question→appraisal→evidence→touch→(anchor)→record；anchor 记录的 anchor 来源取 `anchorKind/anchorSourceRef/ownerConfirmed/reviewAt`；audits 只取这些对象 id 相关的行。已 forgotten → INVALID |
 | `addDoNotMention(req)` / `doNotMentionAdd` / `do_not_mention_add` | `scope, target:{kind:'record'|'term', ref}, source?('owner' 缺省|'her'|'safety'), expiresAt?` | `{ok, doNotMentionId, doNotMention, changed, deduped, replayed}`；同 scope+target 的 active 未过期行 dedupe；审计 `do_not_mention_added` |
 | `revokeDoNotMention(req)` / `doNotMentionRevoke` / `do_not_mention_revoke` | `id` 或 `doNotMentionId`, `reason?` | 置 `state='revoked', revokedAt=now`；审计 `do_not_mention_revoked`；已撤销→changed:false；撤销后恢复可见（记录未删） |
 | `listDoNotMentions(req)` / `doNotMentionList` / `do_not_mention_list` | 可选 `state`, `scope` | `{ok, doNotMentions[], total}`；每行额外 `expired`, `activeNow` |
-| `pauseGlobal(req)` / `globalPause` / `pauseAll` | `reason?` | `{ok, paused:true, changed, replayed}`；`fm_meta['control.global_paused']='1'`；审计 `global_paused` |
+| `pauseGlobal(req)` / `globalPause` / `pauseAll` | `reason?` | `{ok, paused:true, changed, replayed}`；`am_meta['control.global_paused']='1'`；审计 `global_paused` |
 | `resumeGlobal(req)` / `globalResume` / `resumeAll` | — | `{ok, paused:false, changed, replayed}`；值写 `'0'`；审计 `global_resumed` |
 | `setGlobalPaused(req)` | `paused:boolean` | 路由到 pauseGlobal/resumeGlobal |
 | `globalState(req)` | — | `{ok, paused}`（鉴权） |
@@ -111,7 +111,7 @@ no-op（changed:false）与 opKey 回放不重复写审计。
 `src/services/write-service.mjs`
 - 顶部 import；`runOperation()`（约 :347）最前面：
   `if (isGlobalAutoPaused(store)) return fail(WRITE_SERVICE_CODES.NOT_OWNER, 'global pause is active');`
-  在 opKey 校验/executeOperation 之前 → 不占 fm_idempotency、不写任何行；resume 后
+  在 opKey 校验/executeOperation 之前 → 不占 am_idempotency、不写任何行；resume 后
   同一个 opKey 可重试成功。`openQuestion/appraiseAndCommit/recordAnchor/write` 都经它；
   控制面直接走 Repository，不经过 write-service，因此暂停期间仍可用。
 - 头部注释补一句。
@@ -125,7 +125,7 @@ no-op（changed:false）与 opKey 回放不重复写审计。
 - `handle.internal`（非枚举）新增 `control: controlService`；不新增 enumerable handle 字段：
   fish 的 11 methods / transfer 6 方法 / `Object.keys(handle)` 不变。
 
-`src/provider/fish-memory-provider.mjs`
+`src/provider/associative-memory-provider.mjs`
 - import `createControlService`；`registerConsumer` 在建立 gate 后、`createHandle` 前：
   ```js
   const controlService = createControlService({
@@ -161,15 +161,15 @@ no-op（changed:false）与 opKey 回放不重复写审计。
    「recall 已被过滤 → 交给 projection 的 hits/questions 无被禁内容，暂停/全局暂停时
    hits 为空、projection text=''」；raw callbacks 绕过 DNM 的 F5 属该缺口/M15-07。
    控制面不能凭此宣称「注入链路已完整接通」。
-3. **删除是 M1 最小语义**：`state='forgotten'` + `fm_tombstone` + 全读路径过滤；
+3. **删除是 M1 最小语义**：`state='forgotten'` + `am_tombstone` + 全读路径过滤；
    **未物理抹除** gist/herWords/evidence.quote，未清 FTS/向量/回执/备份——按任务表留 M2-03。
    审计仅存哈希/id，不含正文。
 4. 只做**单记录 `paused` + 全局暂停**两个设计已定的暂停；没有新增 session 级暂停。
-   全局暂停存 `fm_meta` 运行时 key（`control.global_paused` = `'1'/'0'`），无 schema 变更；
+   全局暂停存 `am_meta` 运行时 key（`control.global_paused` = `'1'/'0'`），无 schema 变更；
    除审计 at 外不单独记录暂停时间戳。
 5. 没有 UI / 设置页（M2）；「最小可见入口」是 `createControlService` API 与
    `handle.internal.control`（非 fish 契约、非枚举）。`handle.internal.control` 是
-   M1-03 provider 文件上的小接线，复查时看 `handle.mjs` / `fish-memory-provider.mjs`。
+   M1-03 provider 文件上的小接线，复查时看 `handle.mjs` / `associative-memory-provider.mjs`。
 6. 对已暂停记录再次 pause / 已撤回再次 retract / 已删再次 delete（新 opKey）返回
    `ok:true, changed:false`，不写新审计；同 opKey 回放返回 `replayed:true` + 原回执
    （不再执行）。缺 `opKey` 的写返回 INVALID；未找到 record/DNM 返回 INVALID。

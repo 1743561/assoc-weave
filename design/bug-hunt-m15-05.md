@@ -1,4 +1,4 @@
-# fish-memory M15-05 / M15-04 修复 独立 bug hunt
+# associative-memory M15-05 / M15-04 修复 独立 bug hunt
 
 日期：2026-12-27。范围：新代码 `src/services/association-service.mjs`、write-service 的
 `associationCandidateId` 边、handle 的 association 入口、`projectForStep` 的 beginTurn 接线，
@@ -13,7 +13,7 @@
 - 加 repro 后：`npm test` → **436 tests / 431 pass / 5 fail**（5 fail 全是下面 BH1–BH5 的
   期望正确行为；其余 431 条全绿，含 isolation）。
 - 全部 repro 用真 in-memory Repository / 真 createAssociationService / 真 writeService，
-  provider 用例用真 `createFishMemoryProvider` + 真 handle + fake descriptor（recallPort 返回空，
+  provider 用例用真 `createAssociativeMemoryProvider` + 真 handle + fake descriptor（recallPort 返回空，
   只让 projectForStep 成功；候选/边/记录均在真 Repository 中）。
 
 ## 1. 发现
@@ -31,7 +31,7 @@
   recall 里阻挡 `rec_raven`，`session:another-session` 不挡。
 - 复现（`BH-M15-05-1`；tests:97-125）：
   - records `rec_raven`（cue 命中）→ edge → `rec_bee`（gist 含「蜜蜂」）；
-  - 插 `fm_do_not_mention(scope:'session:desk-bh', target:{kind:'record',ref:'rec_bee'})`
+  - 插 `am_do_not_mention(scope:'session:desk-bh', target:{kind:'record',ref:'rec_bee'})`
     和 `(scope:'channel:owner:desk', target:{kind:'term',ref:'蜜蜂'})`（control-service
     允许任意非空 scope，两者 recall 都生效）；
   - `association.associate({opKey, cue:'渡鸦 人脸', sessionId:'desk-bh', turnId:'t'})`
@@ -133,7 +133,7 @@ candidate 不校验 status、不消费、不校验 session/turn
   旁路（可无 sessionId 调 associate 读候选）。建议别放返回对象或只放只读 debug。
 - **自带边加强/重复**：`applyAssociationCandidate` 在 tx 内按
   (from,to,relation) 找已有边再 `strengthenedAssociationStrength`+count+last+why+audit；
-  唯一索引 `uq_fm_association_edge_triple` 仍在；`edgeId` 不在 lookup 里（反向边会新建，
+  唯一索引 `uq_am_association_edge_triple` 仍在；`edgeId` 不在 lookup 里（反向边会新建，
   这是可议语义，但报告口径就是 directed triple）。事务里 insertRecord 后建边，抛错会
   整体回滚（未找到绕过）。
 - **self_recall 加强边**：`touch-service.mjs:410-441` 要求 `via==='self_recall'`、已有

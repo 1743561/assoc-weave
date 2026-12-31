@@ -1,6 +1,6 @@
 # Rust/WASM core modules
 
-## fish-memory-core-gates
+## associative-memory-core-gates
 
 Replaces `src/core/write-gates.mjs` decision logic and `src/core/text.mjs`
 `hasVisibleText` classification. Pure, zero I/O, zero clock, zero Rust
@@ -10,7 +10,7 @@ module at `src/wasm/write-gates-wasm.mjs` by `scripts/build-rust-wasm.mjs`.
 Build (requires `rustc`/`cargo` with target `wasm32-unknown-unknown`):
 
 ```powershell
-cd rust\fish-memory-core-gates
+cd rust\associative-memory-core-gates
 cargo build --release --target wasm32-unknown-unknown
 cd ..\..
 node scripts/build-rust-wasm.mjs

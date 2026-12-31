@@ -53,10 +53,10 @@ test('M2-04 DSH settings.slot probe: isolated web profile installs the bundle an
   assert.equal(injectionKey, 'settings.section');
   assert.equal(registration.name, 'settings.section');
   assert.equal(registration.id, 'm2-04-settings-slot-probe');
-  assert.equal(registration.label, '鱼记忆 M2-04');
+  assert.equal(registration.label, 'Associative Memory M2-04');
   const tree = registration.component({ close() {} });
   assert.equal(tree.props['data-m2-04-settings-slot'], 'mounted');
-  assert.ok(JSON.stringify(tree).includes('鱼记忆'));
+  assert.ok(JSON.stringify(tree).includes('Associative Memory'));
 
   // The throw-away isolated profile fixture (sanitized evidence, outside the
   // repo's excluded runtime state) has the

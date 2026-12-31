@@ -21,7 +21,7 @@
 | BH-XLOCAL-07 | 低 | X-07 | 合法写用的 opKey 含中文/空格时，整条 `write_gate_attempt` 被 validator 拒：分母漏 1、`counters.invalid++` |
 | BH-XLOCAL-08 | 低 | X-07 | sensitive anchor 被卡在 pending card（未写 record）却发 `write_gate_attempt anchor outcome:'passed'` |
 | BH-XLOCAL-09 | 低 | X-07 | ring 逐出后 `snapshot.counts` 是生命周期累计（3）而 `summary.eventCounts`/分母是窗口（2），同一 snapshot 无法对账 |
-| BH-XLOCAL-10（无测） | **中** | X-01 | safety「立即告知主人」仍只是写结果返回值 + fm_meta + audit；没有 push / 设置页 / UI / 其他 owner 可见入口，owner 不主动 list 就看不到 |
+| BH-XLOCAL-10（无测） | **中** | X-01 | safety「立即告知主人」仍只是写结果返回值 + am_meta + audit；没有 push / 设置页 / UI / 其他 owner 可见入口，owner 不主动 list 就看不到 |
 | BH-XLOCAL-11（无测） | 低 | X-07 | 只要当前有任一 owner:desk binding，`handle.internal.metrics()` **不带任何 session/context** 也 `ok:true`（继承 maintenanceAuthorized 的 no-arg 回退） |
 
 非 owner 绕过复核：未发现。`handle.update` pin/unpin、`internal.anchor.{pin,unpin,ack,revoke,list}` 都过
@@ -41,7 +41,7 @@ recall/read/projectForStep/control/settings/maintenance/index/metrics 等实测�
 - `recall` 386-430、`read` 433-467：`authorize(args)` 在调用 port 之前；`Promise.resolve(out).then(...)`
   **不再复验 gate / disposed**。
 
-**证据（BH-XLOCAL-01）**：真 `createFishMemoryProvider` + in-memory Repository，seed 一条记录。
+**证据（BH-XLOCAL-01）**：真 `createAssociativeMemoryProvider` + in-memory Repository，seed 一条记录。
 先 `await handle.internal.projectForStep({...scope,query:'渡鸦',mode:'companion',projection:{turnId:'bh-warm',…}})`
 （warm 让 lazy recall port 已加载，下一次 recall 同步完成、只剩 projection 自己的 await）。
 再发 `const p = handle.internal.projectForStep(…turnId:'bh-late'…)`，紧接着 `handle.releaseSession(SESSION)`
@@ -71,7 +71,7 @@ NOT_OWNER 且丢弃 state）。
 
 ## 2. X-01 safety notice：仍是「只存状态」+ 写结果返回，不是主动通知
 
-**位置**：`src/services/write-service.mjs:1655-1679`（fm_meta `anchor_safety_notice.v1:<id>` + audit
+**位置**：`src/services/write-service.mjs:1655-1679`（am_meta `anchor_safety_notice.v1:<id>` + audit
 `anchor_safety_notified`）、`:630-646`（仅 `hydrateAnchorResult` 把 `safetyNotice` 塞回返回）、
 `src/services/control-service.mjs:730-860`（owner 主动 list/ack/revoke）、
 `src/services/anchor-safety-notice.mjs:71-91`（view）。
@@ -142,7 +142,7 @@ Session Gate checked」的字面印象有落差。**建议**：metricsSnapshot �
   cleanup/consolidate 实测全部 NOT_OWNER（含 no-arg 读等）；dispose 后抽查的
   recall/read/projectForStep/settings/control/metrics 也全拒。`transfer.status` 无 journal 时
   ok:true 只回 `{phase:null,frozen:false,journal:null}`，无数据。
-- 新测试自身不是自比/空转：全部走真 `createFishMemoryProvider` + 真 in-memory `Repository` +
+- 新测试自身不是自比/空转：全部走真 `createAssociativeMemoryProvider` + 真 in-memory `Repository` +
   真实 handle 路径；没有手搓 service 或常量断言。但 `x01-anchor-closure` 的「safety 立即告知」只断言
   写返回值，不是 owner-visible 通知（见 §2）。
 

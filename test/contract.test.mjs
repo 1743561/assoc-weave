@@ -14,10 +14,10 @@ import {
   MEMORY_VERSION_SNAPSHOT,
   TRANSFER_METHODS,
 } from '../src/contract/contract-shape.mjs';
-import { createFakeFishMemoryService } from '../src/contract/fake-fish-memory-service.mjs';
+import { createFakeAssociativeMemoryService } from '../src/contract/fake-associative-memory-service.mjs';
 import {
   fishMemoryContractCandidates,
-  loadFishMemoryContract,
+  loadAssociativeMemoryContract,
 } from '../src/contract/fish-contract-loader.mjs';
 import {
   createProviderStub,
@@ -31,7 +31,7 @@ const vector = JSON.parse(
 
 // Hard M0 contract gate: missing the real module is a failure by default.
 // Only an explicit opt-in may use the degraded skip route.
-const loaded = await loadFishMemoryContract();
+const loaded = await loadAssociativeMemoryContract();
 const allowMissingContract = process.env.M0_ALLOW_MISSING_CONTRACT === '1';
 const missingContractMessage = loaded
   ? undefined
@@ -75,26 +75,26 @@ const SAMPLE_PROJECTION = {
 };
 
 async function createProbe(options = {}) {
-  const service = await createFakeFishMemoryService({
+  const service = await createFakeAssociativeMemoryService({
     loaded,
     ownerId: options.ownerId ?? 'm0-owner',
     sessions: options.sessions ?? SESSIONS,
     paused: options.paused ?? false,
   });
-  assert.ok(service, 'createFakeFishMemoryService needs the loaded real contract');
+  assert.ok(service, 'createFakeAssociativeMemoryService needs the loaded real contract');
   const stub =
     options.stub ??
     createProviderStub({
       recallHits: options.recallHits ?? [{ id: 'hit-1', text: 'owner desk only' }],
     });
   const unregister = service.registerProvider(stub);
-  const handle = options.connect === false ? null : service.connect('fish-memory-m0');
+  const handle = options.connect === false ? null : service.connect('associative-memory-m0');
   return {
     service,
     stub,
     handle,
     unregister,
-    descriptor: service.descriptorFor('fish-memory-m0'),
+    descriptor: service.descriptorFor('associative-memory-m0'),
   };
 }
 
@@ -179,7 +179,7 @@ contractTest('contract: providerId prefers backend and falls back to provider', 
   const { providerId } = loaded.module;
   assert.equal(providerId({ backend: 'memu', provider: 'fallback' }), 'memu');
   assert.equal(providerId({ provider: 'fallback' }), 'fallback');
-  assert.equal(providerId({ backend: 'fish-memory-m0' }), 'fish-memory-m0');
+  assert.equal(providerId({ backend: 'associative-memory-m0' }), 'associative-memory-m0');
   assert.equal(providerId({}), undefined);
   assert.equal(providerId(null), undefined);
   assert.equal(providerId({ backend: '', provider: 'fallback' }), 'fallback');
@@ -257,11 +257,11 @@ contractTest('contract: compatibleProvider accepts the stub and rejects broken m
 // ---------------------------------------------------------------------------
 
 contractTest('fake service: register/list, incompatible ignored, duplicate id refused, unregister safe without connect', async () => {
-  const service = await createFakeFishMemoryService({ loaded, sessions: SESSIONS });
+  const service = await createFakeAssociativeMemoryService({ loaded, sessions: SESSIONS });
   const stub = createProviderStub();
   const unregister = service.registerProvider(stub);
 
-  assert.deepEqual(service.list().map((row) => row.id), ['fish-memory-m0']);
+  assert.deepEqual(service.list().map((row) => row.id), ['associative-memory-m0']);
   assert.equal(service.list()[0].connected, false);
   assert.equal(service.list()[0].label, stub.manifest.label);
 
@@ -289,20 +289,20 @@ contractTest('fake service: register/list, incompatible ignored, duplicate id re
   unregister();
   assert.deepEqual(service.list(), []);
   assert.equal(stub.__debug().disposed, false, 'no handle was created, so there was nothing to dispose');
-  assert.throws(() => service.connect('fish-memory-m0'), /not registered/);
+  assert.throws(() => service.connect('associative-memory-m0'), /not registered/);
 });
 
 contractTest('fake service: descriptor exposes the known keys/functions and mirrors the injected ledger', async () => {
   const { service } = await createProbe({ connect: false });
-  assert.equal(service.descriptorFor('fish-memory-m0'), null);
+  assert.equal(service.descriptorFor('associative-memory-m0'), null);
   assert.deepEqual(service.manifest, {
     protocol: loaded.module.MEMORY_PROTOCOL,
     version: loaded.module.MEMORY_VERSION,
     consumer: 'dsh-fish',
   });
 
-  service.connect('fish-memory-m0');
-  const descriptor = service.descriptorFor('fish-memory-m0');
+  service.connect('associative-memory-m0');
+  const descriptor = service.descriptorFor('associative-memory-m0');
   for (const key of DESCRIPTOR_KEYS) {
     assert.ok(Object.hasOwn(descriptor, key), `descriptor.${key} must exist`);
   }
@@ -364,7 +364,7 @@ contractTest('fake service: connect returns a complete handle; status is sync; u
   assert.deepEqual(Object.keys(status), ['connected']);
   assert.equal(service.list()[0].connected, false);
 
-  confirmEnable(service, service.descriptorFor('fish-memory-m0'));
+  confirmEnable(service, service.descriptorFor('associative-memory-m0'));
   assert.equal(handle.status().connected, true);
   assert.equal(service.list()[0].connected, true);
 
@@ -613,7 +613,7 @@ test('isolation: probe sources have no write/network API and use only the read-o
   const sourcePaths = [
     ['contract-shape.mjs', '../src/contract/contract-shape.mjs'],
     ['fish-contract-loader.mjs', '../src/contract/fish-contract-loader.mjs'],
-    ['fake-fish-memory-service.mjs', '../src/contract/fake-fish-memory-service.mjs'],
+    ['fake-associative-memory-service.mjs', '../src/contract/fake-associative-memory-service.mjs'],
     ['provider-stub.mjs', '../src/contract/provider-stub.mjs'],
     ['probe-contract.mjs', '../scripts/probe-contract.mjs'],
   ];
@@ -647,7 +647,7 @@ test('isolation: probe sources have no write/network API and use only the read-o
   );
   assert.match(loader, /import\s*\{\s*existsSync\s*\}\s*from\s*'node:fs'/);
 
-  for (const name of ['contract-shape.mjs', 'provider-stub.mjs', 'fake-fish-memory-service.mjs']) {
+  for (const name of ['contract-shape.mjs', 'provider-stub.mjs', 'fake-associative-memory-service.mjs']) {
     const text = byName.get(name);
     assert.equal(/from\s+['"]node:/.test(text), false, `${name} must stay in-memory`);
     assert.equal(/\bprocess\.env\b/.test(text), false, `${name} must not read the ambient env`);
@@ -661,7 +661,7 @@ test('isolation: probe sources have no write/network API and use only the read-o
     : null;
 
   if (loaded) {
-    const service = await createFakeFishMemoryService({ loaded, sessions: SESSIONS });
+    const service = await createFakeAssociativeMemoryService({ loaded, sessions: SESSIONS });
     assert.equal(service.__debug().fake, true);
     assert.equal(service.__debug().contractPath, loaded.path);
     assert.equal(
@@ -673,8 +673,8 @@ test('isolation: probe sources have no write/network API and use only the read-o
 
     const stub = createProviderStub();
     const unregister = service.registerProvider(stub);
-    const handle = service.connect('fish-memory-m0');
-    const descriptor = service.descriptorFor('fish-memory-m0');
+    const handle = service.connect('associative-memory-m0');
+    const descriptor = service.descriptorFor('associative-memory-m0');
     descriptor.requestConnection({ enabled: true });
     handle.bindSession('desk-1', { channelId: OWNER_DESK, projection: SAMPLE_PROJECTION });
     ownerRecall(handle);

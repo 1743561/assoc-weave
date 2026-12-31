@@ -15,7 +15,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { CAPABILITIES_SNAPSHOT } from '../src/contract/contract-shape.mjs';
-import { createFishMemoryProvider } from '../src/provider/fish-memory-provider.mjs';
+import { createAssociativeMemoryProvider } from '../src/provider/associative-memory-provider.mjs';
 import { createProjectionRuntime } from '../src/provider/projection-runtime.mjs';
 import { openDb } from '../src/storage/sqlite.mjs';
 import { Repository } from '../src/storage/repository.mjs';
@@ -153,7 +153,7 @@ function makeWorld(t, { sessions = [SESSION, OTHER_SESSION], now = NOW } = {}) {
   const repo = new Repository(db, { now: () => clock.now });
   t.after(() => repo.close());
   let idSeq = 0;
-  const provider = createFishMemoryProvider({
+  const provider = createAssociativeMemoryProvider({
     repository: repo,
     now: () => clock.now,
     newId: (prefix) => `${prefix}_dnmfp_${++idSeq}`,

@@ -15,7 +15,7 @@ M2-04 本地 HTTP owner UI/token、X-07 metrics（`src/telemetry/metrics.mjs`）
 
 ## 发现
 
-### BH-M2R2-01【高｜功能阻断】fish 只 freeze source；fish-memory 当 **target** 时永远没有 journal，backup/stage 一律 STALE —— 六步只在“同 handle 自导自演”里成立
+### BH-M2R2-01【高｜功能阻断】fish 只 freeze source；associative-memory 当 **target** 时永远没有 journal，backup/stage 一律 STALE —— 六步只在“同 handle 自导自演”里成立
 
 - 真实 fish 1.3.5（`_tmp/fish-1.3.5-embodied/lib/memory-transaction.js`）：
   :19 只调 `await source.freeze?.()`，**没有任何 target.freeze**；:27-35 随后
@@ -58,7 +58,7 @@ M2-04 本地 HTTP owner UI/token、X-07 metrics（`src/telemetry/metrics.mjs`）
 ### BH-M2R2-03【中】`transfer-frozen` 只在 `handle.authorize()` 里查；settings / curiosityTouch / maintenance / contradiction / evidence / cleanup 直接用 `gate.authorize`，冻结期间仍能改源（settings.deleteRecord 返回 ok:true）
 
 - `src/provider/handle.mjs:302-313` 的 `authorize()` 加了 `transferService.isFrozen() → transfer-frozen`；
-  但 settings（`fish-memory-provider.mjs:515` `authorize: gate.authorize`）、
+  但 settings（`associative-memory-provider.mjs:515` `authorize: gate.authorize`）、
   `curiosityTouch`（handle:647）、`cleanupGate`（:975）、`maintenanceAuthorized`（:1131）、
   `contradictionCall`（:1418）、`evidenceLifecycleCall`（:1472）、association（:843/:892）
   都直接调 `gate.authorize`，不经 `authorize()`。冻结只对 recall/read/write/consolidate/control 生效。
@@ -95,7 +95,7 @@ M2-04 本地 HTTP owner UI/token、X-07 metrics（`src/telemetry/metrics.mjs`）
   incoming snapshot 的 hash 写进 journal。`stage` :830 的 `snapshotHash === null → STALE`
   再也拦不住（backup 已经写上了）。
 - 复现 BH M2R2-05：tx1 freeze→export 得 snapshot→raw service rollback（不触发 handle 的
-  index catch-up，避免 fm_meta index_* 让 contentHash 正当变化）→ handle freeze(tx2)
+  index catch-up，避免 am_meta index_* 让 contentHash 正当变化）→ handle freeze(tx2)
   （不 export）→ 把 tx1 的 snapshot 交给 `backup(snapshot,'tx-skip-2')` → 成功 →
   stage/removeSource/activate 全部 ok，phase complete。
 - 影响：状态链的 “snapshot” 步可被跳过，调用方可用别处/旧快照作为本 tx 的快照；
@@ -122,7 +122,7 @@ M2-04 本地 HTTP owner UI/token、X-07 metrics（`src/telemetry/metrics.mjs`）
   `--token` 用法是固定值。任何读报告的人都能复用它（若端口/Token 被再次使用）。
 - 实测（2026-12-27 本 hunt 时）：`Invoke-WebRequest http://127.0.0.1:64321/api/view?token=...`
   连接被拒；`Get-NetTCPConnection -LocalPort 64321` 无监听；无 node.exe 进程。
-  `.settings-ui/fish-memory-settings-ui.sqlite(+ -wal 576KB, -shm)` 仍在（seed demo 数据）。
+  `.settings-ui/associative-memory-settings-ui.sqlite(+ -wal 576KB, -shm)` 仍在（seed demo 数据）。
 - 建议：从 report/任何文件里删掉 token 字面量（改 `<redacted>`），若曾用过就轮换；
   报告不要声称实例仍在运行；清理 `.settings-ui` 的 DB/WAL。server 自身未发现把 token
   写日志（只有 CLI 打印的 `urlWithToken` 和返回对象）。
@@ -166,12 +166,12 @@ M2-04 本地 HTTP owner UI/token、X-07 metrics（`src/telemetry/metrics.mjs`）
     closure report 却已判 X-01/X-04/X-05 CLOSED。两份同为 668 快照，需 lead 统一。
   - closure report :62-64 还写 “X-07 指标字典仍是 `[ ]`（无 anchor_stats…）”，但当前
     `METRIC_NAMES` 已有 anchor_stats（19 个名字，fixture 16 tests）——是一处过期描述。
-  - 未发现 ledger 的 9 个 DEC 默认文案与 `fish-memory-tasks-v1.1.md:166-174` 有出入。
+  - 未发现 ledger 的 9 个 DEC 默认文案与 `associative-memory-tasks-v1.1.md:166-174` 有出入。
 
 ## 复跑
 
 ```powershell
-cd fish-memory-m0-sandbox
+cd associative-memory
 node --test --test-concurrency=1 --test-isolation=none test/bug-hunt-m2-round2.test.mjs
 # 7 tests / 0 pass / 7 fail（全部是上面 7 条复现）
 npm test

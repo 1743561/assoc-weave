@@ -12,7 +12,7 @@
 | `src/provider/session-gate.mjs` | fish descriptor 契约校验 + Session / Channel Gate（only `owner:desk`，每次读写重验） |
 | `src/provider/handle.mjs` | 11 个 fish handle 方法 + transfer 6 方法；`write` 接 M1-04 write-service；recall/read 接 M1-05 recall-service |
 | `src/provider/recall-bridge.mjs` | 可注入 recallPort + 懒发现 `src/services/recall-service.mjs`（已实际接到 M1-05） |
-| `src/provider/fish-memory-provider.mjs` | `manifest` + `registerConsumer(descriptor) → handle` 同步；Repository / write-service 装配 |
+| `src/provider/associative-memory-provider.mjs` | `manifest` + `registerConsumer(descriptor) → handle` 同步；Repository / write-service 装配 |
 | `test/provider-session-gate.test.mjs` | 9 tests：descriptor 19 keys、通道 fail-closed、无 cwd/preset fallback、runtime 重验、release/dispose、bridge |
 | `test/provider-handle.test.mjs` | 14 tests：真 contract compatibleProvider、11+6、status、binding、release/dispose、真 Repository 写链、recall port、50 次 recall 只读、transfer |
 | `test/provider-recall-wiring.test.mjs` | 2 tests：懒发现 M1-05 recall-service 并走通 recall/read + 50 次只读；release 后 NOT_OWNER |
@@ -22,9 +22,9 @@
 ## provider 外部接口
 
 ```js
-import { createFishMemoryProvider } from './src/provider/fish-memory-provider.mjs';
+import { createAssociativeMemoryProvider } from './src/provider/associative-memory-provider.mjs';
 
-const provider = createFishMemoryProvider({
+const provider = createAssociativeMemoryProvider({
   repository,          // 或 databasePath（则由 provider 打开 Repository，close 时关）
   now, newId,          // 可注入，测试用固定 NOW；不传沿用 write-service 默认
   confidencePolicy, policyVersion, allowActive,
@@ -35,10 +35,10 @@ const provider = createFishMemoryProvider({
 ```
 
 - `manifest`: `protocol:'dsh.memory-integration'`, `version:1`,
-  `provider/backend:'fish-memory-m1'`, `label:'fish-memory m1 owner:desk'`,
+  `provider/backend:'associative-memory-m1'`, `label:'associative-memory m1 owner:desk'`,
   12 项 `CAPABILITIES_SNAPSHOT`, `tools:[]`。
   已用真实 `memory-contract.js` 的 `compatibleProvider(provider) === true` 与
-  `FakeFishMemoryService.registerProvider/connect` 实测通过。
+  `FakeAssociativeMemoryService.registerProvider/connect` 实测通过。
 - `registerConsumer(descriptor)` **同步**返回 handle；descriptor 必须是真实契约的
   19 个 keys（7 data + 12 functions）、protocol/versionRange/id/ownerId/... 检查复用
   `provider-stub.assertDescriptorShape`，缺 key 直接 TypeError，不会建半个 handle。
@@ -123,12 +123,12 @@ replay（`replayed:true`，无重复）→ record_anchor（entry=anchor，不写
   sanitizeMemory, isEnabled, isPaused})` 由 `recall-bridge.mjs` 懒发现并逐 handle 构造；
   `authorize` 就是该 handle 的 `gate.authorize(request.sessionId, request.context)`，
   `sanitizeMemory` 是 descriptor 的，isEnabled/isPaused 也传了。
-- 实测：`createFishMemoryProvider({repository})`（不注入 port）
+- 实测：`createAssociativeMemoryProvider({repository})`（不注入 port）
   → `registerConsumer` → `bindSession(owner:desk, projection)` →
   首次 `await handle.recall(...)` 得 `{ok:true,hits,files,errors:[],...}`（file 带
-  `provider:'fish-memory-provider'`）、`handle.read(...)` 得 `{ref,body,title,...}`；
+  `provider:'associative-memory-provider'`）、`handle.read(...)` 得 `{ref,body,title,...}`；
   release 后同调 `errors:['NOT_OWNER']`；50 次 recall 不改 lastTouchedAt/touchCount/
-  curiosityState，fm_touch 0 行。既有 recall 组 `test/recall.test.mjs` 的 wiring 也过。
+  curiosityState，am_touch 0 行。既有 recall 组 `test/recall.test.mjs` 的 wiring 也过。
 - 无 recall-service / 无注入 port 的兜底：`recall` 空成功、`read` null，不写任何东西。
 
 ## 测试

@@ -31,11 +31,11 @@
  * here reads fish's events.jsonl or backfills pre-existing events, so an
  * already-migrated old memory is never replayed as a new event.
  *
- * Storage: one fm_meta row per event, key `event_ledger.v1:<eventId>`. fm_meta
+ * Storage: one am_meta row per event, key `event_ledger.v1:<eventId>`. am_meta
  * is already part of the canonical snapshot/transfer (transfer.* is the only
  * excluded prefix) and of clear/restore, so the ledger travels with the
  * library across a backend transfer without adding a 17th canonical table
- * (design v1.1 caps the physical schema at 16 fm_* tables).
+ * (design v1.1 caps the physical schema at 16 am_* tables).
  */
 
 import { createHash, randomUUID } from 'node:crypto';
@@ -302,7 +302,7 @@ export function createEventLedgerService(options = {}) {
           repository.insertAudit({
             id: nextId('audit'), at: createdAt, actor: 'provider',
             action: method === 'project' ? EVENT_LEDGER_AUDIT.PROJECTED : EVENT_LEDGER_AUDIT.INGESTED,
-            objectType: 'fm_event_ledger', objectId: eventId,
+            objectType: 'am_event_ledger', objectId: eventId,
             beforeHash: null, afterHash: payloadHash, policyVersion,
             note: 'receipt-only; no automatic memory encoding',
           });
@@ -375,7 +375,7 @@ export function createEventLedgerService(options = {}) {
             at: createdAt,
             actor: 'provider',
             action: method === 'project' ? EVENT_LEDGER_AUDIT.PROJECTED : EVENT_LEDGER_AUDIT.INGESTED,
-            objectType: 'fm_event_ledger',
+            objectType: 'am_event_ledger',
             objectId: eventId,
             beforeHash: null,
             afterHash: payloadHash,
@@ -410,7 +410,7 @@ export function createEventLedgerService(options = {}) {
         policyVersion,
       });
       // newCuriosityRecord carries evidenceIds for the write-service path;
-      // fm_record_evidence is a join table, there is no evidenceIds column.
+      // am_record_evidence is a join table, there is no evidenceIds column.
       delete record.evidenceIds;
       repository.insertRecord(record);
       const ledgerRow = {
@@ -439,7 +439,7 @@ export function createEventLedgerService(options = {}) {
           at: createdAt,
           actor: 'provider',
           action: method === 'project' ? EVENT_LEDGER_AUDIT.PROJECTED : EVENT_LEDGER_AUDIT.INGESTED,
-          objectType: 'fm_event_ledger',
+          objectType: 'am_event_ledger',
           objectId: eventId,
           beforeHash: null,
           afterHash: payloadHash,
@@ -573,7 +573,7 @@ export function createEventLedgerService(options = {}) {
 
 /**
  * BH3 (FM-03): forget() must remove the event ledger's raw-text copy in the
- * SAME transaction as the record/tombstone scrub. Scan fm_meta for ledger
+ * SAME transaction as the record/tombstone scrub. Scan am_meta for ledger
  * entries linked to this recordId (covers project() and ingest() alike) and
  * drop their body fields, keeping only locator/digest fields (eventId,
  * payloadHash, textHash, recordId, ...). Old rows get textHash computed so

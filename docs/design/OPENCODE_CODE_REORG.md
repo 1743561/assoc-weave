@@ -6,14 +6,14 @@
 ## 0. 原则与验收
 
 - **只做不改变行为的移动/拆文件**；不同时改逻辑、删别名、改常量、刷新旧报告。
-- 无 git：先对整个 `fish-memory-m0-sandbox` 做**副本快照**（放到工作区 `_backup/` 或工作区外，别复制进项目测试会扫描的路径），记文件清单哈希。每阶段结束对比与跑全量测试。
-- 冻结基准是 741 tests/pass、0 fail/skip；写时实跑 749。每批都先 `cd fish-memory-m0-sandbox && npm test`，要求 exit 0 且 0 fail/skip/todo；如测试数变化只能来自预期新增用例。回退时整批回退，不夹带其他改动。
+- 无 git：先对整个 `associative-memory` 做**副本快照**（放到工作区 `_backup/` 或工作区外，别复制进项目测试会扫描的路径），记文件清单哈希。每阶段结束对比与跑全量测试。
+- 冻结基准是 741 tests/pass、0 fail/skip；写时实跑 749。每批都先 `cd associative-memory && npm test`，要求 exit 0 且 0 fail/skip/todo；如测试数变化只能来自预期新增用例。回退时整批回退，不夹带其他改动。
 - 保持 `node:test` 可发现（文件名 `*.test.mjs`）、`test:core` 的硬编码路径、`isolation.test.mjs:231-243` 的临时 SQLite 白名单以及 scripts harness 的相对路径。改路径前先更新调用方/白名单，不能“改完再看”。
 
 ## 1. 目标结构与边界
 
 ```text
-fish-memory-m0-sandbox/src/
+associative-memory/src/
   index.mjs                         # 只导 core；不扩为全仓 barrel
   core/                             # 纯规则，无 I/O/环境时钟（保持不动）
   contract/                         # contract-shape + loader + fake/stub（测试探针）
@@ -28,8 +28,8 @@ fish-memory-m0-sandbox/src/
     governance/                     # control/settings/cleanup/consolidate/audit/指标
     transfer/                       # transfer-service
   provider/
-    index.mjs                       # 只导 createFishMemoryProvider + 稳定常量
-    fish-memory-provider.mjs        # create + registerConsumer 装配
+    index.mjs                       # 只导 createAssociativeMemoryProvider + 稳定常量
+    associative-memory-provider.mjs        # create + registerConsumer 装配
     handle.mjs                      # 薄合同门面
     internal/
       write.mjs
@@ -43,13 +43,13 @@ fish-memory-m0-sandbox/src/
     recall-bridge.mjs
 ```
 
-`src/index.mjs` 继续是唯一的顶层公共 barrel，只重导出 `core/*`；`services` 不设总 barrel。各 domain 的 `index.mjs` 只列该域稳定 API；`provider/index.mjs` 只 re-export `createFishMemoryProvider`（及确定不在变的 ID/常量）。内部路径保持直接相对 import，避免把 provider/private 出口全暴露成公共 API。
+`src/index.mjs` 继续是唯一的顶层公共 barrel，只重导出 `core/*`；`services` 不设总 barrel。各 domain 的 `index.mjs` 只列该域稳定 API；`provider/index.mjs` 只 re-export `createAssociativeMemoryProvider`（及确定不在变的 ID/常量）。内部路径保持直接相对 import，避免把 provider/private 出口全暴露成公共 API。
 
 **合并候选**：不建议整并业务 service 文件（会打散门禁/职责）；唯一适合考虑的是把逐文件复制的纯 guards（冻结快照 `isNonEmptyString` 15 处、`isPlainObject` 22 处）抽到单一内部模块（例如 `src/internal/guards.mjs`，不放进公共 barrel）。先逐份确认实现语义确实相同（尤其原型/判空），再以单独一批改动；不夹在 move 批中，更不要先改 `core` 的零 I/O 边界。
 
 ## 2. Phase 1：barrel/文档（不动行为）
 
-1. 新增 `src/provider/index.mjs`，只重导出 `createFishMemoryProvider` 与确认稳定的常量；不要从 `src/index.mjs` 再导 provider。
+1. 新增 `src/provider/index.mjs`，只重导出 `createAssociativeMemoryProvider` 与确认稳定的常量；不要从 `src/index.mjs` 再导 provider。
 2. 可新增一份简短的模块地图（或用本目录文档）；不修改旧 gate 报告/矩阵/证据。
 3. 验收：无源码逻辑变动；`npm test` 全绿；`src/index.mjs` 仍只导出 8 个 core 模块。
 
@@ -69,7 +69,7 @@ fish-memory-m0-sandbox/src/
 **必须保持的接线语义：**
 
 - `handle.mjs:2826` 的顶层枚举形状、11 个合同方法 + `manifest`、`handle.transfer` 六个合同方法；`handle.internal` 仍在 `:2848` 为非枚举只读对象，全部键/别名不改（有大量 snake/camel/旧名）。
-- `fish-memory-provider.mjs:464-475` 把每个 handle 的 `gate.authorize` 包成 transfer-frozen 检查，`rawGateAuthorize` 仍供 transfer 服务使用；不要拆散或复制 gate。每次入口重验、global pause、disposed、owner:desk、session generation/epoch 逻辑不能改顺序或绕过。
+- `associative-memory-provider.mjs:464-475` 把每个 handle 的 `gate.authorize` 包成 transfer-frozen 检查，`rawGateAuthorize` 仍供 transfer 服务使用；不要拆散或复制 gate。每次入口重验、global pause、disposed、owner:desk、session generation/epoch 逻辑不能改顺序或绕过。
 - handle 闭包中的 `state`、epoch、turn/projection 状态、maintenance/index scheduler、association/touch service 等必须**每 handle 一份**；子模块只接收依赖，不要新建第二套或模块级单例。
 - `__debug` 仍不可枚举；不要为了拆文件改变错误回包形状、字段、别名、对象冻结。拆完用现有 provider/ownership/integration/e2e 测试做行为网。
 - 不改变 `project/ingest` 占位与 `update` 的 pin/unpin 边界（这是 M0-08 记录的已知边界，留给专门任务）；不为图省事补写未设计功能。

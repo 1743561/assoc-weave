@@ -1,13 +1,13 @@
 # M15-07 — DoNotMention 全路径硬过滤 报告
 
-日期：2026-12-27。项目：`fish-memory-m0-sandbox`。
+日期：2026-12-27。项目：`associative-memory`。
 
 ## 0. 结论
 
 - **完成**：read / recall（含 files、gaps、questions）/ Context Projection（hits、questions、callbacks）/
   association 候选与 turn-state / index search / owner export 都走**同一个** DoNotMention 语义；
   scope、source、expiresAt、revoked、未过期 active 全部覆盖。
-- **只过滤，不删除**：DNM 生效期间 `fm_record` 行与原字段保持不变；撤销或到期后恢复可见；
+- **只过滤，不删除**：DNM 生效期间 `am_record` 行与原字段保持不变；撤销或到期后恢复可见；
   control 面（owner 管理入口）仍能看到记录与 DNM 条目，便于撤销。
 - **新增测试**：`test/dnm-fullpath.test.mjs` 11 条（真 Repository、真 provider/handle、真 recall /
   projection / association / indexer / cleanup export）。**本报告落笔时 `npm test` 全量 496/496 绿**。
@@ -70,7 +70,7 @@ DoNotMention 判定收拢成一份：
 - `src/provider/projection-runtime.mjs`：新增 `store`/`now` option；每次 `projectForStep` 从 Repository
   构造 active+scope matcher + 完整 recordFilter（state/paused/scope/time/DNM/tombstone）；读失败空 UNAVAILABLE。
 - `src/provider/handle.mjs`：createProjectionRuntime 传 `store: repository` 与 `now`；deps 增 `now`。
-- `src/provider/fish-memory-provider.mjs`：createHandle 传 `opts.now`（已有并行 encounter 改动保留）。
+- `src/provider/associative-memory-provider.mjs`：createHandle 传 `opts.now`（已有并行 encounter 改动保留）。
 - `src/services/association-service.mjs`：import 共享 DNM；新增 `dnmForContext` / `candidateBlocked` /
   `stateView(state,dnm)` 动态过滤（replay、state、notes、markCandidate、recordUnderstanding、getCandidate、consumeCandidate、beginTurn）。
 - `src/indexer/indexer.mjs`：`loadDoNotMentionMatcher` 改为共享 matcher（删除本地 scope/JSON 解析重复实现）。

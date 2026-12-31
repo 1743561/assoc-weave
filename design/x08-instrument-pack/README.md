@@ -3,7 +3,7 @@
 > 版本：`x08-instrument-pack.v1` · 2026-12-30
 > **状态：工具包已齐，nothing collected；X-08 仍 `[~]`。** 本目录只有空白模板、题面和 schema，没有任何真人回答、盲评标签或研究数据。
 
-路径约定：未注明时，`design/…`、`src/…`、`scripts/…` 相对 sandbox 根 `fish-memory-m0-sandbox/`；上级设计文档从本目录写 `../../../design/…`。
+路径约定：未注明时，`design/…`、`src/…`、`scripts/…` 相对 sandbox 根 `associative-memory/`；上级设计文档从本目录写 `../../../design/…`。
 
 ## 用途
 
@@ -57,6 +57,6 @@
 - `design/x-02-self-recall-sampling-plan.md` §4.2（四选盲评协议；self_recall 另表，不在本 30 行评分表内）
 - `src/services/x08-sampling.mjs`（`X08_AUTO_WRITE_LABELS`、`X08_ANSWERED_LABELS`、`X08_DEPENDENCY_AUTONOMY_SCHEMA`、`validateDependencyAutonomyResponse`）
 - `design/metrics-dictionary.md` §3.15 与 `src/telemetry/metrics.mjs`（`dependency_autonomy` 的原意）
-- `../../../design/fish-memory-design-v1.0.md` §9（30 天后回访三件事）
+- `../../../design/associative-memory-design-v1.0.md` §9（30 天后回访三件事）
 
 `generalRemembered` / `generalUnderstood` 是应 lead 2026-12-30 要求新增的 T0/T30 可比较单题，**不是原方案既有字段，也不是已认证量表**；只留本地描述，不进 X-07 `dependency_autonomy` 事件/collector。

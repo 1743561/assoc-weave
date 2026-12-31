@@ -1,21 +1,21 @@
 # X-08 盲评指南 — 20 条 autoWrite + 10 条 answered
 
 > 版本 `x08-blind-review.v1` · 2026-12-30
-> 依据：`design/x-08-user-study-plan.md` §5；`design/x-02-self-recall-sampling-plan.md` §4.2；`src/services/x08-sampling.mjs`；`../../../design/fish-memory-design-v1.0.md` §9
+> 依据：`design/x-08-user-study-plan.md` §5；`design/x-02-self-recall-sampling-plan.md` §4.2；`src/services/x08-sampling.mjs`；`../../../design/associative-memory-design-v1.0.md` §9
 > 这是**空白操作指南**：当前没有标签/真人数据，不预填任何 `sampleId`，不改旧脚本或真实库。
 
 ## 1. 输入与输出
 
 - 输入：`scripts/x08-sample.mjs` 在 owner 临时目录产出的 `auto-write-packet.json`（默认最多 20）和 `answered-packet.json`（默认最多 10）；每项有匿名 `sampleId`。包是真实原文，**不得提交进仓库/聊天**。self_recall 用另一份 `self-recall-packet.json` 和 X-02 四选协议，不在本 30 行评分表内。
 - 输出：`blind-review-score-sheet.csv` → 主人人工填写 → 转成 `labels.json`（`autoWrite`/`answered` 数组，每个仅 `sampleId` + `label`）给 `scripts/x08-review.mjs --labels`。reason、辅助 1–5、general 项不进既有 `x08-review.mjs` 的汇总。
-- 没有可用样本（如当前 `fm_question(state=answered)=0`）就空着，**不补样**、不造 `sampleId`。
+- 没有可用样本（如当前 `am_question(state=answered)=0`）就空着，**不补样**、不造 `sampleId`。
 
 ## 2. 抽样、匿名与随机化
 
 | 包 | 来源/合格条件（见 `src/services/x08-sampling.mjs`） | 默认上限 | 审阅员看到 |
 |---|---|---|---|
-| autoWrite | `fm_record`：`entry='curiosity'`、非 `forgotten/retracted`、`gist` 非空；`buildAutoWriteReviewPacket` | 20 | `sampleId, recordId, gist, kind, confidence, state, curiosityState, at`（不含 herWords/opKey） |
-| answered | `fm_question.state='answered'` 且有 text/question/gist；`buildAnsweredReviewPacket` | 10 | `sampleId, questionId, text, herWords, at` |
+| autoWrite | `am_record`：`entry='curiosity'`、非 `forgotten/retracted`、`gist` 非空；`buildAutoWriteReviewPacket` | 20 | `sampleId, recordId, gist, kind, confidence, state, curiosityState, at`（不含 herWords/opKey） |
+| answered | `am_question.state='answered'` 且有 text/question/gist；`buildAnsweredReviewPacket` | 10 | `sampleId, questionId, text, herWords, at` |
 
 - 抽样：`selectDeterministicSample` 按 `sha256(seed \0 namespace \0 id)` 排序取前 N；**不足 N 取全部，不补足**。`sampleId` 是哈希别名（`x08aw_…` / `x08an_…`），不是真名；包仍含 `recordId`，只能 owner 侧使用。不要把 `sampleId` 当“已彻底去标识”的保证。
 - 随机化：用 `weekly-seeds.template.csv` 的固定 seed；`scripts/x08-sample.mjs --seed <seed>` 会按 seed 派生各包的内部子种子，实际值以 `sampling-meta.json` 为准。不要重抽、不要按好看/熟悉程度挑、不要改包内顺序。若另做顺序随机化，先用独立 `review_order_seed` 记录，再照该顺序评。

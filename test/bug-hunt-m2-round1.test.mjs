@@ -10,14 +10,14 @@ import assert from 'node:assert/strict';
 
 import { openDb } from '../src/storage/sqlite.mjs';
 import { Repository } from '../src/storage/repository.mjs';
-import { createFishMemoryProvider, PROVIDER_ID } from '../src/provider/fish-memory-provider.mjs';
-import { createFakeFishMemoryService } from '../src/contract/fake-fish-memory-service.mjs';
-import { loadFishMemoryContract } from '../src/contract/fish-contract-loader.mjs';
+import { createAssociativeMemoryProvider, PROVIDER_ID } from '../src/provider/associative-memory-provider.mjs';
+import { createFakeAssociativeMemoryService } from '../src/contract/fake-associative-memory-service.mjs';
+import { loadAssociativeMemoryContract } from '../src/contract/fish-contract-loader.mjs';
 import { CONSOLIDATE_AUDIT } from '../src/services/consolidate-service.mjs';
 import { SETTINGS_AUDIT } from '../src/services/settings-service.mjs';
 import { GLOBAL_PAUSE_META_KEY } from '../src/services/control-flags.mjs';
 
-const loaded = await loadFishMemoryContract();
+const loaded = await loadAssociativeMemoryContract();
 const contractTest = (name, fn) => {
   if (loaded) return test(name, fn);
   return test(name, () => assert.fail('M0 contract gate: real fish memory contract module is missing'));
@@ -75,13 +75,13 @@ async function createHarness(t, options = {}) {
   const repo = new Repository(db, { now: () => clock.now });
   t.after(() => repo.close());
   let seq = 0;
-  const provider = createFishMemoryProvider({
+  const provider = createAssociativeMemoryProvider({
     repository: repo,
     now: () => clock.now,
     newId: (prefix) => `${prefix}_bh${++seq}`,
-    dataPath: 'C:/fish-memory/bh.sqlite',
+    dataPath: 'C:/associative-memory/bh.sqlite',
   });
-  const service = await createFakeFishMemoryService({
+  const service = await createFakeAssociativeMemoryService({
     loaded,
     ownerId: 'bh-owner',
     sessions: SESSIONS,

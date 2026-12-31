@@ -1,8 +1,8 @@
 # X-02 — self_recall 可证性 / X-08 抽检方案
 
 > 日期：2026-12-28（Asia/Shanghai）· x-audit-closure-builder
-> 任务行：`../../design/fish-memory-tasks-v1.1.md` X-02（外审 P0-2 关闭：self_recall 可证性）。
-> 上游：`../../design/fish-memory-external-audit-v1.0.md` §P0-2；设计 v1.1 §4.2 / DEC-06；
+> 任务行：`../../design/associative-memory-tasks-v1.1.md` X-02（外审 P0-2 关闭：self_recall 可证性）。
+> 上游：`../../design/associative-memory-external-audit-v1.0.md` §P0-2；设计 v1.1 §4.2 / DEC-06；
 > `design/m15-02-touch-report.md`；`design/metrics-dictionary.md` §3.13；`design/x-07-metrics-report.md`。
 >
 > 状态：**PARTIAL / 等 X-08 真人抽检**。本文件是 X-08 的抽检**方案**（local 可做部分）＋一个
@@ -14,14 +14,14 @@
 
 `self_recall` 的 `success=true` 是**她自己说**“我想起来了/用上了”，M15-02 的 `attestation`
 只能把它标成 `self_report`；真正“未经提示”无法从接口客观证明。本方案用 **M15-02 的
-`fm_touch` 审计行**做抽检框，按 5% / 10% 抽出一小批给 X-08 做**主人盲评**，把“确认率”
+`am_touch` 审计行**做抽检框，按 5% / 10% 抽出一小批给 X-08 做**主人盲评**，把“确认率”
 只当**观察**（带样本量和不确定度），永远不当硬验收或客观证明（DEC-06 工程默认）。
 
 ## 1. 原缺陷与已有防线（先分清“已证什么”）
 
 外审 P0-2 的原话：`curiosity_touch(success=true, via)` 的成功由她自报；`at?` 可回填；
 50 次注入不改 `lastTouchedAt` 只证明系统没代写，证明不了“注入后她自己跟着调用”；touch 的
-“自己想起”只能自评。设计 v1.1 的回应落点（`../../design/fish-memory-design-v1.0.md`
+“自己想起”只能自评。设计 v1.1 的回应落点（`../../design/associative-memory-design-v1.0.md`
 §4.2 / §4.3 / §11）与 M15-02 实装：
 
 | 外审担心 | v1.1 + M15-02 已做 | 证据 |
@@ -40,7 +40,7 @@
 
 ## 2. 抽样框（样本来自 M15-02 touch audit）
 
-- **单位**：一行 `fm_touch`：`success = true` ∧ `via = 'self_recall'` ∧
+- **单位**：一行 `am_touch`：`success = true` ∧ `via = 'self_recall'` ∧
   `attestation = 'self_report'`。
 - **排除**：`explore` / `instrumented`；`success = 0` 的失败 touch（它们只留痕，不是 touch
   credit）；同一 `opKey` 的 replay（唯一索引保证只有一行）；未落 touch 的 rejected 调用。
@@ -124,7 +124,7 @@
   2. 固定 seed 可复现；5%/10% 的确定性 bucket；0/1 边界；非法 rate/类型抛错；
      换 seed 改样本。
   3. `sampleSelfRecallTouchesFromStore` 只调 `findTouches({})` 一次（只读），缺 store 抛错。
-- 本轮不会改变任何 touch 字段、不会发事件、不会写 `fm_touch`/`fm_audit`/`fm_meta`；
+- 本轮不会改变任何 touch 字段、不会发事件、不会写 `am_touch`/`am_audit`/`am_meta`；
   不把 sampling helper 接进 scheduler / 自动维护（X-08 才决定怎么用）。
 - 复现：`node --test --test-concurrency=1 --test-isolation=none test/self-recall-sampling.test.mjs`
   → **3/3 pass**。

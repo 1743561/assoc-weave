@@ -1,6 +1,6 @@
 # M0-07 报告 — pre-tool hook／检索通路实测
 
-> 2026-12-29 · 任务原文：`../../design/fish-memory-tasks-v1.1.md` M0-07。
+> 2026-12-29 · 任务原文：`../../design/associative-memory-tasks-v1.1.md` M0-07。
 > 性质：**只读实测**（fish 1.3.5 安装副本 + DSH 0.3.0-rc.2 的 `app.asar` API catalog）。没有改 fish 源码、真实 profile、真实 backend 或任何真实数据。
 > 结论：**fish 1.3.5 没有 web 专用的 pre-tool hook**；fish 对 `web_search` / `web_fetch` 只在工具白名单层「给不给用」，不检查参数、不设预算、不脱敏。DSH 宿主本身提供通用 `tools/pre-execute` 瀑布（allow/deny/cancel/ask），但 fish 没有用它拦 web，本 provider 也没有注册它。**唯一受预算/脱敏覆盖的是 provider 自己的 `curiosity_search` / `curiosity_fetch` 通路**；fish 原生 web 工具（若主人放行）不在覆盖范围。DEC-09 仍待主人拍板。
 
@@ -40,7 +40,7 @@
 | provider.manifest.tools | 只收「仅私有记忆工具」；名字形状 + 保留名单过滤：fish 自己的工具名/FISH_TOOLS、`her_`/`growth_`/`bili_`/`ask_`/`ops_` 前缀、宿主执行类别名（`bash`/`shell`/`exec`/`run_`/`computer_`/`powershell`/`cmd`/`terminal`/`python`/`node`/`read_`/`write_`/`edit_`/`apply_`/`web_`/`browser`/`open_url`）一律挡掉 | `lib/memory-events.js` 的 `memoryToolNames()` 与 `RESERVED_PATTERN`；`lib/memory-provider.js:30` 的 `PRIVILEGED_TOOLS` |
 | 授权快照 | 主人在设置页确认连接时看到工具清单并提交 `approvedTools` 快照；只授权「快照 ∩ 后端当前有效声明」，写入 `config.memory.approvedTools[backend]`；后端后来新增的工具不会自动放行，需主人刷新授权 | `lib/memory-provider.js:198-216`、`:254-273`、`:467`；`lib/memory-events.js` 的 `integrationTools(config)`；`docs\记忆后端协议.md` |
 | 进她的白名单 | `integrationTools(config)` 只取 `config.memory.approvedTools[backend]` 里且在当前声明的工具；`restrict.js` 的 `allow = [...herNow, ...extraNames, ...integrationTools(config)]` 才把它拼进工具面，`tools/restrict` + `guard` 强制 | `lib/memory-events.js` `integrationTools`；`lib/restrict.js:1074`、`:1363-1445` |
-| 本 provider 当前声明 | `FISH_MEMORY_M1_MANIFEST.tools = ['fishcurio_touch']`。**M0-07/DEC-09 未定期间刻意不把 `curiosity_search` / `curiosity_fetch` 放进 manifest.tools**；它们只在 gated `handle.internal` 入口可用，transport 由测试注入（无真实网络） | `src/provider/fish-memory-provider.mjs:44-52`、`:118-130` |
+| 本 provider 当前声明 | `ASSOCIATIVE_MEMORY_M1_MANIFEST.tools = ['assocmem_touch']`。**M0-07/DEC-09 未定期间刻意不把 `curiosity_search` / `curiosity_fetch` 放进 manifest.tools**；它们只在 gated `handle.internal` 入口可用，transport 由测试注入（无真实网络） | `src/provider/associative-memory-provider.mjs:44-52`、`:118-130` |
 
 ## 2. 覆盖 / 不覆盖（能承诺与不能承诺）
 

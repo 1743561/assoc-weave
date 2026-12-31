@@ -2,11 +2,11 @@
 
 > **2026-12-29 收口补记（以本段为准）**：M0-06 / M0-07 已完成只读实测并出报告——
 > `design/m0-06-shared-report.md`：fish 1.3.5 **无公开 shared/generation 读数**（exports 仅 `.`/`./adapters`/`./client`/`./memory`/`./package.json`；`fishMemory` 服务只有 `manifest/registerProvider/list`；descriptor 无 shared/generation）→ 只能 owner:desk-only fallback；
-> `design/m0-07-pretool-report.md`：fish 1.3.5 **无 web pre-tool hook**（仅在 `doing.js:290` 消耗限额与 `restrict.js:1488` `schedule_edit` 归属使用宿主的 `tools/pre-execute`；`web_search`/`web_fetch` 是宿主工具、不在 FISH_TOOLS，主人放进 `config.tools.allow` 才可用）；**DSH 宿主本身提供 `tools/pre-execute` 瀑布（allow/deny/cancel/ask）但 fish 未用于 web、本 provider 也未注册**；预算/脱敏只覆盖 provider 自有 `curiosity_search`/`curiosity_fetch`（manifest 当前只声明 `fishcurio_touch`）。下文 §2 “没有 pre-tool hook” 措辞按此修正为“fish 没有 web pre-tool hook；宿主有通用 hook 但不在本 provider 承诺范围”。**DEC-08 / DEC-09 仍 `[i]` 待主人；本文件状态：本地文档 CLOSED（边界与证据已齐，不宣称实机/灰度）。**
+> `design/m0-07-pretool-report.md`：fish 1.3.5 **无 web pre-tool hook**（仅在 `doing.js:290` 消耗限额与 `restrict.js:1488` `schedule_edit` 归属使用宿主的 `tools/pre-execute`；`web_search`/`web_fetch` 是宿主工具、不在 FISH_TOOLS，主人放进 `config.tools.allow` 才可用）；**DSH 宿主本身提供 `tools/pre-execute` 瀑布（allow/deny/cancel/ask）但 fish 未用于 web、本 provider 也未注册**；预算/脱敏只覆盖 provider 自有 `curiosity_search`/`curiosity_fetch`（manifest 当前只声明 `assocmem_touch`）。下文 §2 “没有 pre-tool hook” 措辞按此修正为“fish 没有 web pre-tool hook；宿主有通用 hook 但不在本 provider 承诺范围”。**DEC-08 / DEC-09 仍 `[i]` 待主人；本文件状态：本地文档 CLOSED（边界与证据已齐，不宣称实机/灰度）。**
 
 > 日期：2026-12-28（Asia/Shanghai）· x-audit-closure-builder（2026-12-29 收口补记）
-> 任务行：`../../design/fish-memory-tasks-v1.1.md` X-03（外审 P0-3 关闭：安全／预算／隐私执行点）。
-> 上游：`../../design/fish-memory-external-audit-v1.0.md` §P0-3；设计 v1.1 §7 / §8 / §12；
+> 任务行：`../../design/associative-memory-tasks-v1.1.md` X-03（外审 P0-3 关闭：安全／预算／隐私执行点）。
+> 上游：`../../design/associative-memory-external-audit-v1.0.md` §P0-3；设计 v1.1 §7 / §8 / §12；
 > `design/m15-08-shared-report.md`；`design/m15-09-web-report.md`；`design/m15-gate-report.md`
 > 的 G2 注记；`design/m15-07-dnm-report.md`；`test/m15-exit.e2e.test.mjs` 等证据。
 >
@@ -69,7 +69,7 @@
   拦 web，本 provider 也未注册。M15-09 只提供 provider 自有的
   `handle.internal.curiosity_search` / `curiosity_fetch`（经 `inquiry-service`），调用的是
   **注入的** `searchTransport` / `fetchTransport`（同步；无真实网络）。`manifest.tools`
-  目前只有 `fishcurio_touch`；`web_search` / `web_fetch` 不是 FISH_TOOLS（宿主工具，
+  目前只有 `assocmem_touch`；`web_search` / `web_fetch` 不是 FISH_TOOLS（宿主工具，
   主人放进 `config.tools.allow` 才可用）、**拦不到**。
 - `src/services/inquiry-service.mjs`：begin_inquiry 只 open/parked；每次 search 先扣 1/2、
   fetch 1/3；失败仍扣；UTC 日自动 inquiry ≤1（manual 不占）；query 发送前过

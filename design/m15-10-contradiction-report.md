@@ -1,6 +1,6 @@
 # M15-10 — 矛盾／到期／supersede 报告
 
-日期：2026-12-27。项目：`fish-memory-m0-sandbox`。范围：owner:desk 本地状态机。
+日期：2026-12-27。项目：`associative-memory`。范围：owner:desk 本地状态机。
 
 ## 0. 结论
 
@@ -24,7 +24,7 @@
 ## 1. 设计口径（含取舍）
 
 依据：design v1.0 §3.2「状态机与时间基准」、architecture v1.0 §2 / §4 / M15-10 任务表、
-`migrations/001_initial.sql` 的 `fm_contradiction` CHECK。
+`migrations/001_initial.sql` 的 `am_contradiction` CHECK。
 
 ### 1.1 冲突输入
 
@@ -51,7 +51,7 @@ disputed**：`recordIds = [新 record, ...conflictsWith]`，新 record 与每个
 
 ### 1.3 resolution 映射
 
-| resolution（resolve 入参） | fm_contradiction | record 状态 | 证据/链 |
+| resolution（resolve 入参） | am_contradiction | record 状态 | 证据/链 |
 |---|---|---|---|
 | `superseded` | `state='resolved'`,`resolution='superseded'` | winner（默认 `recordIds[0]`）恢复争议前状态；其余 → `superseded` + `supersededBy=winner`；winner `supersedes`→第一个 loser（若原为 null） | loser 原 gist/evidence 保留；链保留 |
 | `provisional` | `state='resolved'`,`resolution='provisional'` | 全部 → `provisional` | 不改证据 |
@@ -116,7 +116,7 @@ disputed**：`recordIds = [新 record, ...conflictsWith]`，新 record 与每个
   也 clamp 为 provisional。零证据 / 仅 attested_by_her 永不能 active**；同时把重算的
   `confidence` 写回 record。`evidenceIds` 必须是**未链接过、同一 `fromQuestionId`、
   state=active 且未 stale** 的新证据（已链接 / 异题 / stale → INVALID）；追加
-  `fm_record_evidence` 时旧证据保留。到期字段：旧字段已到 now 则清除（避免一恢复又
+  `am_record_evidence` 时旧证据保留。到期字段：旧字段已到 now 则清除（避免一恢复又
   立刻过期）；传 `expiresAt`/`validTo` 续期时必须是 now 之后。写 `record_restored` 审计，
   note 含 `requested=…;eligible=…`。`curiosityState` 不在这里重判（按 design 由后续
   decay 按原 `lastTouchedAt` 再判）。
@@ -162,7 +162,7 @@ createContradictionService({ repository | store, now?, newId?, policyVersion? })
 - `expireDue` 可省略 opKey：**每次隐式 sweep 都生成一个新的 opKey**（`nextId('expire')`），
   不按 now 回放旧回执（同一 now 后再有 record 到期也能扫到；迁移本身幂等：已 expired
   的行跳过）。显式 opKey 仍按 payload 幂等回放。无到期行时回滚占位（不写
-  fm_idempotency、不写审计）；有行才留回执。
+  am_idempotency、不写审计）；有行才留回执。
 - 同 Op 方法的结果含 `replayed`；resolve/supersede 的重做返回 `unchanged:true`。
 - 给 write-service 的**同事务** helper（不自己开 executeOperation）：
   - `validateConflictTargets(tx, conflictRecordIds)` → `{ok, ids, records}` | `{ok:false, code, detail}`
@@ -176,7 +176,7 @@ createContradictionService({ repository | store, now?, newId?, policyVersion? })
   gate 通过时调 `openContradictionForAppraisal`。
 - 过门结果新增 `contradictionId`（仅冲突时）；`hydrateAppraisalResult` 补
   `contradiction`（以及 `followUpQuestion` 若已有）。
-- 成功回执新增的只有 id/flag；正文不会进 `fm_idempotency.result_json`。
+- 成功回执新增的只有 id/flag；正文不会进 `am_idempotency.result_json`。
 - 既有不传 `conflictsWith` 的路径逐字节保持原逻辑；`appraiseAndCommit` 的 replay 现在也
   hydrate 回 `contradiction`。
 
@@ -260,7 +260,7 @@ indexer、cleanup 等无关路径；未新增表、依赖或 manifest tool。
 运行：
 
 ```powershell
-cd fish-memory-m0-sandbox
+cd associative-memory
 node --test --test-concurrency=1 --test-isolation=none test/contradiction-service.test.mjs
 npm test
 ```
@@ -324,7 +324,7 @@ npm test
    与 alreadyDone 重复分支都抛 INVALID 并回滚）；`openFollowUp` 同样拒 dismissed。
    resolved/needs_more 仍可合理 followUp。
 4. **中 — restore 把旧 evidence 当「新证据」**（r7-4）：`evidenceIds` 必须与现有
-   `fm_record_evidence` 做差集后真正新增，且同 `fromQuestionId`、state='active'、
+   `am_record_evidence` 做差集后真正新增，且同 `fromQuestionId`、state='active'、
    staleAt 未过期；否则 INVALID。旧链接 / 异题 / stale 均不被接受，真正新的才 link。
 5. **低 — 同 now 的 expireDue 自动回执**（r7-7）：隐式 opKey 不再由 payload hash 确定，
    每次 sweep 用新的唯一 opKey（`nextId('expire')`）；同 now 后续新增到期行也可被

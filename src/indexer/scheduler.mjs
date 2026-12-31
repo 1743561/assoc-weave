@@ -10,7 +10,7 @@
  *
  * Errors are not swallowed: the error is passed to `onError(error, result?)`
  * and kept in `stats().lastError`. The indexer itself persists
- * index_retry/index_last_error and an fm_audit `index_failed` row before
+ * index_retry/index_last_error and an am_audit `index_failed` row before
  * catchUp returns { ok:false, ... }, so both views stay queryable. No timer is
  * created; this is one deferred run per burst of writes.
  */

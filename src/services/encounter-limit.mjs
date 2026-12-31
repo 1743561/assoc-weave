@@ -14,8 +14,8 @@
  * gate. A day is a UTC calendar day: [floor(now/24h)*24h, +24h).
  *
  * Two durable traces are consulted (boolean OR, not two separate quotas):
- *   - fm_question rows with origin='encounter' whose createdAt is in the day;
- *   - fm_audit rows action='encounter_sparked' whose at is in the day.
+ *   - am_question rows with origin='encounter' whose createdAt is in the day;
+ *   - am_audit rows action='encounter_sparked' whose at is in the day.
  * write-service writes the `encounter_sparked` audit for every successful
  * encounter-origin open (new question AND deduped reuse of a live question),
  * so a deduped spark also uses up the day. Counting the question row as well

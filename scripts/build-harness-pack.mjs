@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Build the fish-memory harness test/data-collection pack (staging directory +
+ * Build the associative-memory harness test/data-collection pack (staging directory +
  * SHA256SUMS) in the workspace root. No real data is copied: `.isolated`,
  * `.settings-ui`, temp packets and real diary/memory packets are excluded.
  *
@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const workspace = path.resolve(root, '..');
 const stamp = process.argv[2] || '20261229';
-const name = `fish-memory-harness-pack-${stamp}`;
+const name = `associative-memory-harness-pack-${stamp}`;
 const packDir = path.join(workspace, name);
 
 if (existsSync(packDir)) rmSync(packDir, { recursive: true, force: true });
@@ -28,13 +28,13 @@ const copy = (from, to, filter) => {
 };
 
 // 1) self-contained DSH plugin
-const pluginOut = path.join(packDir, 'harness-plugin', 'dsh-plugin-fish-memory');
-copy(path.join(root, 'harness', 'dsh-plugin-fish-memory'), pluginOut);
+const pluginOut = path.join(packDir, 'harness-plugin', 'dsh-plugin-associative-memory');
+copy(path.join(root, 'harness', 'dsh-plugin-associative-memory'), pluginOut);
 copy(path.join(root, 'src'), path.join(pluginOut, 'src'));
 copy(path.join(root, 'migrations'), path.join(pluginOut, 'migrations'));
 
 // 2) trimmed sandbox (source/tests/scripts/design; no .isolated/.settings-ui)
-const sandboxOut = path.join(packDir, 'fish-memory-m0-sandbox');
+const sandboxOut = path.join(packDir, 'associative-memory');
 for (const dir of ['src', 'test', 'scripts', 'migrations', 'fixtures', 'harness', 'design']) {
   copy(path.join(root, dir), path.join(sandboxOut, dir));
 }
@@ -44,12 +44,12 @@ for (const file of ['package.json', 'README.md']) {
 
 // 3) top-level design/architecture/audit/tasks docs
 const designDocs = [
-  'fish-memory-design-v1.0.md',
-  'fish-memory-architecture-v1.0.md',
-  'fish-memory-external-audit-v1.0.md',
-  'fish-memory-tasks-v1.1.md',
-  'fish-memory-interface-v0.2.md',
-  'fish-memory-gpt6.3-handoff-v1.1.md',
+  'associative-memory-design-v1.0.md',
+  'associative-memory-architecture-v1.0.md',
+  'associative-memory-external-audit-v1.0.md',
+  'associative-memory-tasks-v1.1.md',
+  'associative-memory-interface-v0.2.md',
+  'associative-memory-gpt6.3-handoff-v1.1.md',
 ];
 for (const file of designDocs) {
   copy(path.join(workspace, 'design', file), path.join(packDir, 'design', file));

@@ -40,7 +40,7 @@ import {
   isSafeMetricJoinId,
 } from './metrics.mjs';
 
-export const TELEMETRY_SCHEMA = 'fish-memory-telemetry.v1';
+export const TELEMETRY_SCHEMA = 'associative-memory-telemetry.v1';
 export const TELEMETRY_WIRING = 'PARTIAL';
 
 const DEFAULT_MAX_EVENTS = 500;

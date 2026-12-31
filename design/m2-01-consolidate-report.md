@@ -1,6 +1,6 @@
 # M2-01 consolidate gate＋回滚 报告（2026-12-27）
 
-任务：`design/fish-memory-tasks-v1.0.md` M2-01 — **dry-run＋apply＋可回滚**：只去重、合并、
+任务：`design/associative-memory-tasks-v1.0.md` M2-01 — **dry-run＋apply＋可回滚**：只去重、合并、
 过期、supersede、落 `Contradiction.resolution`；保留每组原 herWords 与证据；不造新事实、
 不升 confidence、不建／不加强 AssociationEdge、不 touch；中途失败整批回滚；可核对回滚上
 一笔；测幂等、冲突、回滚、权限代际。
@@ -14,10 +14,10 @@
 
 | 文件 | 改动 |
 |---|---|
-| `src/provider/fish-memory-provider.mjs` | `registerConsumer` 为每个 handle 创建 `consolidateService`（同一 Repository、now/newId/policyVersion、`ownerId=descriptor.ownerId`、`isEnabled=descriptor.isEnabled`）。注入 `generation` getter 与 `authorize`：generation 来自 gate 绑定的 `sharedGeneration`（no-reader fallback 为 `owner:desk:unshared`）；authorize 调 `gate.authorize(sessionId,{channelId})`。handle 还拿到同一个 generation helper 与 service。 |
+| `src/provider/associative-memory-provider.mjs` | `registerConsumer` 为每个 handle 创建 `consolidateService`（同一 Repository、now/newId/policyVersion、`ownerId=descriptor.ownerId`、`isEnabled=descriptor.isEnabled`）。注入 `generation` getter 与 `authorize`：generation 来自 gate 绑定的 `sharedGeneration`（no-reader fallback 为 `owner:desk:unshared`）；authorize 调 `gate.authorize(sessionId,{channelId})`。handle 还拿到同一个 generation helper 与 service。 |
 | `src/provider/handle.mjs` | `handle.consolidate` 不再是 stub：Session Gate → global pause → service。支持 dryRun/apply/rollback；新增 `handle.internal.consolidate.{dryRun,dry_run,apply,rollback,getChangeSet,listChangeSets,getRevision,verifyChangeSet}`（全部 gate；read 视图去除 generation）。成功且非重放的 apply/rollback 之后同步 `indexer.catchUp()` 挂在 `result.index`；索引失败不改已提交 canonical。 |
 | `src/services/consolidate-service.mjs` | 可选 design 字段 `recordIds`：显式 plan 的 allow-list（任何变更记录／加链的 keep 必须在内，否则 INVALID）；计入 apply payload。隔离层 24 测仍绿。 |
-| `test/consolidate-provider-wiring.test.mjs` | 新增 **10 测**＋round1 回归 2 测（共 12），真 in-memory SQLite Repository＋真 `createFishMemoryProvider`／handle／recall-service／indexer。 |
+| `test/consolidate-provider-wiring.test.mjs` | 新增 **10 测**＋round1 回归 2 测（共 12），真 in-memory SQLite Repository＋真 `createAssociativeMemoryProvider`／handle／recall-service／indexer。 |
 
 未改 repository / schema / migration / 其它 service。
 
@@ -128,7 +128,7 @@ const rolled = handle.consolidate({ ...S, mode: 'rollback', changeSetId: applied
   临时 SQLite 文件，`node --test --test-concurrency=1 --test-isolation=none
   test/consolidate-service.test.mjs`，exit 0）。
 - 修改 `test/isolation.test.mjs` 的 `tempSqliteTests` 白名单 **+1 行**（本测试需要临时库）。
-- 新增本报告。隔离层一轮**未改 provider / handle / fish-memory-provider / repository /
+- 新增本报告。隔离层一轮**未改 provider / handle / associative-memory-provider / repository /
   schema / migration**（第二轮接线见 §0）。
 - 全量：`npm test` → **642 / 642 pass，exit 0**（2026-12-27 晚 bug-hunt round1 修复后快照；
   isolate 24 仍全绿）。
@@ -145,7 +145,7 @@ const rolled = handle.consolidate({ ...S, mode: 'rollback', changeSetId: applied
 | 保留每组原 herWords 与证据 | 原行不动原文；证据 union 加链且原链接保留；逐条断言 |
 | 不造新事实／不升 confidence | 无新 record；merge/expire/supersede 数值断言不变；resolution 按 B1 共享规则重算（见 §3.5） |
 | 不建／不加强 AssociationEdge | 既有 edge 深相等；无新边 |
-| 不 touch | 无 fm_touch 行；touch 字段／curiosityState 不变 |
+| 不 touch | 无 am_touch 行；touch 字段／curiosityState 不变 |
 | 中途失败整批回滚 | 校验失败＋注入抛错两测：audit/changeSet/revision/idempotency 都不存在 |
 | 可核对回滚上一笔 | rollback 顶层 LIFO＋revision＋行状态核对；verifyChangeSet 重验 |
 | 幂等／冲突 | 同 opKey 同载荷回放；异载荷 STALE；旧 baseRevision STALE |
@@ -196,7 +196,7 @@ channelId?, generation?, authorize?, isEnabled? })`
 - `keepId` 的 `gist`、`herWords`、`confidence` **一字节不改**，不重新计算 confidence。
 - 被吸收行保留原行：只把 `state → superseded`、`supersededBy → keepId`、`updatedAt → now`；
   **原 herWords、原 gist、原证据链仍在原行**。
-- 被吸收行的全部 evidence **加链**到 keep（`fm_record_evidence` 只增新行；原链接不移除；
+- 被吸收行的全部 evidence **加链**到 keep（`am_record_evidence` 只增新行；原链接不移除；
   已存在的相同 link 不重复）。keep 原有 `supersedes/supersededBy` 不动。
 - 校验：全员 active/provisional、无 tombstone/forgotten、无 open contradiction；
   `entry/scope/sensitivity` 必须相同（否则 INVALID）。不跨 scope 合并。
@@ -224,10 +224,10 @@ channelId?, generation?, authorize?, isEnabled? })`
 - 无 `beliefs` 表（测试断言 `sqlite_master` 无 belief）。
 - merge / expire / supersede **不重算** `confidence`；`importance`、`storageStrength`、
   `retrievalStrength` 一律不动（`confidence` 的 resolution 例外见 §3.5）；
-- 不改 `lastTouchedAt` / `touchCount` / `touchKinds` / `curiosityState`，不写 `fm_touch`；
-- 不写 `fm_association_edge`（旧边 strength/coActivationCount/lastActivatedAt 原样）；
-- 不新建 `fm_record`、不改 `gist`/`herWords`，不造新事实；不改 `fm_evidence` 行；
-- `fm_audit` 只追加 id/enum/hash；note 不含正文（测试搜 audit JSON 无 herWords）。
+- 不改 `lastTouchedAt` / `touchCount` / `touchKinds` / `curiosityState`，不写 `am_touch`；
+- 不写 `am_association_edge`（旧边 strength/coActivationCount/lastActivatedAt 原样）；
+- 不新建 `am_record`、不改 `gist`/`herWords`，不造新事实；不改 `am_evidence` 行；
+- `am_audit` 只追加 id/enum/hash；note 不含正文（测试搜 audit JSON 无 herWords）。
 
 ### 3.5 B1（review 后并入）：resolution 按当前证据重算 confidence／钳 active→provisional
 
@@ -253,7 +253,7 @@ channelId?, generation?, authorize?, isEnabled? })`
 - **baseRevision（乐观锁）**：`dryRun` 返回当前 `revision`；`apply` 必填；任何
   apply/rollback 使 revision +1，旧 baseRevision → `STALE`（无写）。`dryRun` 时若带
   baseRevision 且不等于当前 → STALE。
-- **revision**：`fm_meta['consolidate.revision']` 单调整数串，初始 `'0'`；apply / rollback
+- **revision**：`am_meta['consolidate.revision']` 单调整数串，初始 `'0'`；apply / rollback
   成功各 +1；`getRevision()` 可读。`changeSet.revision` 是该笔 apply 后的值。
 - **rollback revision**：可传 `revision`（调用者看到的当前值）；不等 → STALE。且只允许
   **LIFO 顶部**的 applied change set（旧一笔 → STALE；回滚完上一笔后，下一笔旧 change set
@@ -290,7 +290,7 @@ channelId?, generation?, authorize?, isEnabled? })`
   删除本次新增的 evidence link（原链接不动），恢复 contradiction，写 audit，
   changeSet → `rolled_back`（`rolledBackAt/rollbackOpKey/rollbackRevision`），revision +1。
 - **cleanup tombstone**：rollback 前查 `getTombstone`，有 tombstone → STALE；从不改
-  `fm_tombstone`、不写回 gist/herWords、不复活 forgotten 状态（测试模拟 cleanup forget 后
+  `am_tombstone`、不写回 gist/herWords、不复活 forgotten 状态（测试模拟 cleanup forget 后
   断言行/tombstone/正文/revision 全未变）。
 - 状态被别的写者改过（如 expired 被 restore 成 provisional）→ rollback STALE 无写。
 - **verifyChangeSet**：applied 时对 after、rolled_back 时对 before 重验 records/
@@ -299,7 +299,7 @@ channelId?, generation?, authorize?, isEnabled? })`
 
 ## 6. Change-set 谱系（无新 migration）
 
-存放在 `fm_meta`（key/value）：
+存放在 `am_meta`（key/value）：
 
 - `consolidate.revision` → 整数串；
 - `consolidate.last_change_set_id`；
@@ -346,7 +346,7 @@ deletion_residual 不受影响）。未新增表／未改迁移；schema.test �
 复跑：
 
 ```
-cd fish-memory-m0-sandbox
+cd associative-memory
 node --test --test-concurrency=1 --test-isolation=none test/consolidate-service.test.mjs
 # 全量
 npm test

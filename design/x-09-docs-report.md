@@ -1,6 +1,6 @@
 # X-09 报告 — 决策台账与 v1.1 文档追溯
 
-> 2026-12-27 · 任务原文 `../../design/fish-memory-tasks-v1.1.md:154` · 只回填、只索引，不改设计／架构正文，不替 lead 判 gate。
+> 2026-12-27 · 任务原文 `../../design/associative-memory-tasks-v1.1.md:154` · 只回填、只索引，不改设计／架构正文，不替 lead 判 gate。
 > 结论：**决策台账 + v1.1 条款→任务→gate 证据索引已交**；DEC 状态未移动（9/9 仍 `[i]`），任务／gate 状态未改。
 
 ## 1. 交付物
@@ -15,7 +15,7 @@
 
 ## 2. 台账要点
 
-- **DEC-01…09 全部 `[i]` 待主人拍板（9/9 未拍板）**；谁拍板 = **主人**；lead 只登记。工程默认逐字照 `../../design/fish-memory-tasks-v1.1.md:166-174`：allowActive=false/expiresAt 空（DEC-01）、失败搜索不算 touch（DEC-02）、写者显式 reviewAt（DEC-03）、仅 14/28（DEC-04）、24h/每日 1 问（DEC-05）、self_report 仅抽检观测（DEC-06）、tool_share 可测不验收（DEC-07）、owner:desk-only fallback（DEC-08）、只承诺 provider 自有通路（DEC-09）。
+- **DEC-01…09 全部 `[i]` 待主人拍板（9/9 未拍板）**；谁拍板 = **主人**；lead 只登记。工程默认逐字照 `../../design/associative-memory-tasks-v1.1.md:166-174`：allowActive=false/expiresAt 空（DEC-01）、失败搜索不算 touch（DEC-02）、写者显式 reviewAt（DEC-03）、仅 14/28（DEC-04）、24h/每日 1 问（DEC-05）、self_report 仅抽检观测（DEC-06）、tool_share 可测不验收（DEC-07）、owner:desk-only fallback（DEC-08）、只承诺 provider 自有通路（DEC-09）。
 - **拍板后的回填规则**：主人拍板后才在设计／架构对应条款加注 DEC 结论（不改规则正文）并更新台账状态/日期/证据；未拍板前默认照用。
 - **v1.1 条款→任务→证据**：I1–I6、A1 anchor、§4.4 联想、§4.5 双模、§4.6 邂逅、§7 事务/索引、§8 安全治理、§10 可观测性、§11 演进 gate、外审 P0/P1（X-01…06 仍「设计已回」）。每条有任务 ID 与 test/matrix/report 入口；无证据的项写「未验／未做」，没有抄成 `[x]`。
 - **gate 证据挂回**：
@@ -29,7 +29,7 @@
 | 检查 | 结果 |
 |---|---|
 | 台账 DEC 行数 | 9 行（DEC-01…09），均 `[i]`。 |
-| DEC 默认逐字比对（`fish-memory-tasks-v1.1.md` 表） | 9/9 默认文案在台账中原样子串命中。 |
+| DEC 默认逐字比对（`associative-memory-tasks-v1.1.md` 表） | 9/9 默认文案在台账中原样子串命中。 |
 | 任务 ID 覆盖（正则取任务表 45 个编号，在台账文本中查） | 45/45 命中；DEC 9/9 命中。 |
 | gate 数字 | 与 `m1-gate-report.md` / `m1-gate-evidence.json` / `m1-acceptance-matrix.csv`、`m15-*` 三件套对照一致（361/361 + 61/1/1/0；614/614 + 77/8/1/0）。 |
 | 全量测试 | 首交 668/668 exit 0（20:2x）→ 独立 review 修正后 20:28 快照 684/677/7 → **第三轮生产埋点后（21:1x）698/698 exit 0** → **21:30 review 修正后 708 tests / 708 pass / 0 fail / 0 skipped，exit 0**（707 的 9 红全绿：M0-05 4、X-01 2、X-07 3；本卡新增 per-owner 1 测）→ **21:31 复跑 713/713 pass exit 0** → **21:35 内存修正后 714/714 pass exit 0** → **21:38 key-state 收紧后 715/715 pass exit 0** → **21:45 第四轮 8 个原 NOT_WIRED 接入后 721/721 pass exit 0** → **21:52 BH-X2 三项修正后 724/724 pass exit 0**。X-07 的 metrics-fixture 17/17 绿、telemetry-wiring 8/8 绿。 |

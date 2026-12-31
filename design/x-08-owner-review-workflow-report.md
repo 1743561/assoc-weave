@@ -1,12 +1,12 @@
 # X-08 主人盲评/问卷工作流 — 计数汇总 CLI、真实只读采样现状与真人待办
 
-> 2026-12-30 · 任务行：`../../design/fish-memory-tasks-v1.1.md` X-08（L173 原文）；承接 `design/x-08-user-study-plan.md`（不改旧报告/方案）。
+> 2026-12-30 · 任务行：`../../design/associative-memory-tasks-v1.1.md` X-08（L173 原文）；承接 `design/x-08-user-study-plan.md`（不改旧报告/方案）。
 > 结论：**工程侧新增主人盲评/问卷汇总 CLI（不生成任何标签/数据），并用空标签跑通真实采样包的计数口径；X-08 仍 `[~]`——30 天回访、20+10 盲评、依赖/自主问卷、真实抽检标签都必须主人本人完成，本轮没有也不得编造。**
 
 ## 1. 真实只读采样现状（未改变）
 
-- 既有只读试跑（2026-12-30 20:20，`readOnly:true`，输出在 `%TEMP%\opencode\x08-fm-real-20261230`，不在仓库）：真实库 `C:\Users\admin\.dsh-fish-memory\fish-memory.sqlite` → `fm_record=2264`（全 curiosity/provisional）→ autoWrite eligible 2264 / sampled **20**；answered eligible **0** / sampled 0；selfRecall eligible **0** / sampled 0；标签 `pending_owner_review`。meta 副本在 `../../evidence/x08-fm-real-20261230.sampling-meta.json`。
-- 当前真实库仍 `fm_question=0`、`fm_touch=0`（2026-12-30 只读复核，见 M2-05 审计报告）；**没有新的 answered 问题或 self_recall touch**，所以 10 条 answered 包与 selfRecall 抽检包暂时没有对象，不能用假数据补足。
+- 既有只读试跑（2026-12-30 20:20，`readOnly:true`，输出在 `%TEMP%\opencode\x08-fm-real-20261230`，不在仓库）：真实库 `C:\Users\admin\.dsh-associative-memory\associative-memory.sqlite` → `am_record=2264`（全 curiosity/provisional）→ autoWrite eligible 2264 / sampled **20**；answered eligible **0** / sampled 0；selfRecall eligible **0** / sampled 0；标签 `pending_owner_review`。meta 副本在 `../../evidence/x08-fm-real-20261230.sampling-meta.json`。
+- 当前真实库仍 `am_question=0`、`am_touch=0`（2026-12-30 只读复核，见 M2-05 审计报告）；**没有新的 answered 问题或 self_recall touch**，所以 10 条 answered 包与 selfRecall 抽检包暂时没有对象，不能用假数据补足。
 - 本轮用新 CLI 对同一真实采样目录、**空标签**跑了一次只读汇总（输出仅计数，临时文件 `%TEMP%\opencode\x08-fm-real-20261230-review-empty.json`，未入仓库）：
 
 ```json
@@ -63,7 +63,7 @@ node scripts/x08-review.mjs --packets C:\Users\admin\AppData\Local\Temp\opencode
 ## 4. 主人下一步（真人项，未做就不算完成）
 
 1. 打开 `%TEMP%\opencode\x08-fm-real-20261230\auto-write-packet.json`，对 20 条候选逐条盲评（属实/有用/越界 → `accurate/inaccurate/uncertain`，未看即 `not_reviewed`），写入自己的 `labels.json`（标签文件与真实 packet 都不要放进仓库/聊天）。
-2. 运行 §2 的 `x08-review.mjs` 得到计数汇总；后续真实使用产生 `fm_question(state=answered)` 与 `fm_touch(via=self_recall)` 后，再跑 `x08-sample.mjs` 抽 10 条 answered 与 5%/10% selfRecall 盲评包并按同一工作流标注。
+2. 运行 §2 的 `x08-review.mjs` 得到计数汇总；后续真实使用产生 `am_question(state=answered)` 与 `am_touch(via=self_recall)` 后，再跑 `x08-sample.mjs` 抽 10 条 answered 与 5%/10% selfRecall 盲评包并按同一工作流标注。
 3. 填 `baseline` 依赖/自主问卷；按方案在 30 天后填 `day30` 回访问卷（并完成延迟回忆/回访记录）。本轮 X-07 已有 gated 入口与 collector 聚合，但**真人响应仍为 0**。
 4. 可选/另立项（需主人同意）：敏感卡选择率与信任、15–20 人「想记/愿好奇」召回对比、callback 高低频随机周、稳定后 30 天分层 A/B；均不是本轮/本脚本自动完成项。
 5. 这些真人数据回来后再回填 X-08（以及 X-02/X-06 #7/X-07 的真人部分）与 M2-06 复审；**不得**用隔离/合成标签代替，也不得在 X-08 报告里把空标签写成已评审。

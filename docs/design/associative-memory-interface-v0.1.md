@@ -1,14 +1,14 @@
 # fish 记忆接口草案 v0.1
 
 > 讨论稿：只定接口，不实现、不改任何插件/配置/数据库。基线：DSH 0.3.0-rc.2，`DSH_PROFILE=desktop`，fish `@ssamurias/dsh-fish` 1.3.5（本地改过，不改它）；当前 `memory.backend = native`。
-> 记号：`FISH` = `C:\Users\admin\.dsh\profiles\desktop\node_modules\@ssamurias\dsh-fish`；`PROTO` = `FISH\docs\记忆后端协议.md`；`MP` = `FISH\lib\memory-provider.js`；`MC` = `FISH\lib\memory-contract.js`；`PROJ` = `FISH\lib\projection.js`；`INT` = `FISH\lib\interest.js`；`TX` = `FISH\lib\memory-transaction.js`；`MEM` = `D:\大肥鱼记忆系统\memsys\store.py`；`MIND` = `D:\大肥鱼记忆系统\memsys\mind.py`。短名 `xxx.js:行` 均指 `FISH\lib\xxx.js`。行号按 fish 1.3.5 核对。内部文件只作本稿证据：实现只依赖 `@ssamurias/dsh-fish/memory` 公开入口、`fishMemory` 服务与 descriptor，不 import `FISH\lib\*`。
+> 记号：`FISH` = `C:\Users\admin\.dsh\profiles\desktop\node_modules\@ssamurias\dsh-fish`；`PROTO` = `FISH\docs\记忆后端协议.md`；`MP` = `FISH\lib\memory-provider.js`；`MC` = `FISH\lib\memory-contract.js`；`PROJ` = `FISH\lib\projection.js`；`INT` = `FISH\lib\interest.js`；`TX` = `FISH\lib\memory-transaction.js`；`MEM` = `D:\Associative Memory\memsys\store.py`；`MIND` = `D:\Associative Memory\memsys\mind.py`。短名 `xxx.js:行` 均指 `FISH\lib\xxx.js`。行号按 fish 1.3.5 核对。内部文件只作本稿证据：实现只依赖 `@ssamurias/dsh-fish/memory` 公开入口、`fishMemory` 服务与 descriptor，不 import `FISH\lib\*`。
 
 ## 1. 目标 / 非目标 / 已定决策
 
 **一句总图**：fish 的兴趣门叫醒她 → provider 只为这一个兴趣开一个问题 → 先查自己的记忆 → 必要时少量查网 → 她自评（有用/有趣/新/可信）→ 达线自动写进长期记忆 → 以后 recall / consolidate / 遗忘。fish 管「她是谁、何时想、能看什么」，provider 管「记住什么、为什么记、以后怎么取」。
 
 - **目标**：给「兴趣 → 探究 → 长期记忆」定一份能先讨论、再实现的接口；第一版只做主人书房里的、可追溯、可撤回的长期记忆。
-- **非目标**：不改 fish、不新增 fish 定时器、不碰 `events.jsonl` / 人格 / 身份 / 成长账本；不把兴趣或网页自动变成信念、人格、价值观；不接 `D:\大肥鱼记忆系统` 的运行时，只参考它的 schema；不做开放域爬虫。
+- **非目标**：不改 fish、不新增 fish 定时器、不碰 `events.jsonl` / 人格 / 身份 / 成长账本；不把兴趣或网页自动变成信念、人格、价值观；不接 `D:\Associative Memory` 的运行时，只参考它的 schema；不做开放域爬虫。
 - **已定（用户本轮回答）**：① 仍在设计，先定接口；② 第一版走 `fishMemory` 官方后端，即 `dsh.memory-integration` v1 provider（不私改 fish 内置记忆）；③ 写入边界＝「她判定有兴趣就自动进长期记忆」，不逐条等主人确认，但见 §7 的护栏。
 
 ## 2. 领域对象（提案；不是 fish 现有字段）
@@ -152,9 +152,9 @@ read(args: { sessionId; context; id: string }): Promise<{ ref: { id: string }; b
 
 | 工具名（进 `manifest.tools`） | 输入 | 输出 |
 | --- | --- | --- |
-| `fishcurio_open` | `{herWords, question?, interestId?, sourceEventIds?}` | `{questionId, state, deduped}` |
-| `fishcurio_peek` | `{questionId?}` | `{questionId?, cue: string \| null}`（只读，最多一条） |
-| `fishcurio_appraise` | `{questionId, inquiryId, herWords, scores, decision}` | `{appraisalId, recordId?, state}` |
+| `assocmem_open` | `{herWords, question?, interestId?, sourceEventIds?}` | `{questionId, state, deduped}` |
+| `assocmem_peek` | `{questionId?}` | `{questionId?, cue: string \| null}`（只读，最多一条） |
+| `assocmem_appraise` | `{questionId, inquiryId, herWords, scores, decision}` | `{appraisalId, recordId?, state}` |
 
 名字均已避开 fish 现有工具与保留前缀（对照 `FISH/FISH_TOOLS` 与 `memory-events.js:28-35`）；是否给模型、在哪个设置页确认仍由 fish 工具快照决定。自动管道不依赖她逐个调三件工具；它们只是手动入口/查看入口，仍走同一状态机。`record_evidence`、`recall`、`begin_inquiry`、`consolidate`、`forget` 是 §5 的 provider 内部调用，不注册成模型工具。
 
@@ -198,9 +198,9 @@ forget(req: { opKey; recordId: Id; action: 'forget' | 'retract'; by: 'owner' | '
 
 ## 6. 触发与上下文注入
 
-**分工**：fish 管兴趣计算与门、主动轮节奏、`interest-turn:` 冷却、会话认领、`acceptHuman`、`channelId`、只读 projection、提示词组装、工具白名单；provider 管 Interest/OpenQuestion/Inquiry/Evidence/Appraisal/MemoryRecord/Contradiction 的生命周期、召回、网页预算、注入内容与整理调度（`PROTO:78-80`）。**不新增 fish 定时器、不改 scheduler**：自动入口只搭 fish 已有兴趣门的便车；手动入口才叫 `fishcurio_open`。
+**分工**：fish 管兴趣计算与门、主动轮节奏、`interest-turn:` 冷却、会话认领、`acceptHuman`、`channelId`、只读 projection、提示词组装、工具白名单；provider 管 Interest/OpenQuestion/Inquiry/Evidence/Appraisal/MemoryRecord/Contradiction 的生命周期、召回、网页预算、注入内容与整理调度（`PROTO:78-80`）。**不新增 fish 定时器、不改 scheduler**：自动入口只搭 fish 已有兴趣门的便车；手动入口才叫 `assocmem_open`。
 
-- **怎么搭便车**：在 `owner:desk` 轮次调用 `descriptor.contextForStep(payload)` 取 `{channelId, projection}`（`MP:473`）；看 `projection.context` 中 `name === 'fish:wake-now'` 的段（`PROJ:98-109`；段名在 `identity.js:418`）。fish 的兴趣句由 `proactive.js:508` 拼成「这一阵你总回到「…」。」。**v0.1 这只能是展示文本信号，不是约定字段**：M0 要用真实一轮投影确认它稳定出现；若 fish 以后改字或拿不到，退回手动 `fishcurio_open`，或另请 fish 以后开只读结构化 gate 结果（本稿不要求改 fish）。
+- **怎么搭便车**：在 `owner:desk` 轮次调用 `descriptor.contextForStep(payload)` 取 `{channelId, projection}`（`MP:473`）；看 `projection.context` 中 `name === 'fish:wake-now'` 的段（`PROJ:98-109`；段名在 `identity.js:418`）。fish 的兴趣句由 `proactive.js:508` 拼成「这一阵你总回到「…」。」。**v0.1 这只能是展示文本信号，不是约定字段**：M0 要用真实一轮投影确认它稳定出现；若 fish 以后改字或拿不到，退回手动 `assocmem_open`，或另请 fish 以后开只读结构化 gate 结果（本稿不要求改 fish）。
 - **只投一个未答问题**：每轮只挑 `OpenQuestion(state='open')` 至多一条；内容是“线索”，不是指令、不投答案。给她的句子用经过 `sanitizeMemory` 清理的她自己的问题，例如「你自己还悬着一个问题：『…』。想查就查，不想就放下。」不追加「你应该」。
 - **防重复**：按 `projection.turnId`（形如 `<会话>:<轮号>`，`PROJ:104`）记本会话最近一次已展示的 `lastShownTurnId`；同一轮最多投一次，重试/工具续步不再投。注入前扫 `projection.sections` 与 `projection.context` 的 `text`：已有同一 questionId、同句、或已有同类 provider 线索 → 跳过（这正是 projection 的用途：知道“她已经看到什么”，`PROTO:88-95`）。provider 用自己的注入来源标记，不伪装 `fish:cue`，也不写回 fish 的段。
 - **在哪能投**：仅 `channelId === 'owner:desk'` 且 `ownsSession`、`isEnabled()` 真、未 paused、`sessions()` 含该 session 时；`group:*`、访客 `private:*` 与未知 `session` 一律关。共享态/受众裁决若拿不到公开读数，自动注入 fail-closed；`acceptHuman` 通过也不能绕过共享态判据（`PROTO:68-70,78,80`）。provider 注入不是主人输入，必须避免回灌成 `ingest`。
@@ -221,7 +221,7 @@ forget(req: { opKey; recordId: Id; action: 'forget' | 'retract'; by: 'owner' | '
 
 1. **M0（不碰真数据）**：在隔离 profile/测试目录做假 provider，实测注册、`registerProvider` 的释放、pending 确认页、`bindSession` 的 `channelId/projection`、兴趣门文本是否出现在 `fish:wake-now`、共享态/受众是否有公开读数；向协议维护者确认 `write/update/consolidate` 的请求/返回签名与 provider 注入通道。当前 real profile 的 `memory.backend` 不动。
 2. **M0 后冻结类型**：把 §2/§5 的类型与 §4 协议命名对齐，写协议测试向量（正例、拒绝、迁移失败回退）；不写实现。
-3. **M1（最小闭环）**：provider 骨架与持久化；`open_question → recall → appraise_and_commit`；只 `owner:desk`；可手动 `fishcurio_peek`；只读列表与 forget/retract。默认仍 native，只有主人点确认才走 `requestConnection` 迁移。
+3. **M1（最小闭环）**：provider 骨架与持久化；`open_question → recall → appraise_and_commit`；只 `owner:desk`；可手动 `assocmem_peek`；只读列表与 forget/retract。默认仍 native，只有主人点确认才走 `requestConnection` 迁移。
 4. **M1.5**：加有预算的 web 证据（`url/quote/accessedAt`）、矛盾挂起、过期与 supersede；不加新定时器，仍由兴趣门轮次触发。
 5. **M2**：`consolidate`、完整 `transfer` 快照/迁移事务、可看可删的独立界面、所有失败回退与审计。`dsh-self-improved` 不动、不双写。
 

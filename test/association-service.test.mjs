@@ -13,7 +13,7 @@ import {
   createTouchService,
   strengthenedAssociationStrength,
 } from '../src/services/touch-service.mjs';
-import { createFishMemoryProvider } from '../src/provider/fish-memory-provider.mjs';
+import { createAssociativeMemoryProvider } from '../src/provider/associative-memory-provider.mjs';
 import { CAPABILITIES_SNAPSHOT } from '../src/contract/contract-shape.mjs';
 import { newCuriosityRecord } from '../src/core/lifecycle.mjs';
 import { Repository } from '../src/storage/repository.mjs';
@@ -106,7 +106,7 @@ function recordUnderstandingRequest(candidateId, overrides = {}) {
 }
 
 function dbIdempotencyCount(db) {
-  return db.prepare('SELECT COUNT(*) AS c FROM fm_idempotency').get().c;
+  return db.prepare('SELECT COUNT(*) AS c FROM am_idempotency').get().c;
 }
 
 function openAQuestion(write, overrides = {}) {
@@ -539,7 +539,7 @@ test('candidate statuses: suggested → mentioned/followed/searched/dropped, dro
 });
 
 // ---------------------------------------------------------------------------
-// in-memory opKey idempotency (never touches fm_idempotency)
+// in-memory opKey idempotency (never touches am_idempotency)
 // ---------------------------------------------------------------------------
 
 test('associate: same opKey+payload replays in memory, changed payload is STALE', (t) => {
@@ -1119,7 +1119,7 @@ function makeProviderWiring(t) {
   const repo = new Repository(db, { now: () => NOW });
   t.after(() => repo.close());
   let seq = 0;
-  const provider = createFishMemoryProvider({
+  const provider = createAssociativeMemoryProvider({
     repository: repo,
     now: () => NOW,
     newId: (prefix) => `${prefix}_h${++seq}`,
@@ -1155,8 +1155,8 @@ test('provider handle: gated internal associate/record_understanding entries wor
   });
   assert.equal(assoc.ok, true);
   assert.equal(assoc.candidates.length, 1);
-  assert.equal(provider.manifest.tools.includes('fishcurio_touch'), true);
-  assert.equal(provider.manifest.tools.includes('fishcurio_associate'), false);
+  assert.equal(provider.manifest.tools.includes('assocmem_touch'), true);
+  assert.equal(provider.manifest.tools.includes('assocmem_associate'), false);
 
   const stateBefore = handle.internal.association.state(scoped);
   assert.equal(stateBefore.turnId, 'h-turn-1');

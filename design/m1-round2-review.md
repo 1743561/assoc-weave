@@ -1,10 +1,10 @@
-# fish-memory 独立审查 · round 2（M1-03 / M1-05）
+# associative-memory 独立审查 · round 2（M1-03 / M1-05）
 
 - 日期：2026-12-27（Asia/Shanghai）
 - 角色：独立审查者（只读代码；仅新增本报告，未改 source/test/package）
 - 范围：`src/provider/*`、`src/services/recall-service.mjs`、`src/services/projection.mjs`、
   `test/provider-*.test.mjs`、`test/recall.test.mjs`、`test/projection.test.mjs`，对照
-  `../design/fish-memory-tasks-v1.0.md` M1-03/M1-05 与 design/architecture 的 gate、接口、projection、验收。
+  `../design/associative-memory-tasks-v1.0.md` M1-03/M1-05 与 design/architecture 的 gate、接口、projection、验收。
 - 结论：**先修**。M1-03 的 provider/gate 与 M1-05 的 recall 服务可交付；
   **M1-05 的 Projection 没有任何生产调用方**，“每轮 ≤1 条 / 同轮去重 / 注入不减 touch”
   只是在纯函数测试里成立，不能据此把 M1-05 记为完整完成。其余为低危与测试质量问题。
@@ -21,7 +21,7 @@
 
 ## 1. 已独立核实的正面项
 
-- **真 contract**：实跑 `compatibleProvider(createFishMemoryProvider(...)) === true`；
+- **真 contract**：实跑 `compatibleProvider(createAssociativeMemoryProvider(...)) === true`；
   `registerConsumer` 同步返回（`typeof .then === 'undefined'`）；handle 恰好
   11 个函数（含 dispose） + `transfer` 6 方法；`Object.keys(handle)` 无额外暴露。
 - **Session Gate**：只认 descriptor 台账（`ownsSession()` 且 `sessions()` 含该 id），
@@ -35,7 +35,7 @@
 - **recall/read 接线**：`handle.recall/read` 经 gate 后委托懒发现的
   `createRecallService`（已真的 import 到 `src/services/recall-service.mjs`，
   `provider.__debug().recall.portReady === true`）。真 Repository 下：
-  50 次 recall + read 后 record 整行、fm_touch、fm_audit 不变；
+  50 次 recall + read 后 record 整行、am_touch、am_audit 不变；
   DoNotMention(term/record)/暂停/非 owner/scope/dormant/mode 过滤均有真实断言。
 - **形状**：`files[]` 具 `id/name/description/content` 与 `entry.{title,content}`，
   fish `memory-provider.js:343-350` 的消费路径能用；`errors[]` 为字符串数组；
@@ -61,7 +61,7 @@
 
 ### R2-M1-05-B【中，验收未接线】provider 级从未启用超时预算
 
-- 证据：`src/provider/fish-memory-provider.mjs:126-137` 的召回桥 `serviceOptions`
+- 证据：`src/provider/associative-memory-provider.mjs:126-137` 的召回桥 `serviceOptions`
   只有 sanitizeMemory/authorize/isEnabled/isPaused，未传 `timeoutMs`；
   `recall-bridge.mjs:64-75` 构造 recall service 时也不传；`recall-service.mjs:363`
   的 `timeoutMs` 缺省为 null（deadline 恒 false）。所以“超时→空结果不阻塞本轮”
@@ -99,7 +99,7 @@
 
 - README 仍是旧快照（`:35` 写 235、未列 provider/recall/projection）；文档 stale。
 - 本轮未用**真实 fish `memory-provider.js` descriptor**走 gate（测试用
-  `fake-fish-memory-service` 的 descriptor；真实 contract 函数与真 Repository 已用）。
+  `fake-associative-memory-service` 的 descriptor；真实 contract 函数与真 Repository 已用）。
   真实 ledger 形状的 `{id, context:{channelId}}` 只有 gate 单测覆盖。
 - M1-03 明示的未实现：update/consolidate 返 UNAVAILABLE，project/ingest 只 gate 后
   空确认（stored:false），transfer 是会被 stage 校验拒绝的占位（不会 removeSource）。

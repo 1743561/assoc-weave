@@ -11,12 +11,12 @@
 
 import {
   fishMemoryContractCandidates,
-  loadFishMemoryContract,
+  loadAssociativeMemoryContract,
 } from '../src/contract/fish-contract-loader.mjs';
 import { createProviderStub } from '../src/contract/provider-stub.mjs';
-import { createFakeFishMemoryService } from '../src/contract/fake-fish-memory-service.mjs';
+import { createFakeAssociativeMemoryService } from '../src/contract/fake-associative-memory-service.mjs';
 
-const loaded = await loadFishMemoryContract();
+const loaded = await loadAssociativeMemoryContract();
 const allowMissingContract = process.env.M0_ALLOW_MISSING_CONTRACT === '1';
 
 if (!loaded) {
@@ -49,9 +49,9 @@ if (!loaded) {
   console.log(`providerId(stub.manifest): ${contract.providerId(stub.manifest)}`);
   console.log(`compatibleProvider(stub): ${contract.compatibleProvider(stub)}`);
 
-  const service = await createFakeFishMemoryService({ loaded });
+  const service = await createFakeAssociativeMemoryService({ loaded });
   const unregister = service.registerProvider(stub);
-  const handle = service.connect('fish-memory-m0');
+  const handle = service.connect('associative-memory-m0');
   const handleMethods = Object.keys(handle).filter((name) => typeof handle[name] === 'function');
   const transferMethods = Object.keys(handle.transfer).filter(
     (name) => typeof handle.transfer[name] === 'function',

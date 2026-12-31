@@ -1,4 +1,4 @@
-# 大肥鱼的好奇记忆系统 · 设计方案 v1.0（整合稿）
+# Associative Memory · 设计方案 v1.0（整合稿）
 
 > 状态：讨论定稿候选。日期：2026-12-27。本文替代《fish 记忆接口草案 v0.2》；v0.1 / v0.2 保留备查。
 >
@@ -6,7 +6,7 @@
 >
 > 范围：只定讨论稿与接口，不实现，不改 fish 插件、配置、数据库或任何旧文件。基线：DSH 0.3.0-rc.2，`DSH_PROFILE=desktop`，fish `@ssamurias/dsh-fish` 1.3.5，当前 `memory.backend = native`。
 >
-> 核对材料（只读）：`D:\Documents\deepseek-harness\default-workspace\design\fish-memory-interface-v0.1.md`、同目录 `fish-memory-interface-v0.2.md`；`D:\Documents\deepseek-harness\default-workspace\memory_research_final_compact.md`、`_research_memory_map_v2.md`；fish 协议 `C:\Users\admin\.dsh\profiles\desktop\node_modules\@ssamurias\dsh-fish\docs\记忆后端协议.md`；memsys 仅看结构：`D:\大肥鱼记忆系统\memsys`、`D:\大肥鱼记忆系统\memsys\store.py`。
+> 核对材料（只读）：`D:\Documents\deepseek-harness\default-workspace\design\associative-memory-interface-v0.1.md`、同目录 `associative-memory-interface-v0.2.md`；`D:\Documents\deepseek-harness\default-workspace\memory_research_final_compact.md`、`_research_memory_map_v2.md`；fish 协议 `C:\Users\admin\.dsh\profiles\desktop\node_modules\@ssamurias\dsh-fish\docs\记忆后端协议.md`；memsys 仅看结构：`D:\大肥鱼记忆系统\memsys`、`D:\大肥鱼记忆系统\memsys\store.py`。
 
 ## 0. 一页纸总览
 **一句目标**：让大肥鱼因为好奇而主动多了解一点，并把「她想弄明白什么、为什么、凭什么」长期留住，供她日后自己想起、核查和修正。
@@ -373,7 +373,7 @@ sequenceDiagram
 - 服务目录是 `fishMemory`，形如 `{manifest:{protocol:'dsh.memory-integration', version:1, consumer:'dsh-fish'}, registerProvider, list}`。provider 通过 Cordis `ctx.inject(['fishMemory'], ...)` 取到目录，核对 `manifest.protocol` 后调用 `directory.registerProvider(provider)`；它返回 unregister，随 `scope.effect` 释放。fish 也能用 `memoryIntegration` 反向发现可选 provider；两个入口都出现时只注册一次。
 - provider 还要实现 `registerConsumer(descriptor) → handle`。fish 登记 provider 后会调用它；descriptor 已核对的字段和方法为 `protocol`, `versionRange`, `id`, `label`, `version`, `ownerId`, `requires`, `isEnabled()`, `isPaused()`, `setEnabled(value)`, `ownsSession`, `sessions()`, `requestConnection(options)`, `transferStatus()`, `sessionContext(sessionId)`, `contextForStep(payload)`, `beforeMemoryStep(payload)`, `sanitizeMemory(text)`, `acceptHuman(message, sessionId?)`。1.3.5 的 `compatibleProvider` 看 provider 的 `manifest.protocol` / `version`、`providerId`、能力集合与 `registerConsumer` 是否函数；拿到 handle 后按 §5.3 的方法检查，`handle.manifest` 不在这个检查里。
 - `provider.manifest` 声明 `protocol`、`version:1`、唯一 `provider`、稳定 `backend`、`label`、`capabilities`、只含私有记忆工具的 `tools`。`providerId = manifest.backend || manifest.provider` 要匹配 `^[a-zA-Z0-9][a-zA-Z0-9._-]{0,79}$`，且大小写不敏感地不能叫 native 或 fish。`capabilities` 必须全量包含：managed-library, session-binding, factual-policy, recall, read, write, update, projection, human-inbound, consolidation, disconnect, portable-transfer。
-- `manifest.tools` 只是提案；真正授权是主人在 fish 设置页确认连接时的工具清单快照，写入 `config.memory.approvedTools`。后端之后再加名字不会自动放行；刷新授权也要再次确认。沿用 v0.2 的私有工具名 `fishcurio_open`、`fishcurio_peek`、`fishcurio_appraise`，并新增 `fishcurio_touch`（内部 `curiosity_touch`）为 provider-private 工具；它们只是手动入口，仍走同一状态机。`curiosity_search` / `curiosity_fetch` 是受控检索候选工具（见 §5.4）。M0 确认是否放行、名字是否仍不冲突。
+- `manifest.tools` 只是提案；真正授权是主人在 fish 设置页确认连接时的工具清单快照，写入 `config.memory.approvedTools`。后端之后再加名字不会自动放行；刷新授权也要再次确认。沿用 v0.2 的私有工具名 `assocmem_open`、`assocmem_peek`、`assocmem_appraise`，并新增 `assocmem_touch`（内部 `curiosity_touch`）为 provider-private 工具；它们只是手动入口，仍走同一状态机。`curiosity_search` / `curiosity_fetch` 是受控检索候选工具（见 §5.4）。M0 确认是否放行、名字是否仍不冲突。
 - 连接只能主人确认。provider 调 `descriptor.requestConnection({enabled})` 只是申请，在 fish 设置页生成请求（来源后端、目标、备份目录、要放行的工具）；主人确认后才走串行迁移，拒绝则丢弃。`descriptor.setEnabled(value)` 只确认当前事务回执或同步已生效状态，不能自行开关。`enabled:false` 只有当前后端能申请。迁移暂停期间 `descriptor.sessions()` 为空，提交并解冻后才恢复。
 
 ### 5.2 会话、channelId 与授权
@@ -402,10 +402,10 @@ fish 1.3.5 检查 handle 上存在以下方法：`status`、`bindSession`、`rel
 迁移链是 `prepared → backed-up → staged → source-removed → activated → complete`。两端冻结、校验备份与目标、删源、激活，失败保持暂停并重试同一目标；provider 不自行切换。迁移不包含日记、便条、约定、人格或原文档案。所有读写都要重新核对当前绑定、身份、频道、运行期授权与暂停状态；后台整理继承父会话授权代际，撤权后拒绝提交。
 
 ### 5.4 触发与注入
-- 自动入口搭 fish 兴趣门的便车。owner:desk 的 projection 中 `fish:wake-now` 段可能带她最近反复回到某主题的展示文本；v0.2 记录的示例是「这一阵你总回到「…」。」。这只是展示文本，不是约定字段；M0 要验证它稳定出现。不稳或拿不到，就退回手动 `fishcurio_open`，不要求改 fish。
+- 自动入口搭 fish 兴趣门的便车。owner:desk 的 projection 中 `fish:wake-now` 段可能带她最近反复回到某主题的展示文本；v0.2 记录的示例是「这一阵你总回到「…」。」。这只是展示文本，不是约定字段；M0 要验证它稳定出现。不稳或拿不到，就退回手动 `assocmem_open`，不要求改 fish。
 - 每轮最多投 1 条 `OpenQuestion(state=open)`。用 `sanitizeMemory` 清理，做成“线索”不是指令，不投答案。用 `projection.turnId` 记 `lastShownTurnId`（系统临时去重游标，可放 turn-scope；不是 touch，不算用户记忆写），同一轮最多一次；扫 `projection.sections/context` 已有同题就跳过。
 - provider 注入用自己的来源标记，不伪装 `fish:cue`，不写回 fish 的段，不能回灌成 `ingest` 的主人输入。仅当绑定存在、`isEnabled()` 为真、未暂停、在 `sessions()` 内且频道是 `owner:desk` 才投；shared 读数拿不到就不宣称已判 shared，M0 门槛未过只启用 owner:desk。
-- **DoNotMention** 是一等数据（`fm_do_not_mention`）：`read` / `recall` / `Context Projection` 全路径硬过滤，过期或撤销前有效；与 `forget` 分开，它只是不提，不删。
+- **DoNotMention** 是一等数据（`am_do_not_mention`）：`read` / `recall` / `Context Projection` 全路径硬过滤，过期或撤销前有效；与 `forget` 分开，它只是不提，不删。
 - **检索通路边界**：fish 的 `web_search` / `web_fetch` 是保留工具，provider 拦不到。M0 要么验证 fish 有 pre-tool hook，要么 provider 提供 `curiosity_search` / `curiosity_fetch` 作为唯一受预算 / 脱敏的检索通路；在做不到前，脱敏 / 预算只承诺覆盖 provider 自己的通路，不覆盖 fish 原生 web 工具，不写“全部已保证”。
 
 ## 6. 内部服务接口
@@ -442,29 +442,29 @@ do_not_mention_revoke({ opKey, id, reason? }) -> Result<{ doNotMention: DoNotMen
 
 | 表 | 作用 | 关键字段、外键与索引 |
 |---|---|---|
-| `fm_interest` | 话题与兴趣 | id PK；`her_words`, `why_interesting`, `state`, `from_event_ids`（JSON）；index(state) |
-| `fm_question` | 未答问题 / AgendaItem | FK `interest_id`→`fm_interest.id`；`gap` JSON、`expected_info_gain`、`learnability`、`cost` JSON、`why_now`、`origin`、`origin_ref`、`state`、`next_review_at`、`last_shown_turn_id`；index(interest_id,state)、index(state,next_review_at)；部分唯一索引保证同一兴趣同时最多一个 open/in_check |
-| `fm_inquiry` | 一次探究 | FK `question_id`→`fm_question.id`；`trigger`, `state`, `budget` JSON, `used` JSON, `steps` JSON（最小实现；可拆 `fm_inquiry_step`）, `policy_version`, `started_at`, `ended_at`；index(question_id,started_at) |
-| `fm_evidence` | 可引用证据 | FK `question_id`, `inquiry_id`；`kind`, `url`, `title`, `quote`, `accessed_at`, `verification`, `snapshot_hash`, `snapshot_ref`, `credibility`, `stale_at`, `supersedes`, `state`；index(question_id,state) |
-| `fm_appraisal` | 她的自评 | FK `question_id`, `inquiry_id`；FK `record_id`→`fm_record.id` 可空；`at`, `her_words`, `curious`, `resolved`, `scores` JSON, `decision`, `candidate` JSON, `confidence_after`；index(question_id,at) |
-| `fm_record` | 长期 MemoryRecord | FK `from_question_id`；`kind`, `entry`, `domain`, `state`, `confidence`, `importance`, `storage_strength`, `retrieval_strength`, `valid_from`, `valid_to`, `expires_at`, `review_at`, `anchor_kind`, `anchor_source_ref`, `owner_confirmed`, `pinned`, `paused`, `sensitivity`, `curiosity_state`, `last_touched_at`, `touch_count`, `touch_kinds` JSON, `downgraded_at`, `scope`, `her_words`, `gist`；自 FK `supersedes`/`superseded_by`；index(entry,state,curiosity_state,last_touched_at)、index(anchor_kind,review_at)、index(from_question_id)、index(state,expires_at) |
-| `fm_record_evidence` | 记录与证据多对多 | PK(record_id,evidence_id)；FK 双向；index(evidence_id) |
-| `fm_touch` | 有效与失败 touch 留痕 | FK `record_id`→`fm_record.id`；`via`, `success`, `attestation`, `at`, `op_key` UNIQUE, `source_ref`（success 时非空）, `inquiry_id`, `evidence_id`；index(record_id,at DESC)、index(record_id,success,at) |
-| `fm_contradiction` | 冲突挂起 | FK `question_id`；`state`, `resolution`, `follow_up_question_id`, `detected_at`；`record_ids` JSON、`evidence_ids` JSON（ID 数组，不建联表）；index(state,detected_at) |
-| `fm_idempotency` | 重放回执 | `op_key` PK；`method`, `payload_hash`, `result_json`, `created_at`；index(method,created_at) |
-| `fm_audit` | 追加式审计 | `at`, `actor`, `action`, `object_type`, `object_id`, `before_hash`, `after_hash`, `policy_version`, `note`；index(at)、index(object_type,object_id) |
-| `fm_tombstone` | 遗忘后的最小标记 | `record_id` PK；`action`, `at`, `reason_hash`；没有可检索正文 |
-| `fm_meta` | schema 与策略版本 | `key` PK，`value`；至少 `schema_version`、`policy_version` |
+| `am_interest` | 话题与兴趣 | id PK；`her_words`, `why_interesting`, `state`, `from_event_ids`（JSON）；index(state) |
+| `am_question` | 未答问题 / AgendaItem | FK `interest_id`→`am_interest.id`；`gap` JSON、`expected_info_gain`、`learnability`、`cost` JSON、`why_now`、`origin`、`origin_ref`、`state`、`next_review_at`、`last_shown_turn_id`；index(interest_id,state)、index(state,next_review_at)；部分唯一索引保证同一兴趣同时最多一个 open/in_check |
+| `am_inquiry` | 一次探究 | FK `question_id`→`am_question.id`；`trigger`, `state`, `budget` JSON, `used` JSON, `steps` JSON（最小实现；可拆 `am_inquiry_step`）, `policy_version`, `started_at`, `ended_at`；index(question_id,started_at) |
+| `am_evidence` | 可引用证据 | FK `question_id`, `inquiry_id`；`kind`, `url`, `title`, `quote`, `accessed_at`, `verification`, `snapshot_hash`, `snapshot_ref`, `credibility`, `stale_at`, `supersedes`, `state`；index(question_id,state) |
+| `am_appraisal` | 她的自评 | FK `question_id`, `inquiry_id`；FK `record_id`→`am_record.id` 可空；`at`, `her_words`, `curious`, `resolved`, `scores` JSON, `decision`, `candidate` JSON, `confidence_after`；index(question_id,at) |
+| `am_record` | 长期 MemoryRecord | FK `from_question_id`；`kind`, `entry`, `domain`, `state`, `confidence`, `importance`, `storage_strength`, `retrieval_strength`, `valid_from`, `valid_to`, `expires_at`, `review_at`, `anchor_kind`, `anchor_source_ref`, `owner_confirmed`, `pinned`, `paused`, `sensitivity`, `curiosity_state`, `last_touched_at`, `touch_count`, `touch_kinds` JSON, `downgraded_at`, `scope`, `her_words`, `gist`；自 FK `supersedes`/`superseded_by`；index(entry,state,curiosity_state,last_touched_at)、index(anchor_kind,review_at)、index(from_question_id)、index(state,expires_at) |
+| `am_record_evidence` | 记录与证据多对多 | PK(record_id,evidence_id)；FK 双向；index(evidence_id) |
+| `am_touch` | 有效与失败 touch 留痕 | FK `record_id`→`am_record.id`；`via`, `success`, `attestation`, `at`, `op_key` UNIQUE, `source_ref`（success 时非空）, `inquiry_id`, `evidence_id`；index(record_id,at DESC)、index(record_id,success,at) |
+| `am_contradiction` | 冲突挂起 | FK `question_id`；`state`, `resolution`, `follow_up_question_id`, `detected_at`；`record_ids` JSON、`evidence_ids` JSON（ID 数组，不建联表）；index(state,detected_at) |
+| `am_idempotency` | 重放回执 | `op_key` PK；`method`, `payload_hash`, `result_json`, `created_at`；index(method,created_at) |
+| `am_audit` | 追加式审计 | `at`, `actor`, `action`, `object_type`, `object_id`, `before_hash`, `after_hash`, `policy_version`, `note`；index(at)、index(object_type,object_id) |
+| `am_tombstone` | 遗忘后的最小标记 | `record_id` PK；`action`, `at`, `reason_hash`；没有可检索正文 |
+| `am_meta` | schema 与策略版本 | `key` PK，`value`；至少 `schema_version`、`policy_version` |
 
-| `fm_encounter` | 邂逅收件箱（短 TTL） | id PK；`source_kind`, `source_ref`, `occurred_at`, `observed_cue`, `context_snippet`, `entity_keys` JSON, `novelty_signal` JSON, `state`, `ttl_at`；index(state,ttl_at) |
-| `fm_do_not_mention` | 禁提过滤，一等数据 | id PK；`scope`, `target` JSON, `source`, `created_at`, `expires_at`, `state`, `revoked_at`；index(scope,state,expires_at) |
-| `fm_association_edge` | 长期记忆关系 | from_record_id / to_record_id FK→fm_record.id；relation、why、strength、co_activation_count、last_activated_at；UNIQUE(from_record_id,to_record_id,relation)；index 两端 |
+| `am_encounter` | 邂逅收件箱（短 TTL） | id PK；`source_kind`, `source_ref`, `occurred_at`, `observed_cue`, `context_snippet`, `entity_keys` JSON, `novelty_signal` JSON, `state`, `ttl_at`；index(state,ttl_at) |
+| `am_do_not_mention` | 禁提过滤，一等数据 | id PK；`scope`, `target` JSON, `source`, `created_at`, `expires_at`, `state`, `revoked_at`；index(scope,state,expires_at) |
+| `am_association_edge` | 长期记忆关系 | from_record_id / to_record_id FK→am_record.id；relation、why、strength、co_activation_count、last_activated_at；UNIQUE(from_record_id,to_record_id,relation)；index 两端 |
 
-最小 canonical 表 16 张（`fm_contradiction.record_ids` / `evidence_ids` 用 JSON、不建联表；`fm_inquiry_step` 由 `fm_inquiry.steps` JSON 取代）。`AssociationCandidate` 与 `UnderstandingNote` 只在 turn-scope trace，不建长期表、不进 recall；当轮结束即清。
+最小 canonical 表 16 张（`am_contradiction.record_ids` / `evidence_ids` 用 JSON、不建联表；`am_inquiry_step` 由 `am_inquiry.steps` JSON 取代）。`AssociationCandidate` 与 `UnderstandingNote` 只在 turn-scope trace，不建长期表、不进 recall；当轮结束即清。
 
-可选 FTS5 虚表建在 `fm_record(gist, her_words)` 上；向量与索引都是派生数据，不能作唯一备份。`RelationshipState` / `FeelingNote` / `ConcernState` 是只读物化视图，源是 canonical 的 shared/self 记录与 OpenQuestion/Contradiction，只能重建，不是第二真相源。`fm_touch.op_key`、`fm_idempotency.op_key` 和预算/去重索引是硬约束，不靠调用方自觉。
+可选 FTS5 虚表建在 `am_record(gist, her_words)` 上；向量与索引都是派生数据，不能作唯一备份。`RelationshipState` / `FeelingNote` / `ConcernState` 是只读物化视图，源是 canonical 的 shared/self 记录与 OpenQuestion/Contradiction，只能重建，不是第二真相源。`am_touch.op_key`、`am_idempotency.op_key` 和预算/去重索引是硬约束，不靠调用方自觉。
 
-`forget` 清理：正文与 FTS 在同一事务删/触发；向量查询先回 canonical 检查 tombstone；`fm_idempotency` 只存 id / 摘要不存正文；`fm_audit` 只留 hash / id 不留原文；备份与 snapshot 按保留期轮转清除。`deletion_residual=0` 只指清理完成后可检索的现场，不表示所有备份瞬时为 0。
+`forget` 清理：正文与 FTS 在同一事务删/触发；向量查询先回 canonical 检查 tombstone；`am_idempotency` 只存 id / 摘要不存正文；`am_audit` 只留 hash / id 不留原文；备份与 snapshot 按保留期轮转清除。`deletion_residual=0` 只指清理完成后可检索的现场，不表示所有备份瞬时为 0。
 
 ### 7.2 与现有 memsys 的对应
 只做结构对照，不接运行时不重写旧库。新 provider 有自己的表，不往旧表加列，不调用旧写者。
@@ -508,7 +508,7 @@ do_not_mention_revoke({ opKey, id, reason? }) -> Result<{ doNotMention: DoNotMen
 
 **检索通路范围。** 上面的脱敏与预算只承诺覆盖 provider 自己的通路；fish 原生 `web_search` / `web_fetch` 是保留工具，provider 拦不到。M0 要么验证 fish 有 pre-tool hook，要么用 `curiosity_search` / `curiosity_fetch` 作为唯一受预算 / 脱敏的检索通路；未做到前不写“全部已保证”。
 
-**版本与审计。** `schema_version` 在 `fm_meta`，每次 Inquiry、MemoryRecord 都带 `policy_version`。状态变化追加到 `fm_audit`，只留前后哈希 / 对象 id，不留原文；更正用 supersede 链，遗忘留 tombstone。`opKey` 回执只存 id / 摘要不存正文；预算步骤与 Evidence 原文按生命周期保存；迁移快照保留编号、来源、可见范围、待复核、关系、附件、curiosity/touch 字段，不能静默裁掉不认识的字段；备份 / snapshot 按保留期清除。策略参数可配置，但改动记版本，不追溯改写旧记录。
+**版本与审计。** `schema_version` 在 `am_meta`，每次 Inquiry、MemoryRecord 都带 `policy_version`。状态变化追加到 `am_audit`，只留前后哈希 / 对象 id，不留原文；更正用 supersede 链，遗忘留 tombstone。`opKey` 回执只存 id / 摘要不存正文；预算步骤与 Evidence 原文按生命周期保存；迁移快照保留编号、来源、可见范围、待复核、关系、附件、curiosity/touch 字段，不能静默裁掉不认识的字段；备份 / snapshot 按保留期清除。策略参数可配置，但改动记版本，不追溯改写旧记录。
 
 ## 9. 评估
 **要验证的假设**
@@ -542,7 +542,7 @@ do_not_mention_revoke({ opKey, id, reason? }) -> Result<{ doNotMention: DoNotMen
 ## 10. 里程碑与风险
 | 阶段 | 做什么 | 退出条件 |
 |---|---|---|
-| **M0** | 隔离 profile / 测试目录做假 provider，不碰真数据，`memory.backend` 不动。实测注册/unregister、pending 确认页、`bindSession` 的 `channelId/projection`、兴趣句是否在 `fish:wake-now`、shared 读数是否有公开接口、fish 是否有 web pre-tool hook、`write/update/consolidate` 真实入参与返回（**待 M0 实测**）、provider 注入是否不进 `ingest` / `fish:cue`、她的主动 recall/读证据/自己再提起有哪些可观测信号、`fishcurio_touch` 等工具能否获批。 | 假 provider 契约向量冻结；没有真实写入；**shared 读数 / pre-tool hook 两项安全门槛有结论，未过只开 owner:desk** |
+| **M0** | 隔离 profile / 测试目录做假 provider，不碰真数据，`memory.backend` 不动。实测注册/unregister、pending 确认页、`bindSession` 的 `channelId/projection`、兴趣句是否在 `fish:wake-now`、shared 读数是否有公开接口、fish 是否有 web pre-tool hook、`write/update/consolidate` 真实入参与返回（**待 M0 实测**）、provider 注入是否不进 `ingest` / `fish:cue`、她的主动 recall/读证据/自己再提起有哪些可观测信号、`assocmem_touch` 等工具能否获批。 | 假 provider 契约向量冻结；没有真实写入；**shared 读数 / pre-tool hook 两项安全门槛有结论，未过只开 owner:desk** |
 | **M1** | `owner:desk` 最小链：provider 骨架与自有 SQLite，`open_question → recall → appraise_and_commit`（`inquiryId?` 可空），`curious === true` 且 `herWords` 非空才自动写，记录 herWords/gap；受控 `record_anchor`（不要求 curious，reviewAt，可见可删）。**M1 控制面**：记忆清单、单条暂停、删除/撤回、`why remembered` 来源、`DoNotMention`、全局暂停；敏感类别（健康/情绪/家庭/第三方）写前出可见卡并给至少一个 opt-out（接受 / 别提 / 别记 / 删）。只初始化 curiosity 字段，不跑衰减；不自动查网；默认 native，只有主人确认才切；完整设置页仍 M2。 | 一条真实书房流程可回放；重启后记录在；拒绝与幂等测试通过；M1 控制面可看、可删、可暂停 |
 | **M1.5** | 预算内 web 证据（url/quote/accessedAt + snapshot_verified）、`record_encounter` / Novelty Gate（短 TTL）、`curiosity_touch` 可信度与 success 规则、`curiosity_decay`（含 importance floor）、矛盾挂起 / 到期 / supersede；仍不新增 fish 定时器。接入 `mode` 路由（companion/task/mixed）、`domain` 加权与 task callback=0，并描述性观察 `tool_share_target≈0.33`（不作验收）。 | touch 不靠注入；self_recall 抽检；状态、时间和拒绝分支可审计 |
 | **M2** | `consolidate`；完整 `transfer` 快照与迁移事务（含失败回退）；可看可删的独立界面或设置页；告警与审计视图。`dsh-self-improved` 不动。补双模切换、关系连续性与同一天双模验收。 | 迁移可重试、可核对、不丢字段；主人能看/删/断开 |
@@ -578,7 +578,7 @@ do_not_mention_revoke({ opKey, id, reason? }) -> Result<{ doNotMention: DoNotMen
 
 ## 12. 待拍板
 
-> **2026-12-29 主人拍板回填（DEC-01…09 全部按工程默认；主人保留后续在 harness 侧微调修正）**：以下 5 问及 DEC-01…09 均按当前工程默认执行——① 失败搜索不算 touch，只留痕（DEC-02）；② anchor 无默认复核周期，写入者显式给 `reviewAt`（DEC-03）；③ 仅用 14/28 日期阈值，`retrievalStrength` 仅排序（DEC-04）；④ confidence active 工程阈值暂用 0.7、`allowActive=false`、provisional `expiresAt` 留空（DEC-01）；⑤ Encounter TTL 24h、每天最多 1 个新问题（DEC-05）；另 DEC-06 `self_report` 只作带抽检的观测；DEC-07 `tool_share` 可测但不验收/不阻断；DEC-08 无 shared 读数时先只开 `owner:desk`、不宣称已判 shared；DEC-09 无 pre-tool hook 时只承诺 provider 自有 `curiosity_search`/`curiosity_fetch` 通路。**规则正文不改，仅加注；台账见 `fish-memory-m0-sandbox/design/decision-ledger.md`。**
+> **2026-12-29 主人拍板回填（DEC-01…09 全部按工程默认；主人保留后续在 harness 侧微调修正）**：以下 5 问及 DEC-01…09 均按当前工程默认执行——① 失败搜索不算 touch，只留痕（DEC-02）；② anchor 无默认复核周期，写入者显式给 `reviewAt`（DEC-03）；③ 仅用 14/28 日期阈值，`retrievalStrength` 仅排序（DEC-04）；④ confidence active 工程阈值暂用 0.7、`allowActive=false`、provisional `expiresAt` 留空（DEC-01）；⑤ Encounter TTL 24h、每天最多 1 个新问题（DEC-05）；另 DEC-06 `self_report` 只作带抽检的观测；DEC-07 `tool_share` 可测但不验收/不阻断；DEC-08 无 shared 读数时先只开 `owner:desk`、不宣称已判 shared；DEC-09 无 pre-tool hook 时只承诺 provider 自有 `curiosity_search`/`curiosity_fetch` 通路。**规则正文不改，仅加注；台账见 `associative-memory/design/decision-ledger.md`。**
 
 （v1.1 已关闭：高 importance floor 已定见 §8；M1 最小控制面已定见 §10；anchor 入口已定见 §2 A1 / §4.7。）
 

@@ -1,8 +1,8 @@
-# fish-memory 独立 bug hunt · round 5（M15-02 touch / M15-03 indexer）
+# associative-memory 独立 bug hunt · round 5（M15-02 touch / M15-03 indexer）
 
 日期：2026-12-27。角色：第 5 轮独立 bug hunter。范围仅本轮新代码：
 `src/services/touch-service.mjs`、`projection-runtime.mjs` 的 turn context、
-`handle.mjs` 的 curiosity_touch / index 接线、`fish-memory-provider.mjs` 的 touch/indexer 接线、
+`handle.mjs` 的 curiosity_touch / index 接线、`associative-memory-provider.mjs` 的 touch/indexer 接线、
 `src/indexer/indexer.mjs`、`repository.getRawConnection`、及 `test/touch-service.test.mjs` /
 `test/indexer.test.mjs`。**没有改任何 source**；只新增 `test/bug-hunt-round5.test.mjs` 与本报告。
 
@@ -64,7 +64,7 @@
   之后 :810-824 才逐条 `repository.getRecord` + `visibleRecord`（state / paused / tombstone / scope）。
   fallback 只在 `hits.length === 0` 触发（:834）。
 - 复现 evidence（`R5-F3`，真 indexer/Repository）：
-  51 条同文 `渡鸦重复`（p00..p48, v1, v2），catchUp 后给 49 条插 `fm_tombstone`（**不**catchUp，
+  51 条同文 `渡鸦重复`（p00..p48, v1, v2），catchUp 后给 49 条插 `am_tombstone`（**不**catchUp，
   FTS 里是 ghost，`getStatus().pending===49`）。`search('渡鸦',{limit:5})` →
   `backend:'fts5', total:1, hits:['v1']`，**v2 消失**；`catchUp()` 后同查询 `total:2, hits:['v1','v2']`。
   `R5-F3b` 同样 49 条 `paused:true`（catchUp 永远会把 paused 留在 FTS，所以不是瞬态）→ total 1；
@@ -73,14 +73,14 @@
   `handle.internal.index.search`（未来的 M15-04 候选源）的假阴性。记录删了/暂停后仍能“让别的
   命中消失”，且 paused 情形 catchUp 不会自愈。违背报告“tombstoned row never returned even
   while index stale”所隐含的查询正确性，也直接回应 lead 的“FTS 残留 ghost”问题。
-- 建议：把可见性过滤下推 SQL（JOIN fm_record 做 state/paused/scope，NOT EXISTS fm_tombstone），
+- 建议：把可见性过滤下推 SQL（JOIN am_record 做 state/paused/scope，NOT EXISTS am_tombstone），
   过滤后再 LIMIT；或循环取下一批补足 limit 个可见 hit，不要 `LIMIT` 后过滤；同时考虑把 paused
   从 FTS desired 中移除（或至少 SQL 先过滤）。回归：49 ghost/paused + 2 活，limit 5 必须返回 2。
 
 ### R5-F4【低-中】touch 不校验 inquiryId / evidenceId / questionId 行存在：DB FK 异常 → `{ok:false,code:'UNAVAILABLE'}`，且**审计全丢**
 
 - 位置：`src/services/touch-service.mjs:273-290` `touchRow` 原样把 `inquiryId/evidenceId/questionId`
-  写入 fm_touch（schema 有 FK）；`touch-service.mjs` 全文没有调用 store 的
+  写入 am_touch（schema 有 FK）；`touch-service.mjs` 全文没有调用 store 的
   `getInquiry/getEvidence`，尽管文件头 :37-40 明确把 `getInquiry/getEvidence (FK rows must exist ...)`
   列进 store port。`applyInTransaction` 先 updateRecord 再 insertTouch/audit（:352-377），
   FK 异常直接把整个 executeOperation 事务回滚、被 :469-475 捕获成 `UNAVAILABLE`；`recordFailure`
@@ -93,19 +93,19 @@
   - `R5-F4b` 成功 self_recall 带一个坏的可选 `questionId:'q_missing'` → 同样 UNAVAILABLE；
     一个本可生效的 touch 整个丢失。
   - `R5-F4c` `success:false, via:'self_recall', inquiryId:'inq_missing'`（context 有）→ UNAVAILABLE，
-    **应写的 fm_touch(success=0) + audit 均无**（“success=false 也留审计”失败）。
+    **应写的 am_touch(success=0) + audit 均无**（“success=false 也留审计”失败）。
 - 建议：在 apply 前用 store 的 `getInquiry/getEvidence/getQuestion` 校验这些 id；不存在就按规则
-  拒绝（带 audit，且不写 fm_touch），或至少把 FK 错误转成带 audit 的业务拒绝码，不要抛成
+  拒绝（带 audit，且不写 am_touch），或至少把 FK 错误转成带 audit 的业务拒绝码，不要抛成
   UNAVAILABLE。回归上三条，尤其是 success=false 仍应有失败 touch+audit。
 
 ### R5-F5【低】缺 record 的 `{ok:false, code:'INVALID'}` 被 executeOperation 落库缓存 → 补上 record 后同 attemptId 永远 replay INVALID
 
 - 位置：`src/services/touch-service.mjs:293-297` 在 executeOperation 回**正常返回值**
   `{ok:false, code:'INVALID', applied:false, recordId}`（不是 throw）；:452-461 的
-  `store.executeOperation(...)` 会把它当成功结果写进 `fm_idempotency.result_json`。
+  `store.executeOperation(...)` 会把它当成功结果写进 `am_idempotency.result_json`。
 - 复现 evidence（`R5-F5`）：空库调 `curiosity_touch(attemptId:'r5_missing_retry', recordId:'rec_later')`
   → `ok:false, code:'INVALID'`；随后 `insertRecord('rec_later')`，**同一 attemptId 同一 payload**
-  重试 → `{ok:false, code:'INVALID', replayed:true}`，`fm_idempotency` 里存着该 result，
+  重试 → `{ok:false, code:'INVALID', replayed:true}`，`am_idempotency` 里存着该 result，
   touchCount 0。即一次性的缺记录错误占死了这个 attemptId（和 round4 F2 的“瞬时失败缓存成
   永久回执”同类；`ok:false` 的输入错误不应作为最终 receipt 留存）。
 - 建议：executeOperation 回调里对缺 record / 瞬时失败 `throw new MemoryRuleError('INVALID'...)`
@@ -131,7 +131,7 @@
   `context.projection.at` 之类的 nested 字段不会进入 touch/record（无人读取）→ 无绕过。
 - **success / sourceRef / via**：core 按 success===true → via → sourceRef → opKey 的顺序拒；
   非 true / 缺 sourceRef / 非法 via 都不改 record；失败审计 `curiosity_touch_rejected` 有写
-  （除 R5-F4 的 FK 路）；success=false 真写 fm_touch(success=0)，attestation 按 via；record
+  （除 R5-F4 的 FK 路）；success=false 真写 am_touch(success=0)，attestation 按 via；record
   非 active/provisional、anchor、terminal 均拒且不改；dormant 可被成功 touch 拉回 fresh（已测）。
 - **attemptId / opKey**：ownerId(descriptor)+sessionId+method+attemptId 的 JSON 数组；同 key
   同 payload replay 不二次写；同 key 异 payload → STALE（无写）；caller 的 ownerId 被忽略；
@@ -141,8 +141,8 @@
   （每次都 `clues.length>=1` 且 shown 含该 record），结束后整个 records/touch/audit/meta
   deepEqual，再 self_recall 被 `INJECTED_THIS_TURN`——**不是空转**（`projectForStep` 里我也
   看到 text 非空/真 recall）。`touch-service.test.mjs` 与 `indexer.test.mjs` 都用真 Repository。
-- **`fishcurio_touch` / manifest / gate**：manifest.tools=['fishcurio_touch']，handle.internal
-  的 curiosity_touch/curiosityTouch/fishcurio_touch/tools.fishcurio_touch 同一 gated 函数
+- **`assocmem_touch` / manifest / gate**：manifest.tools=['assocmem_touch']，handle.internal
+  的 curiosity_touch/curiosityTouch/assocmem_touch/tools.assocmem_touch 同一 gated 函数
   （`Object.keys(handle)` 仍 11 + transfer）；group/unknown session/未绑定/disabled/paused/
   release/dispose/全局暂停全部 NOT_OWNER 且不写（test 覆盖）；无 owner:desk 的合法 session
   不能调。没有发现“manifest 有而 dispatch 无”或反过来的新问题（fish 1.3.5 本身无 provider
@@ -150,20 +150,20 @@
 - **indexer**：catchUp 是**全量 diff**（不信任 watermark），watermark/revision 只观测；失败时
   FTS/水位同一事务回滚，canonical 不动，index_retry 累加（trigger 注入已测），每 pass 同时
   catch 重复/孤儿 FTS；删除/遗忘/tombstone 后 search 复查 canonical → 不会返回已删 record
-  （R5-F3 是**挤掉别的**可见记录，不是返回 ghost 本身）；重建从 canonical 可重复，16 fm_* 未变。
+  （R5-F3 是**挤掉别的**可见记录，不是返回 ghost 本身）；重建从 canonical 可重复，16 am_* 未变。
   `sqlite-vec`：只有 `SELECT vec_version()` 探测，不 import/loadExtension/联网、无依赖；不可用
-  时 `available:false, used:false` 走 FTS5+keyword；`schema.test` 17（16 fm_*+schema_migrations）
-  在独立新库上跑，indexer.test 另确认 fm_* 仍 16，**不掩盖表数**（FTS 表及其 5 个 shadow 表在
-  使用 indexer 后才是 6 张额外的非 fm_ 表）。
+  时 `available:false, used:false` 走 FTS5+keyword；`schema.test` 17（16 am_*+schema_migrations）
+  在独立新库上跑，indexer.test 另确认 am_* 仍 16，**不掩盖表数**（FTS 表及其 5 个 shadow 表在
+  使用 indexer 后才是 6 张额外的非 am_ 表）。
 - **getRawConnection**：只在 `createIndexer`（repository.getRawConnection）自动接线处和
   Repository 自身；handle/provider/`__debug` 都拿不到 raw db 或 repository；未发现外露给
   不应有的地方。`handle.internal.index.search` 走 gate+global pause；`includePaused:true` 是
   文档化的显式 option；DoNotMention / expiry / mode 仍是已声明的 M15-04 边界（未被 recall 使用，
   当前无生产 consumer），非本轮 leak。
-- **索引只读**：50 次 search/keyword fallback 前后 fm_meta、records deepEqual（test + 读代码：
+- **索引只读**：50 次 search/keyword fallback 前后 am_meta、records deepEqual（test + 读代码：
   search 只 SELECT/prepare）。写后自动 catchUp 只发生在 handle.write 成功且非 replay；索引异常
   被 best-effort catch（recordFailure 的计费写失败也 catch）——设计如此。
-- **吞错**：`createFishMemoryProvider` 里 `createIndexer` 的 catch→indexer=null（构造失败静默
+- **吞错**：`createAssociativeMemoryProvider` 里 `createIndexer` 的 catch→indexer=null（构造失败静默
   退化为无索引，只能从 `__debug().indexerConfigured` 看出）是低可见性的设计取舍，未单独算
   finding；其余 `recordFailure` 内层 catch 仅在 DB 不可用时发生。
 

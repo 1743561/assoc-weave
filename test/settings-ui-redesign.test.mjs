@@ -5,9 +5,9 @@ import vm from 'node:vm';
 import { renderSettingsPage, SETTINGS_PAGE_TITLE } from '../src/ui/settings-page.mjs';
 import { settingsViewParams } from '../src/ui/settings-view-params.mjs';
 import { createSettingsUiServer } from '../src/ui/settings-server.mjs';
-import { loadFishMemoryContract } from '../src/contract/fish-contract-loader.mjs';
+import { loadAssociativeMemoryContract } from '../src/contract/fish-contract-loader.mjs';
 
-const loaded = await loadFishMemoryContract();
+const loaded = await loadAssociativeMemoryContract();
 const contractTest = loaded ? test : (name, fn) => test(name, { skip: 'real fish memory contract missing' }, fn);
 const T0 = '2026-12-27T04:00:00.000Z';
 
@@ -58,7 +58,7 @@ function bootPage(html, pageFetch, { hash = '', modal = false } = {}) {
   };
   const sandbox = { document, window, URLSearchParams, fetch: pageFetch, setTimeout, clearTimeout, Blob, URL, Date };
   vm.createContext(sandbox);
-  vm.runInContext(script[1], sandbox, { filename: 'fish-memory-settings-page.js' });
+  vm.runInContext(script[1], sandbox, { filename: 'associative-memory-settings-page.js' });
   const click = (uiName, id = '') => {
     assert.equal(typeof clickHandler, 'function', 'click handler registered');
     clickHandler({

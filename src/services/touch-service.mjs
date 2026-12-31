@@ -3,7 +3,7 @@
  *
  * Design v1.1 §2 I3 / §4.2 / §6 + architecture §4.C / §5:
  *   - `curiosity_touch` is the explicit, her-only touch entry. The provider
- *     surface name is the provider-private tool `fishcurio_touch`
+ *     surface name is the provider-private tool `assocmem_touch`
  *     (manifest.tools proposal + handle.internal alias below).
  *   - Time always comes from provider `now`; a caller-supplied `at` is
  *     rejected (AT_NOT_ACCEPTED).
@@ -13,7 +13,7 @@
  *     explore requires an inquiryId or evidenceId that is in this turn's
  *     context (inquiryIds / evidenceIds sets supplied by the provider).
  *   - attestation: self_recall → self_report, explore → instrumented.
- *   - success=false still gets an audit (and one fm_touch row with
+ *   - success=false still gets an audit (and one am_touch row with
  *     success=0) but changes no time / count / state.
  *   - applied success: curiosityState='fresh', lastTouchedAt=now,
  *     touchCount+1, touchKinds.append(via); only those lifecycle fields (and
@@ -61,7 +61,7 @@ import { stableStringify } from '../core/idempotency.mjs';
 import { toIsoTime } from '../core/time.mjs';
 
 export const CURIOSITY_TOUCH_METHOD = 'curiosity_touch';
-export const CURIOSITY_TOUCH_TOOL = 'fishcurio_touch';
+export const CURIOSITY_TOUCH_TOOL = 'assocmem_touch';
 
 /** Audit actions written by this service (ids/hashes/enums only, no bodies). */
 export const TOUCH_SERVICE_AUDIT = Object.freeze({
@@ -133,7 +133,7 @@ function normalizedContext(request, field) {
 }
 
 // Kept as an explicit whitelist: this is the whole safe receipt persisted in
-// fm_idempotency.result_json (ids / enums / numbers / booleans only).
+// am_idempotency.result_json (ids / enums / numbers / booleans only).
 const RECEIPT_KEYS = Object.freeze([
   'ok', 'applied', 'code', 'recordId', 'touchId', 'via', 'attestation',
   'curiosityState', 'lastTouchedAt', 'touchCount', 'touchKinds',
@@ -243,7 +243,7 @@ export function createTouchService(options = {}) {
     return payload;
   }
 
-  function auditRow(at, action, objectId, beforeHash, afterHash, note, objectType = 'fm_record') {
+  function auditRow(at, action, objectId, beforeHash, afterHash, note, objectType = 'am_record') {
     return {
       id: nextId('audit'),
       at,
@@ -299,7 +299,7 @@ export function createTouchService(options = {}) {
       throw new MemoryRuleError('INVALID', 'curiosity_touch: record not found');
     }
 
-    // R5-F4: fm_touch has FKs to fm_inquiry / fm_evidence / fm_question. An
+    // R5-F4: am_touch has FKs to am_inquiry / am_evidence / am_question. An
     // id that has no row must never turn the touch into a SQL error with no
     // audit. An explore relying on a nonexistent inquiry/evidence is a rule
     // rejection (with audit); other optional ids are simply not stored.
@@ -343,7 +343,7 @@ export function createTouchService(options = {}) {
 
       let touchId;
       // "success=false 也存 Touch 供审计，但 applied=false，不改时间" —
-      // only a valid via can satisfy fm_touch's CHECK; other rejections get
+      // only a valid via can satisfy am_touch's CHECK; other rejections get
       // an audit row only (invalid via / missing sourceRef / injected etc.).
       if (request.success !== true && viaValid) {
         touchId = nextId('touch');
@@ -433,7 +433,7 @@ export function createTouchService(options = {}) {
           sha256({ strength: previousStrength, coActivationCount: previousCount }),
           sha256({ strength: nextStrength, coActivationCount: previousCount + 1 }),
           `recordId=${recordId}`,
-          'fm_association_edge',
+          'am_association_edge',
         ));
       }
       // Missing edge: never create one (only an existing edge can be

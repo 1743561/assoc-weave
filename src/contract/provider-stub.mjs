@@ -23,11 +23,11 @@ import {
   TRANSFER_METHODS,
 } from './contract-shape.mjs';
 
-export const STUB_PROVIDER_ID = 'fish-memory-m0';
-export const STUB_BACKEND_ID = 'fish-memory-m0';
+export const STUB_PROVIDER_ID = 'associative-memory-m0';
+export const STUB_BACKEND_ID = 'associative-memory-m0';
 
 /**
- * Provider manifest: provider/backend are both `fish-memory-m0` (neither is
+ * Provider manifest: provider/backend are both `associative-memory-m0` (neither is
  * `native` or `fish`), capabilities are the 12-item snapshot and `tools` is
  * an empty proposal because this stub registers no tools.
  */
@@ -36,7 +36,7 @@ export const STUB_MANIFEST = Object.freeze({
   version: MEMORY_VERSION_SNAPSHOT,
   provider: STUB_PROVIDER_ID,
   backend: STUB_BACKEND_ID,
-  label: 'fish-memory-m0 contract stub',
+  label: 'associative-memory-m0 contract stub',
   capabilities: CAPABILITIES_SNAPSHOT,
   tools: Object.freeze([]),
 });

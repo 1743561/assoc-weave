@@ -8,7 +8,7 @@ import {
 import { ENCOUNTER_TTL_MS } from '../src/core/constants.mjs';
 import { createEncounter } from '../src/core/encounter.mjs';
 import { newCuriosityRecord } from '../src/core/lifecycle.mjs';
-import { createFishMemoryProvider } from '../src/provider/fish-memory-provider.mjs';
+import { createAssociativeMemoryProvider } from '../src/provider/associative-memory-provider.mjs';
 import {
   ENCOUNTER_SERVICE_AUDIT,
   ENCOUNTER_SERVICE_CODES,
@@ -84,7 +84,7 @@ function sparkRequest(encounterId, overrides = {}) {
 }
 
 function idempotencyCount(db) {
-  return db.prepare('SELECT COUNT(*) AS n FROM fm_idempotency').get().n;
+  return db.prepare('SELECT COUNT(*) AS n FROM am_idempotency').get().n;
 }
 
 function audits(repo, filter) {
@@ -152,7 +152,7 @@ const SCOPE = { sessionId: 'desk-1', context: { channelId: OWNER_DESK } };
 
 function makeProviderWorld(t, options = {}) {
   const world = makeWorld(t);
-  const provider = createFishMemoryProvider({
+  const provider = createAssociativeMemoryProvider({
     repository: world.repo,
     now: () => world.clock.now,
     newId: world.newId,
@@ -212,9 +212,9 @@ test('record_encounter writes noticed Encounter with now+24h TTL, all cue fields
 
   const noticed = audits(w.repo, { objectId: enc.id, action: ENCOUNTER_SERVICE_AUDIT.NOTICED });
   assert.equal(noticed.length, 1);
-  assert.equal(noticed[0].objectType, 'fm_encounter');
+  assert.equal(noticed[0].objectType, 'am_encounter');
   assert.equal(noticed[0].actor, 'provider');
-  assert.equal(noticed[0].policyVersion, 'fish-memory-v1.1-m0');
+  assert.equal(noticed[0].policyVersion, 'associative-memory-v1.1-m0');
   assert.equal(noticed[0].note, 'sourceKind=world_look');
   assert.equal(JSON.stringify(w.repo.findAudits({})).includes('窗台'), false);
 
@@ -353,9 +353,9 @@ test('TTL boundary: 1ms before ttlAt is not expired; exactly at ttlAt becomes ex
 
   const expiredAudit = audits(w.repo, { objectId: id, action: ENCOUNTER_SERVICE_AUDIT.EXPIRED });
   assert.equal(expiredAudit.length, 1);
-  assert.equal(expiredAudit[0].objectType, 'fm_encounter');
+  assert.equal(expiredAudit[0].objectType, 'am_encounter');
   assert.equal(expiredAudit[0].actor, 'provider');
-  assert.equal(expiredAudit[0].policyVersion, 'fish-memory-v1.1-m0');
+  assert.equal(expiredAudit[0].policyVersion, 'associative-memory-v1.1-m0');
 
   const replay = w.encounter.sweepExpired({ now: TTL_AT });
   assert.equal(replay.ok, true);
@@ -442,7 +442,7 @@ test('sweep idempotency: no-op scans add no receipt; explicit opKey replays and 
   assert.equal(noop.ok, true);
   assert.deepEqual(noop.expired, []);
   assert.equal(noop.replayed, false);
-  assert.equal(idempotencyCount(w.db), baseline, 'auto no-op sweep writes no fm_idempotency row');
+  assert.equal(idempotencyCount(w.db), baseline, 'auto no-op sweep writes no am_idempotency row');
 
   const explicitNoop = w.encounter.sweepExpired({
     now: new Date(T0_MS + 2000).toISOString(),

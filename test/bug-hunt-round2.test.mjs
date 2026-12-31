@@ -55,15 +55,15 @@ test('R2-F1 idempotency receipt must not persist raw record/appraisal text', (t)
   assert.equal(result.ok, true);
 
   const row = h.db
-    .prepare('SELECT result_json AS resultJson FROM fm_idempotency WHERE op_key = ?')
+    .prepare('SELECT result_json AS resultJson FROM am_idempotency WHERE op_key = ?')
     .get('r2-f1-appraise');
   assert.ok(row && typeof row.resultJson === 'string');
 
-  // Design: fm_idempotency stores ids/digests, never body text.
+  // Design: am_idempotency stores ids/digests, never body text.
   assert.equal(
     row.resultJson.includes(secret) || row.resultJson.includes(candidate),
     false,
-    `fm_idempotency.result_json 泄漏正文: ${row.resultJson}`,
+    `am_idempotency.result_json 泄漏正文: ${row.resultJson}`,
   );
 });
 

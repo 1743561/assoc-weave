@@ -6,7 +6,7 @@ import { Repository } from '../src/storage/repository.mjs';
 import { createWriteService } from '../src/services/write-service.mjs';
 import { createContradictionService } from '../src/services/contradiction-service.mjs';
 import { createInquiryService } from '../src/services/inquiry-service.mjs';
-import { createFishMemoryProvider } from '../src/provider/fish-memory-provider.mjs';
+import { createAssociativeMemoryProvider } from '../src/provider/associative-memory-provider.mjs';
 import { CAPABILITIES_SNAPSHOT } from '../src/contract/contract-shape.mjs';
 import { POLICY_VERSION } from '../src/core/constants.mjs';
 
@@ -180,7 +180,7 @@ test('r7-1 handle search sends the authenticated sessionId in the query: sanitiz
   const db = openDb(':memory:');
   const repo = new Repository(db, { now: () => T0 });
   const calls = [];
-  const provider = createFishMemoryProvider({
+  const provider = createAssociativeMemoryProvider({
     repository: repo,
     now: () => T0,
     searchTransport: (request) => {

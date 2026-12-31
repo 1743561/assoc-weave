@@ -1,6 +1,6 @@
-# 大肥鱼记忆系统 · 外部审计 v1.0
+# Associative Memory · 外部审计 v1.0
 
-> 审阅对象：`fish-memory-design-v1.0.md` + `fish-memory-architecture-v1.0.md`
+> 审阅对象：`associative-memory-design-v1.0.md` + `associative-memory-architecture-v1.0.md`
 >
 > 时间：2026-12-27
 >
@@ -52,7 +52,7 @@
 
 - 设计 §0 的 M1 链写 `open_question → recall → appraise_and_commit`，没有 `begin_inquiry`；而 `appraise_and_commit` 的 inquiryId 是必填。要么允许无检索自评时 inquiryId 为空，要么把 begin_inquiry 纳入 M1。
 - 幂等预检放在 `BEGIN IMMEDIATE` 之前，并发同 opKey 可能双方都未命中再撞唯一键；`opKey=inquiryId` 在 decision=retry 后会变成“同 key 不同载荷”而报 STALE；open_question 的 key 含还没生成的 id。
-- forget 依赖提交后才清的索引；索引失败时 FTS/向量仍可搜到已抹正文；`fm_idempotency.result_json`、审计、备份快照、turn trace 都可能留原文；`deletion_residual=0` 无阻断机制。
+- forget 依赖提交后才清的索引；索引失败时 FTS/向量仍可搜到已抹正文；`am_idempotency.result_json`、审计、备份快照、turn trace 都可能留原文；`deletion_residual=0` 无阻断机制。
 
 **最小修补。** 锁内先占 opKey；改用 attempt 级 key；forget 的 FTS 删除随事务/触发器，向量检索回 canonical 核 tombstone，回执只留 id/摘要，定义备份保留；做并发、崩溃窗口测试，以及“删后、索引前杀进程”的测试。
 
@@ -60,7 +60,7 @@
 
 - **confidence 可被人为抬高。** 设计收 `confidenceAfter?` 入参；Evidence.kind 还含自述/记忆；I4 说自引不是外部证据。应由服务端算 confidence，分开“来源”与“证明力”：自述只证明她说过；active 阈值须在 M1 前定。
 - **“约 1/3 工具化”不可证伪。** 没有定义单位（回合/主动发言/工具调用）、分母、观察窗、判定者；用户要办事时可 100% task。要么只做描述性观察、不进验收；要么定口径并报告。否则它可能逼出“凑比例”的主动找活。
-- **派生层无来源。** 架构 §3.1 的 RelationshipState / FeelingNote / ConcernState 没有设计定义、来源字段、刷新与重建者；fm_record 还漏 domain、valid_from/valid_to。要么 v1.0 先删派生对象，要么写清只读物化视图的来源与重建。
+- **派生层无来源。** 架构 §3.1 的 RelationshipState / FeelingNote / ConcernState 没有设计定义、来源字段、刷新与重建者；am_record 还漏 domain、valid_from/valid_to。要么 v1.0 先删派生对象，要么写清只读物化视图的来源与重建。
 - **契约过度声明。** fish 1.3.5 没有调用 write/update/consolidate 的点，M0 不能从 fish 实测其签名；初次 bindSession 不带 projection，handle.manifest 又没在兼容检查里，而 status 会读。provider 需在 handle 上带 manifest，write/update 入参由 provider 自定义并冻结。
 - **年度人情记忆会被降级。** 生日一年一次，3月5日写入、4月2日已 dormant；没有 importance floor 或“主人标记关键”的字段。应有按类型的免降级时钟（日期、承诺、重要事件），用户确认/被用可作续期；否则最该记住的东西最先沉底。
 - **关系记忆和 callback 有算计味。** RelationshipState 是推断出的“tone/boundaries”；callback_hit（被接住/被追问）会被当成功指标，但没有禁止愧疚、排他、付费特权的条款。主动关心日上限/静默时段/默认关闭未写全。应把 callback_hit 只作诊断，禁止操控式话术；关系注记可更正。

@@ -1,7 +1,7 @@
 {
-  "name": "dsh-plugin-fish-memory",
+  "name": "dsh-plugin-associative-memory",
   "version": "0.1.0",
-  "description": "fish-memory provider (owner:desk local implementation) for DSH fishMemory backend testing and real-data collection.",
+  "description": "associative-memory provider (owner:desk local implementation) for DSH fishMemory backend testing and real-data collection.",
   "license": "MIT",
   "type": "module",
   "exports": {

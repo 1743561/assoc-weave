@@ -4,7 +4,7 @@
  * This is the fallback UI for the sandbox: a single self-contained HTML page
  * served by src/ui/settings-server.mjs on 127.0.0.1. It is NOT a DSH settings
  * slot plugin. The page only talks to the local settings-server routes
- * (/api/view, /api/action), which use the real createFishMemoryProvider /
+ * (/api/view, /api/action), which use the real createAssociativeMemoryProvider /
  * handle.internal.settings with a Session-Gate owner:desk handle.
  *
  * The page never decides permissions: every button calls the server, and the
@@ -1041,10 +1041,10 @@ export function renderSettingsPage(options = {}) {
   }
 
   function storePendingRequestId(id) {
-    try { if (id) window.sessionStorage.setItem('fish-memory.settings.pendingDisconnect', id); else window.sessionStorage.removeItem('fish-memory.settings.pendingDisconnect'); } catch (error) { /* storage may be unavailable */ }
+    try { if (id) window.sessionStorage.setItem('associative-memory.settings.pendingDisconnect', id); else window.sessionStorage.removeItem('associative-memory.settings.pendingDisconnect'); } catch (error) { /* storage may be unavailable */ }
   }
   function readPendingRequestId() {
-    try { return window.sessionStorage.getItem('fish-memory.settings.pendingDisconnect') || null; } catch (error) { return null; }
+    try { return window.sessionStorage.getItem('associative-memory.settings.pendingDisconnect') || null; } catch (error) { return null; }
   }
 
   function findMemoryRecord(id) {
@@ -1295,7 +1295,7 @@ export function renderSettingsPage(options = {}) {
       var a = document.createElement('a');
       var stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\\..*$/, '').replace('T', '-');
       a.href = url;
-      a.download = 'fish-memory-export-' + stamp + '.json';
+      a.download = 'associative-memory-export-' + stamp + '.json';
       a.rel = 'noopener';
       if (document.body && document.body.appendChild) document.body.appendChild(a);
       a.click();

@@ -6,9 +6,9 @@
   "manifest": {
     "protocol": "dsh.memory-integration",
     "version": 1,
-    "provider": "fish-memory-m1",
-    "backend": "fish-memory-m1",
-    "label": "fish-memory m1 owner:desk",
+    "provider": "associative-memory-m1",
+    "backend": "associative-memory-m1",
+    "label": "associative-memory m1 owner:desk",
     "capabilities": [
       "managed-library",
       "session-binding",
@@ -24,7 +24,7 @@
       "portable-transfer"
     ],
     "tools": [
-      "fishcurio_touch"
+      "assocmem_touch"
     ]
   },
   "compatibleProvider": true,
@@ -43,12 +43,12 @@
       "capabilitiesCount": 0,
       "providers": [
         {
-          "id": "fish-memory-m1",
-          "label": "fish-memory m1 owner:desk",
+          "id": "associative-memory-m1",
+          "label": "associative-memory m1 owner:desk",
           "compatible": true,
           "connected": false,
           "tools": [
-            "fishcurio_touch"
+            "assocmem_touch"
           ],
           "approved": []
         }
@@ -62,48 +62,48 @@
   },
   "enabledAfterRequest": false,
   "ownerAfterConfirmRaw": {
-    "backend": "fish-memory-m1",
+    "backend": "associative-memory-m1",
     "paused": false,
     "connected": true,
     "detected": true,
     "compatible": true,
-    "provider": "fish-memory-m1",
+    "provider": "associative-memory-m1",
     "capabilitiesCount": 12,
     "providers": [
       {
-        "id": "fish-memory-m1",
-        "label": "fish-memory m1 owner:desk",
+        "id": "associative-memory-m1",
+        "label": "associative-memory m1 owner:desk",
         "compatible": true,
         "connected": true,
         "tools": [
-          "fishcurio_touch"
+          "assocmem_touch"
         ],
         "approved": [
-          "fishcurio_touch"
+          "assocmem_touch"
         ]
       }
     ],
     "requestsCount": 0
   },
   "ownerAfterConfirm": {
-    "backend": "fish-memory-m1",
+    "backend": "associative-memory-m1",
     "paused": false,
     "connected": true,
     "detected": true,
     "compatible": true,
-    "provider": "fish-memory-m1",
+    "provider": "associative-memory-m1",
     "capabilitiesCount": 12,
     "providers": [
       {
-        "id": "fish-memory-m1",
-        "label": "fish-memory m1 owner:desk",
+        "id": "associative-memory-m1",
+        "label": "associative-memory m1 owner:desk",
         "compatible": true,
         "connected": true,
         "tools": [
-          "fishcurio_touch"
+          "assocmem_touch"
         ],
         "approved": [
-          "fishcurio_touch"
+          "assocmem_touch"
         ]
       }
     ],
@@ -115,9 +115,9 @@
   "handleManifestAfterConfirm": {
     "protocol": "dsh.memory-integration",
     "version": 1,
-    "provider": "fish-memory-m1",
-    "backend": "fish-memory-m1",
-    "label": "fish-memory m1 owner:desk",
+    "provider": "associative-memory-m1",
+    "backend": "associative-memory-m1",
+    "label": "associative-memory m1 owner:desk",
     "capabilities": [
       "managed-library",
       "session-binding",
@@ -133,7 +133,7 @@
       "portable-transfer"
     ],
     "tools": [
-      "fishcurio_touch"
+      "assocmem_touch"
     ]
   },
   "steps": [
@@ -320,24 +320,24 @@
         "connected": true
       },
       "ownerStatus": {
-        "backend": "fish-memory-m1",
+        "backend": "associative-memory-m1",
         "paused": false,
         "connected": true,
         "detected": true,
         "compatible": true,
-        "provider": "fish-memory-m1",
+        "provider": "associative-memory-m1",
         "capabilitiesCount": 12,
         "providers": [
           {
-            "id": "fish-memory-m1",
-            "label": "fish-memory m1 owner:desk",
+            "id": "associative-memory-m1",
+            "label": "associative-memory m1 owner:desk",
             "compatible": true,
             "connected": true,
             "tools": [
-              "fishcurio_touch"
+              "assocmem_touch"
             ],
             "approved": [
-              "fishcurio_touch"
+              "assocmem_touch"
             ]
           }
         ],

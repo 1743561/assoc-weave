@@ -9,7 +9,7 @@
  *     the next turn starts (or resetSession), and NEVER becomes a canonical
  *     row. Generating candidates never writes a MemoryRecord, never touches a
  *     record, never creates/strengthens an AssociationEdge and never writes
- *     fm_idempotency.
+ *     am_idempotency.
  *   - Candidate fields follow design §3.1: cue, sourceMemoryId?, targetMemoryId?,
  *     targetConcept?, relation (one of the six schema values), why (her-voice
  *     draft), score (0..1, ordering only), status, expiresAt. Initial status is

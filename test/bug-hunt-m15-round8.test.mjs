@@ -1,7 +1,7 @@
 /**
  * Round 8 bug hunt — new G1/G3 provider wiring (maintenance scheduler +
  * afterInquirySuccess). Real in-memory Repository, real
- * createFishMemoryProvider, fixed injected clock, no file writes.
+ * createAssociativeMemoryProvider, fixed injected clock, no file writes.
  *
  * Every assertion encodes the behaviour the new wiring promises; the two
  * tests below fail on the current code (see design/bug-hunt-m15-round8.md).
@@ -21,7 +21,7 @@ import assert from 'node:assert/strict';
 
 import { CAPABILITIES_SNAPSHOT } from '../src/contract/contract-shape.mjs';
 import { newCuriosityRecord } from '../src/core/lifecycle.mjs';
-import { createFishMemoryProvider } from '../src/provider/fish-memory-provider.mjs';
+import { createAssociativeMemoryProvider } from '../src/provider/associative-memory-provider.mjs';
 import { MAINTENANCE_META } from '../src/provider/maintenance-scheduler.mjs';
 import { openDb } from '../src/storage/sqlite.mjs';
 import { Repository } from '../src/storage/repository.mjs';
@@ -71,7 +71,7 @@ function makeWorld(t, options = {}) {
   const repo = new Repository(db, { now: () => clock.now });
   t.after(() => repo.close());
   const newId = (prefix) => `${prefix}_round8_${++seq}`;
-  const provider = createFishMemoryProvider({
+  const provider = createAssociativeMemoryProvider({
     repository: repo,
     now: () => clock.now,
     newId,

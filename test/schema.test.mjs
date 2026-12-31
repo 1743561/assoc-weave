@@ -12,50 +12,50 @@ const LATER = '2026-12-27T01:00:00.000Z';
 const TTL = '2026-12-28T00:00:00.000Z';
 
 const CANONICAL_TABLES = [
-  'fm_appraisal',
-  'fm_association_edge',
-  'fm_audit',
-  'fm_contradiction',
-  'fm_do_not_mention',
-  'fm_encounter',
-  'fm_evidence',
-  'fm_idempotency',
-  'fm_inquiry',
-  'fm_interest',
-  'fm_meta',
-  'fm_question',
-  'fm_record',
-  'fm_record_evidence',
-  'fm_tombstone',
-  'fm_touch',
+  'am_appraisal',
+  'am_association_edge',
+  'am_audit',
+  'am_contradiction',
+  'am_do_not_mention',
+  'am_encounter',
+  'am_evidence',
+  'am_idempotency',
+  'am_inquiry',
+  'am_interest',
+  'am_meta',
+  'am_question',
+  'am_record',
+  'am_record_evidence',
+  'am_tombstone',
+  'am_touch',
 ];
 
 const EXPECTED_COLUMNS = {
-  fm_meta: ['key', 'value'],
-  fm_interest: [
+  am_meta: ['key', 'value'],
+  am_interest: [
     'id', 'her_words', 'why_interesting', 'from_event_ids', 'state', 'seen_at',
     'reopened_from', 'created_at', 'updated_at',
   ],
-  fm_question: [
+  am_question: [
     'id', 'interest_id', 'text', 'her_words', 'gap', 'expected_info_gain',
     'learnability', 'cost', 'why_now', 'origin', 'origin_ref', 'state', 'ask_count',
     'last_shown_turn_id', 'next_review_at', 'created_at', 'updated_at',
   ],
-  fm_inquiry: [
+  am_inquiry: [
     'id', 'question_id', 'trigger', 'state', 'budget', 'used', 'steps',
     'policy_version', 'started_at', 'ended_at', 'stop_reason', 'created_at', 'updated_at',
   ],
-  fm_evidence: [
+  am_evidence: [
     'id', 'question_id', 'inquiry_id', 'kind', 'url', 'title', 'quote', 'accessed_at',
     'verification', 'snapshot_hash', 'snapshot_ref', 'source_ref', 'credibility',
     'stale_at', 'supersedes', 'state', 'created_at', 'updated_at',
   ],
-  fm_appraisal: [
+  am_appraisal: [
     'id', 'question_id', 'inquiry_id', 'record_id', 'at', 'her_words', 'curious',
     'resolved', 'scores', 'decision', 'candidate', 'confidence_after', 'source',
     'created_at', 'updated_at',
   ],
-  fm_record: [
+  am_record: [
     'id', 'kind', 'entry', 'domain', 'gist', 'her_words', 'anchor_kind',
     'anchor_source_ref', 'owner_confirmed', 'review_at', 'pinned', 'paused',
     'sensitivity', 'from_question_id', 'confidence', 'importance', 'storage_strength',
@@ -64,64 +64,64 @@ const EXPECTED_COLUMNS = {
     'touch_count', 'touch_kinds', 'downgraded_at', 'policy_version', 'created_at',
     'learned_at', 'updated_at',
   ],
-  fm_record_evidence: ['record_id', 'evidence_id'],
-  fm_touch: [
+  am_record_evidence: ['record_id', 'evidence_id'],
+  am_touch: [
     'id', 'record_id', 'question_id', 'inquiry_id', 'evidence_id', 'via', 'success',
     'attestation', 'at', 'op_key', 'source_ref', 'created_at', 'updated_at',
   ],
-  fm_contradiction: [
+  am_contradiction: [
     'id', 'question_id', 'state', 'resolution', 'follow_up_question_id', 'detected_at',
     'record_ids', 'evidence_ids', 'created_at', 'updated_at',
   ],
-  fm_association_edge: [
+  am_association_edge: [
     'id', 'from_record_id', 'to_record_id', 'relation', 'why', 'strength',
     'co_activation_count', 'last_activated_at', 'created_at', 'updated_at',
   ],
-  fm_encounter: [
+  am_encounter: [
     'id', 'source_kind', 'source_ref', 'occurred_at', 'observed_cue', 'context_snippet',
     'entity_keys', 'novelty_signal', 'state', 'ttl_at', 'created_at', 'updated_at',
   ],
-  fm_do_not_mention: [
+  am_do_not_mention: [
     'id', 'scope', 'target', 'source', 'created_at', 'expires_at', 'state',
     'revoked_at', 'updated_at',
   ],
-  fm_idempotency: ['op_key', 'method', 'payload_hash', 'result_json', 'created_at'],
-  fm_audit: [
+  am_idempotency: ['op_key', 'method', 'payload_hash', 'result_json', 'created_at'],
+  am_audit: [
     'id', 'at', 'actor', 'action', 'object_type', 'object_id', 'before_hash',
     'after_hash', 'policy_version', 'note',
   ],
-  fm_tombstone: ['record_id', 'action', 'at', 'reason_hash'],
+  am_tombstone: ['record_id', 'action', 'at', 'reason_hash'],
 };
 
 const EXPECTED_INDEXES = [
-  'idx_fm_interest_state',
-  'uq_fm_question_live_per_interest',
-  'idx_fm_question_interest_state',
-  'idx_fm_question_state_review',
-  'idx_fm_inquiry_question_started',
-  'idx_fm_evidence_question_state',
-  'idx_fm_appraisal_question_at',
-  'idx_fm_record_entry_state_curiosity_touched',
-  'idx_fm_record_anchor_kind_review',
-  'idx_fm_record_from_question',
-  'idx_fm_record_state_expires',
-  'idx_fm_record_evidence_evidence',
-  'uq_fm_touch_op_key',
-  'idx_fm_touch_record_at',
-  'idx_fm_touch_record_success_at',
-  'idx_fm_contradiction_state_detected',
-  'uq_fm_association_edge_triple',
-  'idx_fm_association_edge_from',
-  'idx_fm_association_edge_to',
-  'idx_fm_encounter_state_ttl',
-  'idx_fm_do_not_mention_scope_state_expires',
-  'idx_fm_idempotency_method_created',
-  'idx_fm_audit_at',
-  'idx_fm_audit_object',
+  'idx_am_interest_state',
+  'uq_am_question_live_per_interest',
+  'idx_am_question_interest_state',
+  'idx_am_question_state_review',
+  'idx_am_inquiry_question_started',
+  'idx_am_evidence_question_state',
+  'idx_am_appraisal_question_at',
+  'idx_am_record_entry_state_curiosity_touched',
+  'idx_am_record_anchor_kind_review',
+  'idx_am_record_from_question',
+  'idx_am_record_state_expires',
+  'idx_am_record_evidence_evidence',
+  'uq_am_touch_op_key',
+  'idx_am_touch_record_at',
+  'idx_am_touch_record_success_at',
+  'idx_am_contradiction_state_detected',
+  'uq_am_association_edge_triple',
+  'idx_am_association_edge_from',
+  'idx_am_association_edge_to',
+  'idx_am_encounter_state_ttl',
+  'idx_am_do_not_mention_scope_state_expires',
+  'idx_am_idempotency_method_created',
+  'idx_am_audit_at',
+  'idx_am_audit_object',
 ];
 
 function tempDb(t, { migrate = true } = {}) {
-  const dir = mkdtempSync(path.join(os.tmpdir(), 'fish-memory-m1-01-'));
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'associative-memory-m1-01-'));
   const file = path.join(dir, 'memory.sqlite');
   const state = { dir, file, db: openDb(file), firstApply: null };
   if (migrate) state.firstApply = applyMigrations(state.db);
@@ -140,7 +140,7 @@ function insertRow(db, table, row) {
 }
 
 function addInterest(db, id = 'i1', overrides = {}) {
-  return insertRow(db, 'fm_interest', {
+  return insertRow(db, 'am_interest', {
     id,
     her_words: '她原样说出的好奇',
     why_interesting: '为什么这个值得好奇',
@@ -154,7 +154,7 @@ function addInterest(db, id = 'i1', overrides = {}) {
 }
 
 function addQuestion(db, id = 'q1', interestId = 'i1', overrides = {}) {
-  return insertRow(db, 'fm_question', {
+  return insertRow(db, 'am_question', {
     id,
     interest_id: interestId,
     text: '一个待查的问题',
@@ -171,7 +171,7 @@ function addQuestion(db, id = 'q1', interestId = 'i1', overrides = {}) {
 }
 
 function addInquiry(db, id = 'inq1', questionId = 'q1', overrides = {}) {
-  return insertRow(db, 'fm_inquiry', {
+  return insertRow(db, 'am_inquiry', {
     id,
     question_id: questionId,
     trigger: 'manual',
@@ -185,7 +185,7 @@ function addInquiry(db, id = 'inq1', questionId = 'q1', overrides = {}) {
 }
 
 function addEvidence(db, id = 'ev1', questionId = 'q1', inquiryId = 'inq1', overrides = {}) {
-  return insertRow(db, 'fm_evidence', {
+  return insertRow(db, 'am_evidence', {
     id,
     question_id: questionId,
     inquiry_id: inquiryId,
@@ -204,7 +204,7 @@ function addEvidence(db, id = 'ev1', questionId = 'q1', inquiryId = 'inq1', over
 }
 
 function addRecord(db, id = 'r1', overrides = {}) {
-  return insertRow(db, 'fm_record', {
+  return insertRow(db, 'am_record', {
     id,
     kind: 'episodic',
     entry: 'curiosity',
@@ -229,7 +229,7 @@ function addRecord(db, id = 'r1', overrides = {}) {
 }
 
 function addAppraisal(db, id = 'ap1', overrides = {}) {
-  return insertRow(db, 'fm_appraisal', {
+  return insertRow(db, 'am_appraisal', {
     id,
     question_id: 'q1',
     inquiry_id: null,
@@ -249,7 +249,7 @@ function addAppraisal(db, id = 'ap1', overrides = {}) {
 }
 
 function addTouch(db, id = 't1', overrides = {}) {
-  return insertRow(db, 'fm_touch', {
+  return insertRow(db, 'am_touch', {
     id,
     record_id: 'r1',
     question_id: null,
@@ -268,7 +268,7 @@ function addTouch(db, id = 't1', overrides = {}) {
 }
 
 function addContradiction(db, id = 'c1', overrides = {}) {
-  return insertRow(db, 'fm_contradiction', {
+  return insertRow(db, 'am_contradiction', {
     id,
     question_id: 'q1',
     state: 'open',
@@ -284,7 +284,7 @@ function addContradiction(db, id = 'c1', overrides = {}) {
 }
 
 function addEdge(db, id = 'edge1', overrides = {}) {
-  return insertRow(db, 'fm_association_edge', {
+  return insertRow(db, 'am_association_edge', {
     id,
     from_record_id: 'r1',
     to_record_id: 'r2',
@@ -300,7 +300,7 @@ function addEdge(db, id = 'edge1', overrides = {}) {
 }
 
 function addEncounter(db, id = 'enc1', overrides = {}) {
-  return insertRow(db, 'fm_encounter', {
+  return insertRow(db, 'am_encounter', {
     id,
     source_kind: 'world_look',
     source_ref: 'world-look-1',
@@ -315,7 +315,7 @@ function addEncounter(db, id = 'enc1', overrides = {}) {
 }
 
 function addDoNotMention(db, id = 'dnm1', overrides = {}) {
-  return insertRow(db, 'fm_do_not_mention', {
+  return insertRow(db, 'am_do_not_mention', {
     id,
     scope: 'owner:desk',
     target: JSON.stringify({ kind: 'term', ref: '不要提的词' }),
@@ -328,7 +328,7 @@ function addDoNotMention(db, id = 'dnm1', overrides = {}) {
 }
 
 function addIdempotency(db, opKey = 'op-1', overrides = {}) {
-  return insertRow(db, 'fm_idempotency', {
+  return insertRow(db, 'am_idempotency', {
     op_key: opKey,
     method: 'open_question',
     payload_hash: 'payload-hash-1',
@@ -339,7 +339,7 @@ function addIdempotency(db, opKey = 'op-1', overrides = {}) {
 }
 
 function addAudit(db, id = 'au1', overrides = {}) {
-  return insertRow(db, 'fm_audit', {
+  return insertRow(db, 'am_audit', {
     id,
     at: TS,
     actor: 'provider',
@@ -355,7 +355,7 @@ function addAudit(db, id = 'au1', overrides = {}) {
 }
 
 function addTombstone(db, recordId = 'r2', overrides = {}) {
-  return insertRow(db, 'fm_tombstone', {
+  return insertRow(db, 'am_tombstone', {
     record_id: recordId,
     action: 'forget',
     at: LATER,
@@ -372,7 +372,7 @@ function seedFull(db) {
   addEvidence(db, 'ev1', 'q1', 'inq1');
   addRecord(db, 'r1', { from_question_id: 'q1' });
   addRecord(db, 'r2', { state: 'forgotten' });
-  insertRow(db, 'fm_record_evidence', { record_id: 'r1', evidence_id: 'ev1' });
+  insertRow(db, 'am_record_evidence', { record_id: 'r1', evidence_id: 'ev1' });
   addAppraisal(db, 'ap1', { inquiry_id: 'inq1', record_id: 'r1' });
   addTouch(db, 't1', { question_id: 'q1', inquiry_id: 'inq1', evidence_id: 'ev1' });
   addContradiction(db, 'c1', {
@@ -393,27 +393,29 @@ test('M1-01: openDb enables WAL, foreign_keys and busy_timeout', (t) => {
   assert.equal(db.prepare('PRAGMA busy_timeout').get().timeout, 5000);
 });
 
-test('M1-01: migration creates exactly the 16 canonical fm_* tables plus the ledger', (t) => {
+test('M1-01: migration creates exactly the 16 canonical am_* tables plus runtime tables', (t) => {
   const { db } = tempDb(t);
   const names = db.prepare(
     "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name",
   ).all().map((row) => row.name);
-  assert.deepEqual(names.filter((name) => name.startsWith('fm_')), CANONICAL_TABLES);
+  assert.deepEqual(names.filter((name) => name.startsWith('am_')), CANONICAL_TABLES);
   assert.equal(CANONICAL_TABLES.length, 16);
-  assert.equal(names.includes('fm_inquiry_step'), false);
+  assert.equal(names.includes('am_inquiry_step'), false);
   assert.equal(names.includes('schema_migrations'), true);
-  assert.equal(names.length, 17);
+  assert.equal(names.includes('associative_memory_consumer_binding'), true);
+  assert.equal(names.includes('record_index_dirty'), true);
+  assert.equal(names.length, 19);
 });
 
-test('M1-01: first apply records versions 1..2 (M2-03 rebuild) and seeds schema/policy versions', (t) => {
+test('M1-01: first apply records versions 1..3 (M2-03 rebuild, Associative Memory rename) and seeds schema/policy versions', (t) => {
   const state = tempDb(t, { migrate: false });
   const first = applyMigrations(state.db);
-  assert.deepEqual(first, { applied: [1, 2], schemaVersion: 2 });
+  assert.deepEqual(first, { applied: [1, 2, 3], schemaVersion: 3 });
 
   const ledger = state.db.prepare(
     'SELECT version, name, checksum, applied_at FROM schema_migrations',
   ).all();
-  assert.equal(ledger.length, 2);
+  assert.equal(ledger.length, 3);
   assert.equal(ledger[0].version, 1);
   assert.equal(ledger[0].name, '001_initial.sql');
   assert.match(ledger[0].checksum, /^[0-9a-f]{64}$/);
@@ -421,9 +423,12 @@ test('M1-01: first apply records versions 1..2 (M2-03 rebuild) and seeds schema/
   assert.equal(ledger[1].version, 2);
   assert.equal(ledger[1].name, '002_cleanup_forget.sql');
   assert.match(ledger[1].checksum, /^[0-9a-f]{64}$/);
+  assert.equal(ledger[2].version, 3);
+  assert.equal(ledger[2].name, '003_rename_to_associative_memory.sql');
+  assert.match(ledger[2].checksum, /^[0-9a-f]{64}$/);
 
   const meta = Object.fromEntries(
-    state.db.prepare('SELECT key, value FROM fm_meta').all().map((row) => [row.key, row.value]),
+    state.db.prepare('SELECT key, value FROM am_meta').all().map((row) => [row.key, row.value]),
   );
   assert.equal(meta.schema_version, '1');
   assert.equal(meta.policy_version, 'v1.1');
@@ -438,10 +443,10 @@ test('M1-01: applyMigrations is idempotent at the same version', (t) => {
   const before = shape();
 
   const second = applyMigrations(state.db);
-  assert.deepEqual(second, { applied: [], schemaVersion: 2 });
+  assert.deepEqual(second, { applied: [], schemaVersion: 3 });
   assert.deepEqual(shape(), before);
-  assert.equal(state.db.prepare('SELECT COUNT(*) AS n FROM schema_migrations').get().n, 2);
-  assert.equal(state.db.prepare('SELECT COUNT(*) AS n FROM fm_meta').get().n, 2);
+  assert.equal(state.db.prepare('SELECT COUNT(*) AS n FROM schema_migrations').get().n, 3);
+  assert.equal(state.db.prepare('SELECT COUNT(*) AS n FROM am_meta').get().n, 2);
 });
 
 test('M1-01: canonical column inventory matches design v1.1 (all 16 tables)', (t) => {
@@ -449,7 +454,7 @@ test('M1-01: canonical column inventory matches design v1.1 (all 16 tables)', (t
   for (const table of CANONICAL_TABLES) {
     const columns = db.prepare(`PRAGMA table_xinfo("${table}")`).all();
     assert.deepEqual(columns.map((column) => column.name), EXPECTED_COLUMNS[table], table);
-    if (table === 'fm_record') {
+    if (table === 'am_record') {
       const learned = columns.find((column) => column.name === 'learned_at');
       assert.equal(learned.hidden, 2, 'learned_at is a virtual generated column');
       assert.equal(learned.type, 'TEXT');
@@ -462,10 +467,10 @@ test('M1-01: canonical column inventory matches design v1.1 (all 16 tables)', (t
 test('M1-01: primary keys cover all canonical tables, including the composite record-evidence PK', (t) => {
   const { db } = tempDb(t);
   const expected = Object.fromEntries(CANONICAL_TABLES.map((table) => [table, ['id']]));
-  expected.fm_meta = ['key'];
-  expected.fm_record_evidence = ['record_id', 'evidence_id'];
-  expected.fm_idempotency = ['op_key'];
-  expected.fm_tombstone = ['record_id'];
+  expected.am_meta = ['key'];
+  expected.am_record_evidence = ['record_id', 'evidence_id'];
+  expected.am_idempotency = ['op_key'];
+  expected.am_tombstone = ['record_id'];
 
   for (const table of CANONICAL_TABLES) {
     const pk = db.prepare(`PRAGMA table_info("${table}")`).all()
@@ -479,30 +484,30 @@ test('M1-01: primary keys cover all canonical tables, including the composite re
 test('M1-01: every foreign key uses ON DELETE RESTRICT and target/column pairs match v1.1', (t) => {
   const { db } = tempDb(t);
   const expected = [
-    'fm_interest.reopened_from->fm_question',
-    'fm_question.interest_id->fm_interest',
-    'fm_question.origin_ref->fm_encounter',
-    'fm_inquiry.question_id->fm_question',
-    'fm_evidence.question_id->fm_question',
-    'fm_evidence.inquiry_id->fm_inquiry',
-    'fm_evidence.supersedes->fm_evidence',
-    'fm_appraisal.question_id->fm_question',
-    'fm_appraisal.inquiry_id->fm_inquiry',
-    'fm_appraisal.record_id->fm_record',
-    'fm_record.from_question_id->fm_question',
-    'fm_record.supersedes->fm_record',
-    'fm_record.superseded_by->fm_record',
-    'fm_record_evidence.record_id->fm_record',
-    'fm_record_evidence.evidence_id->fm_evidence',
-    'fm_touch.record_id->fm_record',
-    'fm_touch.question_id->fm_question',
-    'fm_touch.inquiry_id->fm_inquiry',
-    'fm_touch.evidence_id->fm_evidence',
-    'fm_contradiction.question_id->fm_question',
-    'fm_contradiction.follow_up_question_id->fm_question',
-    'fm_association_edge.from_record_id->fm_record',
-    'fm_association_edge.to_record_id->fm_record',
-    'fm_tombstone.record_id->fm_record',
+    'am_interest.reopened_from->am_question',
+    'am_question.interest_id->am_interest',
+    'am_question.origin_ref->am_encounter',
+    'am_inquiry.question_id->am_question',
+    'am_evidence.question_id->am_question',
+    'am_evidence.inquiry_id->am_inquiry',
+    'am_evidence.supersedes->am_evidence',
+    'am_appraisal.question_id->am_question',
+    'am_appraisal.inquiry_id->am_inquiry',
+    'am_appraisal.record_id->am_record',
+    'am_record.from_question_id->am_question',
+    'am_record.supersedes->am_record',
+    'am_record.superseded_by->am_record',
+    'am_record_evidence.record_id->am_record',
+    'am_record_evidence.evidence_id->am_evidence',
+    'am_touch.record_id->am_record',
+    'am_touch.question_id->am_question',
+    'am_touch.inquiry_id->am_inquiry',
+    'am_touch.evidence_id->am_evidence',
+    'am_contradiction.question_id->am_question',
+    'am_contradiction.follow_up_question_id->am_question',
+    'am_association_edge.from_record_id->am_record',
+    'am_association_edge.to_record_id->am_record',
+    'am_tombstone.record_id->am_record',
   ].sort();
 
   const actual = [];
@@ -529,43 +534,43 @@ test('M1-01: required indexes (including unique/partial) exist with expected col
   const columnNames = (name) => db.prepare(`PRAGMA index_info("${name}")`).all()
     .sort((a, b) => a.seqno - b.seqno)
     .map((row) => row.name);
-  assert.deepEqual(columnNames('idx_fm_interest_state'), ['state']);
-  assert.deepEqual(columnNames('idx_fm_question_interest_state'), ['interest_id', 'state']);
-  assert.deepEqual(columnNames('idx_fm_question_state_review'), ['state', 'next_review_at']);
-  assert.deepEqual(columnNames('idx_fm_inquiry_question_started'), ['question_id', 'started_at']);
-  assert.deepEqual(columnNames('idx_fm_evidence_question_state'), ['question_id', 'state']);
-  assert.deepEqual(columnNames('idx_fm_appraisal_question_at'), ['question_id', 'at']);
-  assert.deepEqual(columnNames('idx_fm_record_entry_state_curiosity_touched'), [
+  assert.deepEqual(columnNames('idx_am_interest_state'), ['state']);
+  assert.deepEqual(columnNames('idx_am_question_interest_state'), ['interest_id', 'state']);
+  assert.deepEqual(columnNames('idx_am_question_state_review'), ['state', 'next_review_at']);
+  assert.deepEqual(columnNames('idx_am_inquiry_question_started'), ['question_id', 'started_at']);
+  assert.deepEqual(columnNames('idx_am_evidence_question_state'), ['question_id', 'state']);
+  assert.deepEqual(columnNames('idx_am_appraisal_question_at'), ['question_id', 'at']);
+  assert.deepEqual(columnNames('idx_am_record_entry_state_curiosity_touched'), [
     'entry', 'state', 'curiosity_state', 'last_touched_at',
   ]);
-  assert.deepEqual(columnNames('idx_fm_record_anchor_kind_review'), ['anchor_kind', 'review_at']);
-  assert.deepEqual(columnNames('idx_fm_record_from_question'), ['from_question_id']);
-  assert.deepEqual(columnNames('idx_fm_record_state_expires'), ['state', 'expires_at']);
-  assert.deepEqual(columnNames('idx_fm_record_evidence_evidence'), ['evidence_id']);
-  assert.deepEqual(columnNames('idx_fm_touch_record_at'), ['record_id', 'at']);
-  assert.deepEqual(columnNames('idx_fm_touch_record_success_at'), ['record_id', 'success', 'at']);
-  assert.deepEqual(columnNames('idx_fm_contradiction_state_detected'), ['state', 'detected_at']);
-  assert.deepEqual(columnNames('idx_fm_association_edge_from'), ['from_record_id']);
-  assert.deepEqual(columnNames('idx_fm_association_edge_to'), ['to_record_id']);
-  assert.deepEqual(columnNames('idx_fm_encounter_state_ttl'), ['state', 'ttl_at']);
-  assert.deepEqual(columnNames('idx_fm_do_not_mention_scope_state_expires'), [
+  assert.deepEqual(columnNames('idx_am_record_anchor_kind_review'), ['anchor_kind', 'review_at']);
+  assert.deepEqual(columnNames('idx_am_record_from_question'), ['from_question_id']);
+  assert.deepEqual(columnNames('idx_am_record_state_expires'), ['state', 'expires_at']);
+  assert.deepEqual(columnNames('idx_am_record_evidence_evidence'), ['evidence_id']);
+  assert.deepEqual(columnNames('idx_am_touch_record_at'), ['record_id', 'at']);
+  assert.deepEqual(columnNames('idx_am_touch_record_success_at'), ['record_id', 'success', 'at']);
+  assert.deepEqual(columnNames('idx_am_contradiction_state_detected'), ['state', 'detected_at']);
+  assert.deepEqual(columnNames('idx_am_association_edge_from'), ['from_record_id']);
+  assert.deepEqual(columnNames('idx_am_association_edge_to'), ['to_record_id']);
+  assert.deepEqual(columnNames('idx_am_encounter_state_ttl'), ['state', 'ttl_at']);
+  assert.deepEqual(columnNames('idx_am_do_not_mention_scope_state_expires'), [
     'scope', 'state', 'expires_at',
   ]);
-  assert.deepEqual(columnNames('idx_fm_idempotency_method_created'), ['method', 'created_at']);
-  assert.deepEqual(columnNames('idx_fm_audit_at'), ['at']);
-  assert.deepEqual(columnNames('idx_fm_audit_object'), ['object_type', 'object_id']);
+  assert.deepEqual(columnNames('idx_am_idempotency_method_created'), ['method', 'created_at']);
+  assert.deepEqual(columnNames('idx_am_audit_at'), ['at']);
+  assert.deepEqual(columnNames('idx_am_audit_object'), ['object_type', 'object_id']);
 
   const partial = db.prepare(
-    "SELECT sql FROM sqlite_master WHERE type = 'index' AND name = 'uq_fm_question_live_per_interest'",
+    "SELECT sql FROM sqlite_master WHERE type = 'index' AND name = 'uq_am_question_live_per_interest'",
   ).get().sql;
   assert.match(partial, /CREATE UNIQUE INDEX/i);
   assert.match(partial, /WHERE\s+state IN \('open', 'in_check'\)/i);
-  const flags = db.prepare("PRAGMA index_list('fm_question')").all()
-    .find((row) => row.name === 'uq_fm_question_live_per_interest');
+  const flags = db.prepare("PRAGMA index_list('am_question')").all()
+    .find((row) => row.name === 'uq_am_question_live_per_interest');
   assert.equal(flags.unique, 1);
   assert.equal(flags.partial, 1);
 
-  for (const name of ['uq_fm_touch_op_key', 'uq_fm_association_edge_triple']) {
+  for (const name of ['uq_am_touch_op_key', 'uq_am_association_edge_triple']) {
     const index = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'index' AND name = ?").get(name);
     assert.match(index.sql, /CREATE UNIQUE INDEX/i, name);
   }
@@ -580,19 +585,19 @@ test('M1-01: at most one open or in_check question per interest (partial unique 
   assert.throws(() => insertQuestion('q-open-2', 'open'), /UNIQUE constraint failed/);
   assert.throws(() => insertQuestion('q-check', 'in_check'), /UNIQUE constraint failed/);
 
-  db.prepare('UPDATE fm_question SET state = ?, updated_at = ? WHERE id = ?')
+  db.prepare('UPDATE am_question SET state = ?, updated_at = ? WHERE id = ?')
     .run('parked', LATER, 'q-open');
   insertQuestion('q-open-2', 'open');
   assert.throws(() => insertQuestion('q-check', 'in_check'), /UNIQUE constraint failed/);
 
-  db.prepare('UPDATE fm_question SET state = ?, updated_at = ? WHERE id = ?')
+  db.prepare('UPDATE am_question SET state = ?, updated_at = ? WHERE id = ?')
     .run('answered', LATER, 'q-open-2');
   insertQuestion('q-check', 'in_check');
   insertQuestion('q-parked-1', 'parked');
   insertQuestion('q-parked-2', 'parked');
 
   const states = Object.fromEntries(
-    db.prepare('SELECT id, state FROM fm_question').all().map((row) => [row.id, row.state]),
+    db.prepare('SELECT id, state FROM am_question').all().map((row) => [row.id, row.state]),
   );
   assert.deepEqual(states, {
     'q-check': 'in_check',
@@ -603,7 +608,7 @@ test('M1-01: at most one open or in_check question per interest (partial unique 
   });
 });
 
-test('M1-01: fm_touch.op_key and the association edge triple are unique', (t) => {
+test('M1-01: am_touch.op_key and the association edge triple are unique', (t) => {
   const { db } = tempDb(t);
   addRecord(db, 'r1');
   addRecord(db, 'r2');
@@ -611,14 +616,14 @@ test('M1-01: fm_touch.op_key and the association edge triple are unique', (t) =>
 
   assert.throws(
     () => addTouch(db, 't2', { op_key: 'shared-op' }),
-    /UNIQUE constraint failed: fm_touch.op_key/,
+    /UNIQUE constraint failed: am_touch.op_key/,
   );
   addTouch(db, 't3', { op_key: 'another-op' });
 
   addEdge(db, 'e1', { relation: 'thematic', why: 'first why' });
   assert.throws(
     () => addEdge(db, 'e2', { relation: 'thematic', why: 'same triple' }),
-    /UNIQUE constraint failed: fm_association_edge.from_record_id, fm_association_edge.to_record_id, fm_association_edge.relation/,
+    /UNIQUE constraint failed: am_association_edge.from_record_id, am_association_edge.to_record_id, am_association_edge.relation/,
   );
   addEdge(db, 'e3', { relation: 'causal', why: 'different relation' });
   addEdge(db, 'e4', {
@@ -626,7 +631,7 @@ test('M1-01: fm_touch.op_key and the association edge triple are unique', (t) =>
   });
 });
 
-test('M1-01: fm_record CHECK enforces curiosity her_words and the anchor field set; a valid anchor needs no curiosity', (t) => {
+test('M1-01: am_record CHECK enforces curiosity her_words and the anchor field set; a valid anchor needs no curiosity', (t) => {
   const { db } = tempDb(t);
   assert.throws(() => addRecord(db, 'bad-words', { her_words: null }), /CHECK constraint failed/);
   assert.throws(() => addRecord(db, 'bad-words-blank', { her_words: '   ' }), /CHECK constraint failed/);
@@ -668,7 +673,7 @@ test('M1-01: fm_record CHECK enforces curiosity her_words and the anchor field s
     anchor_kind: 'preference', anchor_source_ref: 'owner-msg-1', owner_confirmed: 1,
     review_at: LATER, confidence: 0.9,
   });
-  const anchor = db.prepare('SELECT * FROM fm_record WHERE id = ?').get('anchor-valid');
+  const anchor = db.prepare('SELECT * FROM am_record WHERE id = ?').get('anchor-valid');
   assert.equal(anchor.entry, 'anchor');
   assert.equal(anchor.her_words, null);
   assert.equal(anchor.owner_confirmed, 1);
@@ -708,7 +713,7 @@ test('M1-01: evidence CHECK enforces web url and snapshot_verified proof; apprai
     verification: 'snapshot_verified', snapshot_hash: 'abc123', snapshot_ref: 'snapshot://one',
   });
   addEvidence(db, 'ev-attested', 'q1', 'inq1', { kind: 'said', url: null });
-  const snapshot = db.prepare('SELECT * FROM fm_evidence WHERE id = ?').get('ev-snapshot');
+  const snapshot = db.prepare('SELECT * FROM am_evidence WHERE id = ?').get('ev-snapshot');
   assert.equal(snapshot.verification, 'snapshot_verified');
   assert.equal(snapshot.snapshot_hash, 'abc123');
   assert.equal(snapshot.state, 'active');
@@ -717,7 +722,7 @@ test('M1-01: evidence CHECK enforces web url and snapshot_verified proof; apprai
   // Appraisal must be retained even when curious=1 but herWords is empty:
   // the write gate, not a schema CHECK, decides whether a long-term record follows.
   addAppraisal(db, 'ap-curious-empty', { curious: 1, her_words: null, decision: 'skip' });
-  const appraisal = db.prepare('SELECT * FROM fm_appraisal WHERE id = ?').get('ap-curious-empty');
+  const appraisal = db.prepare('SELECT * FROM am_appraisal WHERE id = ?').get('ap-curious-empty');
   assert.equal(appraisal.curious, 1);
   assert.equal(appraisal.her_words, null);
   assert.equal(appraisal.source, 'her-self-report');
@@ -758,10 +763,10 @@ test('M1-01: touch, encounter, do_not_mention and contradiction CHECK constraint
   addTouch(db, 't-failed', { success: 0, source_ref: null });
   addTouch(db, 't-explore', { via: 'explore', success: 1, source_ref: 'answer-1' });
   addTouch(db, 't-self-recall', { via: 'self_recall', success: 1, source_ref: 'turn-1' });
-  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM fm_touch').get().n, 3);
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM am_touch').get().n, 3);
 
   addEncounter(db, 'enc-valid');
-  const encounter = db.prepare('SELECT * FROM fm_encounter WHERE id = ?').get('enc-valid');
+  const encounter = db.prepare('SELECT * FROM am_encounter WHERE id = ?').get('enc-valid');
   assert.equal(encounter.state, 'noticed');
   assert.equal(encounter.entity_keys, '[]');
   assert.deepEqual(JSON.parse(encounter.novelty_signal), {
@@ -781,7 +786,7 @@ test('M1-01: touch, encounter, do_not_mention and contradiction CHECK constraint
   );
 
   addDoNotMention(db, 'dnm-valid');
-  assert.equal(db.prepare('SELECT state FROM fm_do_not_mention WHERE id = ?').get('dnm-valid').state, 'active');
+  assert.equal(db.prepare('SELECT state FROM am_do_not_mention WHERE id = ?').get('dnm-valid').state, 'active');
   assert.throws(
     () => addDoNotMention(db, 'dnm-bad-source', { source: 'system' }),
     /CHECK constraint failed/,
@@ -798,17 +803,17 @@ test('M1-01: touch, encounter, do_not_mention and contradiction CHECK constraint
     () => addDoNotMention(db, 'dnm-bad-revoked', { state: 'revoked' }),
     /CHECK constraint failed/,
   );
-  db.prepare('UPDATE fm_do_not_mention SET state = ?, revoked_at = ?, updated_at = ? WHERE id = ?')
+  db.prepare('UPDATE am_do_not_mention SET state = ?, revoked_at = ?, updated_at = ? WHERE id = ?')
     .run('revoked', LATER, LATER, 'dnm-valid');
   assert.throws(
-    () => db.prepare('UPDATE fm_do_not_mention SET state = ? WHERE id = ?').run('active', 'dnm-valid'),
+    () => db.prepare('UPDATE am_do_not_mention SET state = ? WHERE id = ?').run('active', 'dnm-valid'),
     /CHECK constraint failed/,
   );
   addDoNotMention(db, 'dnm-revoked-ok', { state: 'revoked', revoked_at: LATER });
 
   addContradiction(db, 'c-valid');
   assert.deepEqual(JSON.parse(db.prepare(
-    'SELECT record_ids, evidence_ids FROM fm_contradiction WHERE id = ?',
+    'SELECT record_ids, evidence_ids FROM am_contradiction WHERE id = ?',
   ).get('c-valid').record_ids), ['r1']);
   assert.throws(
     () => addContradiction(db, 'c-empty', { record_ids: '[]' }),
@@ -834,25 +839,25 @@ test('M1-01: JSON columns reject malformed/wrong-shaped values and complex links
   seedFull(db);
 
   const cases = [
-    ['fm_interest', 'from_event_ids', 'i1', 'not-json'],
-    ['fm_interest', 'from_event_ids', 'i1', '{}'],
-    ['fm_question', 'gap', 'q1', '{"missing":""}'],
-    ['fm_question', 'cost', 'q1', '[]'],
-    ['fm_inquiry', 'budget', 'inq1', '[]'],
-    ['fm_inquiry', 'used', 'inq1', 'not-json'],
-    ['fm_inquiry', 'steps', 'inq1', '{}'],
-    ['fm_appraisal', 'scores', 'ap1', '[]'],
-    ['fm_appraisal', 'candidate', 'ap1', 'not-json'],
-    ['fm_record', 'touch_kinds', 'r1', '{}'],
-    ['fm_contradiction', 'record_ids', 'c1', '[]'],
-    ['fm_contradiction', 'evidence_ids', 'c1', '{}'],
-    ['fm_encounter', 'entity_keys', 'enc1', '{}'],
-    ['fm_encounter', 'novelty_signal', 'enc1', '[]'],
-    ['fm_do_not_mention', 'target', 'dnm1', '{"kind":"other","ref":"x"}'],
-    ['fm_idempotency', 'result_json', 'op-1', 'not-json'],
+    ['am_interest', 'from_event_ids', 'i1', 'not-json'],
+    ['am_interest', 'from_event_ids', 'i1', '{}'],
+    ['am_question', 'gap', 'q1', '{"missing":""}'],
+    ['am_question', 'cost', 'q1', '[]'],
+    ['am_inquiry', 'budget', 'inq1', '[]'],
+    ['am_inquiry', 'used', 'inq1', 'not-json'],
+    ['am_inquiry', 'steps', 'inq1', '{}'],
+    ['am_appraisal', 'scores', 'ap1', '[]'],
+    ['am_appraisal', 'candidate', 'ap1', 'not-json'],
+    ['am_record', 'touch_kinds', 'r1', '{}'],
+    ['am_contradiction', 'record_ids', 'c1', '[]'],
+    ['am_contradiction', 'evidence_ids', 'c1', '{}'],
+    ['am_encounter', 'entity_keys', 'enc1', '{}'],
+    ['am_encounter', 'novelty_signal', 'enc1', '[]'],
+    ['am_do_not_mention', 'target', 'dnm1', '{"kind":"other","ref":"x"}'],
+    ['am_idempotency', 'result_json', 'op-1', 'not-json'],
   ];
   for (const [table, column, idValue, bad] of cases) {
-    const keyColumn = table === 'fm_idempotency' ? 'op_key' : 'id';
+    const keyColumn = table === 'am_idempotency' ? 'op_key' : 'id';
     assert.throws(
       () => db.prepare(`UPDATE ${table} SET ${column} = ? WHERE ${keyColumn} = ?`).run(bad, idValue),
       /CHECK constraint failed/,
@@ -860,10 +865,10 @@ test('M1-01: JSON columns reject malformed/wrong-shaped values and complex links
     );
   }
 
-  const contradiction = db.prepare('SELECT record_ids, evidence_ids FROM fm_contradiction WHERE id = ?').get('c1');
+  const contradiction = db.prepare('SELECT record_ids, evidence_ids FROM am_contradiction WHERE id = ?').get('c1');
   assert.deepEqual(JSON.parse(contradiction.record_ids), ['r1']);
   assert.deepEqual(JSON.parse(contradiction.evidence_ids), ['ev1']);
-  const steps = JSON.parse(db.prepare('SELECT steps FROM fm_inquiry WHERE id = ?').get('inq1').steps);
+  const steps = JSON.parse(db.prepare('SELECT steps FROM am_inquiry WHERE id = ?').get('inq1').steps);
   assert.deepEqual(steps, []);
 });
 
@@ -881,7 +886,7 @@ test('M1-01: a full canonical fixture passes foreign_key_check/integrity_check; 
     ['ok'],
   );
 
-  const record = db.prepare('SELECT * FROM fm_record WHERE id = ?').get('r1');
+  const record = db.prepare('SELECT * FROM am_record WHERE id = ?').get('r1');
   assert.equal(record.kind, 'episodic');
   assert.equal(record.entry, 'curiosity');
   assert.equal(record.domain, 'self');
@@ -896,19 +901,19 @@ test('M1-01: a full canonical fixture passes foreign_key_check/integrity_check; 
   assert.equal(record.learned_at, TS);
   assert.equal(record.learned_at, record.created_at);
 
-  const inquiry = db.prepare('SELECT * FROM fm_inquiry WHERE id = ?').get('inq1');
+  const inquiry = db.prepare('SELECT * FROM am_inquiry WHERE id = ?').get('inq1');
   assert.equal(inquiry.state, 'created');
   assert.deepEqual(JSON.parse(inquiry.budget), { search: 2, fetch: 3 });
   assert.deepEqual(JSON.parse(inquiry.used), { search: 0, fetch: 0 });
   assert.deepEqual(JSON.parse(inquiry.steps), []);
 
   assert.throws(
-    () => db.prepare('DELETE FROM fm_record WHERE id = ?').run('r1'),
+    () => db.prepare('DELETE FROM am_record WHERE id = ?').run('r1'),
     /FOREIGN KEY constraint failed/,
   );
-  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM fm_record WHERE id = ?').get('r1').n, 1);
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM am_record WHERE id = ?').get('r1').n, 1);
   assert.throws(
-    () => db.prepare('DELETE FROM fm_evidence WHERE id = ?').run('ev1'),
+    () => db.prepare('DELETE FROM am_evidence WHERE id = ?').run('ev1'),
     /FOREIGN KEY constraint failed/,
   );
   assert.throws(
@@ -919,7 +924,7 @@ test('M1-01: a full canonical fixture passes foreign_key_check/integrity_check; 
 });
 
 test('M1-01: close then reopen keeps WAL, rows and ledger; re-apply is a no-op', () => {
-  const dir = mkdtempSync(path.join(os.tmpdir(), 'fish-memory-m1-01-'));
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'associative-memory-m1-01-'));
   const file = path.join(dir, 'memory.sqlite');
   let db = openDb(file);
   try {
@@ -934,10 +939,10 @@ test('M1-01: close then reopen keeps WAL, rows and ledger; re-apply is a no-op',
     assert.equal(db.prepare('PRAGMA journal_mode').get().journal_mode, 'wal');
     assert.equal(db.prepare('PRAGMA foreign_keys').get().foreign_keys, 1);
     assert.equal(db.prepare('PRAGMA busy_timeout').get().timeout, 5000);
-    assert.equal(db.prepare('SELECT COUNT(*) AS n FROM fm_record').get().n, 1);
-    assert.equal(db.prepare('SELECT COUNT(*) AS n FROM schema_migrations').get().n, 2);
-    assert.deepEqual(applyMigrations(db), { applied: [], schemaVersion: 2 });
-    assert.equal(db.prepare('SELECT COUNT(*) AS n FROM fm_record').get().n, 1);
+    assert.equal(db.prepare('SELECT COUNT(*) AS n FROM am_record').get().n, 1);
+    assert.equal(db.prepare('SELECT COUNT(*) AS n FROM schema_migrations').get().n, 3);
+    assert.deepEqual(applyMigrations(db), { applied: [], schemaVersion: 3 });
+    assert.equal(db.prepare('SELECT COUNT(*) AS n FROM am_record').get().n, 1);
     assert.deepEqual(
       db.prepare('PRAGMA integrity_check').all().map((row) => row.integrity_check),
       ['ok'],
@@ -949,7 +954,7 @@ test('M1-01: close then reopen keeps WAL, rows and ledger; re-apply is a no-op',
 });
 
 test('M1-01: a failing migration rolls back atomically, stays retryable, and later versions upgrade cleanly', () => {
-  const dir = mkdtempSync(path.join(os.tmpdir(), 'fish-memory-m1-01-'));
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'associative-memory-m1-01-'));
   const migrationsDir = path.join(dir, 'migrations');
   mkdirSync(migrationsDir);
   const firstFile = path.join(migrationsDir, '001_probe.sql');

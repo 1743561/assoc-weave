@@ -2,15 +2,15 @@
  * M2-03 — export / delete cleanup (local, owner:desk layer).
  *
  * 依据 design v1.1 / architecture v1.1 / 任务 M2-03:
- *   - forget 在同一事务里抹掉 fm_record 正文（gist / her_words）并删 FTS 行；
+ *   - forget 在同一事务里抹掉 am_record 正文（gist / her_words）并删 FTS 行；
  *     tombstone、audit、证据账本、touch 来路都保留（设计："审计与证据不能随
- *     记录消失"）。fm_record 行不 DELETE。
+ *     记录消失"）。am_record 行不 DELETE。
  *   - FTS 是派生索引：删除失败时直接 DROP 整张派生表（可重建）以失败关闭，
  *     绝不让已抹正文继续可搜；新的 forget 不会再被索引器 rebuild 复活。
  *   - 向量（sqlite-vec 可选，本环境不可用）走 fallback：任何向量候选都必须
  *     先回 canonical 看 tombstone / state / paused / scope / 有效期；本模块
  *     的 filterVectorCandidates() 就是那道闸。FTS5+keyword 永远可用。
- *   - fm_idempotency 回执与 fm_audit 只允许 id/hash/枚举：它们本就不存正文
+ *   - am_idempotency 回执与 am_audit 只允许 id/hash/枚举：它们本就不存正文
  *     （repository.safeResultSummary / auditChange）；deletion_residual 再扫
  *     一遍，若在 receipt / audit / meta 里发现被删正文的副本就报非 0。
  *   - 备份/snapshot 文件按保留期轮转（keep 份数 + maxAgeDays）；轮转只管
@@ -50,7 +50,7 @@
  * deletionResidual 只返回计数/状态，不含正文，故可作诊断入口直接调用。
  *
  * 设计取舍（详见 design/m2-03-cleanup-report.md）:
- *   - 可删单元 = fm_record 的 searchable 正文两列（gist / her_words）与其
+ *   - 可删单元 = am_record 的 searchable 正文两列（gist / her_words）与其
  *     FTS5 派生行。证据 / quote / question / appraisal 文本是另账来路，
  *     按设计"审计与证据不能随记录消失"保留；它们不是 recall/read/search
  *     的检索面（forgotten 的 whyRemembered 也已被 control 拒绝）。
@@ -79,8 +79,8 @@ export const CLEANUP_CODES = Object.freeze({
   INVALID: 'INVALID',
   UNAVAILABLE: 'UNAVAILABLE',
 });
-export const EXPORT_FORMAT = 'fish-memory-export.v1';
-export const BACKUP_PREFIX = 'fish-memory-backup-';
+export const EXPORT_FORMAT = 'associative-memory-export.v1';
+export const BACKUP_PREFIX = 'associative-memory-backup-';
 export const BACKUP_KEEP_DEFAULT = 5;
 export const BACKUP_MAX_AGE_DAYS_DEFAULT = 30;
 export const DELETION_RESIDUAL_NOTE = Object.freeze(
@@ -90,7 +90,7 @@ export const DELETION_RESIDUAL_NOTE = Object.freeze(
  * FM-08: a forget result is only a verified zero when the complete body-text
  * scan actually ran. Without the original body (e.g. a new-opKey retry of an
  * already-forgotten record), a clean structural scan is NOT a verified zero.
- * We keep a tiny, body-free disposition record in fm_meta so a later retry can
+ * We keep a tiny, body-free disposition record in am_meta so a later retry can
  * still report the last complete scan's nonzero residual instead of pretending
  * the record is clean. It contains counts/enums only, never gist/herWords.
  */
@@ -135,7 +135,7 @@ function errorMessage(error) {
   return error instanceof Error ? error.message : String(error);
 }
 
-/** fm_meta key for the body-free forget disposition state (FM-08). */
+/** am_meta key for the body-free forget disposition state (FM-08). */
 export function deletionResidualStateKey(recordId) {
   return `${DELETION_RESIDUAL_STATE_PREFIX}${recordId}`;
 }
@@ -458,7 +458,7 @@ function receiptCarriesBody(resultJson, bodyTexts) {
 }
 
 /**
- * fm_meta values are internal scalars (flags / versions / counters) or JSON
+ * am_meta values are internal scalars (flags / versions / counters) or JSON
  * documents (sensitive cards). Plain scalars are never body text; JSON values
  * are scanned the same token-aware way as receipts (draft preview text is).
  */
@@ -480,13 +480,13 @@ function metaValueCarriesBody(value, bodyTexts) {
  * Measure deletion residual on the LIVE searchable surfaces.
  *
  * checks (all numeric, 0 = clean):
- *   canonical  - fm_record must be forgotten + tombstoned + gist '' + herWords null
+ *   canonical  - am_record must be forgotten + tombstoned + gist '' + herWords null
  *   fts        - no record_index_fts row for this id, and no row whose text
  *                contains one of bodyTexts
  *   vector     - the canonical tombstone guard still hides the id
- *   receipts   - fm_idempotency.result_json rows containing bodyTexts
- *   audit      - fm_audit rows (free-text note) containing bodyTexts
- *   meta       - fm_meta values containing bodyTexts (sensitive card drafts etc.)
+ *   receipts   - am_idempotency.result_json rows containing bodyTexts
+ *   audit      - am_audit rows (free-text note) containing bodyTexts
+ *   meta       - am_meta values containing bodyTexts (sensitive card drafts etc.)
  *
  * bodyTexts is the ORIGINAL gist/herWords captured before the scrub. Without
  * it the text scans cannot run; `bodyScanned` says whether they did.
@@ -574,7 +574,7 @@ export function measureDeletionResidual(store, recordId, options = {}) {
   if (db && bodyTexts.length > 0) {
     try {
       const receiptRows = db
-        .prepare('SELECT result_json AS resultJson FROM fm_idempotency WHERE result_json IS NOT NULL')
+        .prepare('SELECT result_json AS resultJson FROM am_idempotency WHERE result_json IS NOT NULL')
         .all();
       scanned.receipts = receiptRows.length;
       let n = 0;
@@ -587,7 +587,7 @@ export function measureDeletionResidual(store, recordId, options = {}) {
       errors.push(`receipts:${errorMessage(error)}`);
     }
     try {
-      const auditRows = db.prepare('SELECT * FROM fm_audit').all();
+      const auditRows = db.prepare('SELECT * FROM am_audit').all();
       scanned.audits = auditRows.length;
       let n = 0;
       for (const row of auditRows) {
@@ -601,7 +601,7 @@ export function measureDeletionResidual(store, recordId, options = {}) {
       errors.push(`audit:${errorMessage(error)}`);
     }
     try {
-      const metaRows = db.prepare('SELECT key, value FROM fm_meta').all();
+      const metaRows = db.prepare('SELECT key, value FROM am_meta').all();
       scanned.metaEntries = metaRows.length;
       let n = 0;
       for (const row of metaRows) {

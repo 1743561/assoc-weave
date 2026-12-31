@@ -23,7 +23,7 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { findFishMemoryContractPath } from '../contract/fish-contract-loader.mjs';
+import { findAssociativeMemoryContractPath } from '../contract/fish-contract-loader.mjs';
 
 function isPlainObject(value) {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -115,7 +115,7 @@ export function createFishHostPolicy(options = {}) {
     if (sharedPromise !== null) return sharedPromise;
     sharedPromise = (async () => {
       try {
-        const contractPath = findFishMemoryContractPath({ env, homedir: home });
+        const contractPath = findAssociativeMemoryContractPath({ env, homedir: home });
         if (typeof contractPath !== 'string') return null;
         const sharedPath = path.join(path.dirname(contractPath), 'shared.js');
         if (!existsSync(sharedPath)) return null;

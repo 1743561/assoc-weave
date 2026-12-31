@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 
 import { CAPABILITIES_SNAPSHOT } from '../src/contract/contract-shape.mjs';
 import { createIndexer } from '../src/indexer/indexer.mjs';
-import { createFishMemoryProvider } from '../src/provider/fish-memory-provider.mjs';
+import { createAssociativeMemoryProvider } from '../src/provider/associative-memory-provider.mjs';
 import { createProjectionRuntime } from '../src/provider/projection-runtime.mjs';
 import { callbackAllowance, createProjection } from '../src/services/projection.mjs';
 import {
@@ -507,7 +507,7 @@ function recallRouterDescriptor() {
 test('provider handle wiring: the automatically created M15-03 indexer becomes the recall candidate source', async (t) => {
   const { repo } = makeRepo(t);
   addRecord(repo, 'rec_provider_index');
-  const provider = createFishMemoryProvider({ repository: repo, now: () => NOW });
+  const provider = createAssociativeMemoryProvider({ repository: repo, now: () => NOW });
   t.after(() => provider.close());
   const handle = provider.registerConsumer(recallRouterDescriptor());
   assert.equal(handle.bindSession(SESSION, { channelId: OWNER_DESK }).ok, true);
@@ -559,7 +559,7 @@ test('M15-04 pending fix: a canonical write after the last index pass is visible
 
 test('M15-04 pending fix: handle.write -> immediate handle.recall keeps the not-yet-indexed new record', async (t) => {
   const { repo } = makeRepo(t);
-  const provider = createFishMemoryProvider({ repository: repo, now: () => NOW });
+  const provider = createAssociativeMemoryProvider({ repository: repo, now: () => NOW });
   t.after(() => provider.close());
   const handle = provider.registerConsumer(recallRouterDescriptor());
   assert.equal(handle.bindSession(SESSION, { channelId: OWNER_DESK }).ok, true);
@@ -610,7 +610,7 @@ test('M15-04 projection routing: missing mode is cue-routed (task/companion/mixe
   const { repo } = makeRepo(t);
   addRecord(repo, 'rec_proj_task', { domain: 'task' });
   addRecord(repo, 'rec_proj_shared', { domain: 'shared' });
-  const provider = createFishMemoryProvider({ repository: repo, now: () => NOW });
+  const provider = createAssociativeMemoryProvider({ repository: repo, now: () => NOW });
   t.after(() => provider.close());
   const handle = provider.registerConsumer(recallRouterDescriptor());
   assert.equal(handle.bindSession(SESSION, { channelId: OWNER_DESK }).ok, true);
@@ -775,7 +775,7 @@ test('M15-04 evidenceIds: projectForStep record clue source carries evidenceIds 
   const evidenceId = seedLinkedEvidence(repo, question.id, 'projected_1');
   repo.linkRecordEvidence('rec_ev_projected', evidenceId);
 
-  const provider = createFishMemoryProvider({ repository: repo, now: () => NOW });
+  const provider = createAssociativeMemoryProvider({ repository: repo, now: () => NOW });
   t.after(() => provider.close());
   const handle = provider.registerConsumer(recallRouterDescriptor());
   assert.equal(handle.bindSession(SESSION, { channelId: OWNER_DESK }).ok, true);

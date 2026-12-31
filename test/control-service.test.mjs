@@ -12,11 +12,11 @@ import { GLOBAL_PAUSE_META_KEY } from '../src/services/control-flags.mjs';
 import { createRecallService } from '../src/services/recall-service.mjs';
 import { createWriteService } from '../src/services/write-service.mjs';
 import { createProjection, createTurnState } from '../src/services/projection.mjs';
-import { createFishMemoryProvider, PROVIDER_ID } from '../src/provider/fish-memory-provider.mjs';
-import { createFakeFishMemoryService } from '../src/contract/fake-fish-memory-service.mjs';
-import { loadFishMemoryContract } from '../src/contract/fish-contract-loader.mjs';
+import { createAssociativeMemoryProvider, PROVIDER_ID } from '../src/provider/associative-memory-provider.mjs';
+import { createFakeAssociativeMemoryService } from '../src/contract/fake-associative-memory-service.mjs';
+import { loadAssociativeMemoryContract } from '../src/contract/fish-contract-loader.mjs';
 
-const loaded = await loadFishMemoryContract();
+const loaded = await loadAssociativeMemoryContract();
 const allowMissingContract = process.env.M0_ALLOW_MISSING_CONTRACT === '1';
 const contractTest = (name, fn) => {
   if (loaded) return test(name, fn);
@@ -360,7 +360,7 @@ test('control: pause skips recall/read and does not touch; resume brings the rec
   const pausedAudit = h.repo.findAudits({ action: CONTROL_AUDIT.RECORD_PAUSED })[0];
   assert.ok(pausedAudit);
   assert.equal(pausedAudit.actor, 'owner');
-  assert.equal(pausedAudit.objectType, 'fm_record');
+  assert.equal(pausedAudit.objectType, 'am_record');
   assert.equal(pausedAudit.objectId, recordId);
   assert.match(pausedAudit.beforeHash, /^[0-9a-f]{64}$/);
   assert.match(pausedAudit.afterHash, /^[0-9a-f]{64}$/);
@@ -802,7 +802,7 @@ test('control: global pause blocks automatic recall/read/write but the control p
 
   const globalAudits = h.repo.findAudits({ action: CONTROL_AUDIT.GLOBAL_PAUSED });
   assert.equal(globalAudits.length, 1);
-  assert.equal(globalAudits[0].objectType, 'fm_meta');
+  assert.equal(globalAudits[0].objectType, 'am_meta');
   assert.equal(globalAudits[0].objectId, GLOBAL_PAUSE_META_KEY);
   assert.equal(globalAudits[0].actor, 'owner');
   assert.match(globalAudits[0].afterHash, /^[0-9a-f]{64}$/);
@@ -898,7 +898,7 @@ test('control: every mutation writes exactly one body-free audit row with hashes
   assert.ok(onlyForgotten.audits.some((row) => row.objectId === a.recordId));
   assert.ok(onlyForgotten.audits.some((row) => row.objectId === safetyAnchor.recordId));
   assert.ok(h.control.listAudit(ownerReq({ objectId: a.recordId })).audits.length >= 2);
-  assert.ok(h.control.listAudit(ownerReq({ objectType: 'fm_meta' })).audits.length >= 2);
+  assert.ok(h.control.listAudit(ownerReq({ objectType: 'am_meta' })).audits.length >= 2);
   assert.equal(h.control.listAudit({}).code, CONTROL_CODES.NOT_OWNER);
 });
 
@@ -978,12 +978,12 @@ async function createWiredHarness(t) {
   const repo = new Repository(db, { now: () => NOW });
   t.after(() => repo.close());
   let seq = 0;
-  const provider = createFishMemoryProvider({
+  const provider = createAssociativeMemoryProvider({
     repository: repo,
     now: () => NOW,
     newId: (prefix) => `${prefix}_cw${++seq}`,
   });
-  const service = await createFakeFishMemoryService({
+  const service = await createFakeAssociativeMemoryService({
     loaded,
     ownerId: 'control-wiring-owner',
     sessions: WIRED_SESSIONS,

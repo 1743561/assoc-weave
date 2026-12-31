@@ -2,7 +2,7 @@
  * M15-07 — DoNotMention read-side hard-filter core (single source of truth).
  *
  * Design v1.1 §3.1 / §5.4:
- *   `fm_do_not_mention` is first-class data. It hard-filters every READ
+ *   `am_do_not_mention` is first-class data. It hard-filters every READ
  *   surface — `read`, `recall`, Context Projection (and one-step
  *   association / callback / index candidates) — before relevance, mode or
  *   callback budgeting. It never deletes a record: revoking or letting an

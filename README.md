@@ -1,6 +1,6 @@
 # Associative Memory
 
-联想记忆系统（`dsh-fish-memory`）：DSH 本地优先的陪伴记忆实现。
+联想记忆系统（`associative-memory`）：DSH 本地优先的陪伴记忆实现。
 
 ## 当前状态（2026-12-31）
 
@@ -10,7 +10,7 @@
 - 仍为 `[~]`：M2-05、M2-06、X-02、X-06、X-07、X-08；真实灰度、真人回访／盲评／问卷等仍待完成。
 - 当前是 `owner:desk` 的本地／隔离实现，**不是 production ready**。
 
-当前任务口径与证据入口：[docs/design/fish-memory-tasks-v1.1.md](docs/design/fish-memory-tasks-v1.1.md)。
+当前任务口径与证据入口：[docs/design/associative-memory-tasks-v1.1.md](docs/design/associative-memory-tasks-v1.1.md)。
 
 ## 短期记忆与性格倾向
 
@@ -42,9 +42,9 @@ npm test
 
 ## 设计文档入口
 
-- [任务表 v1.1](docs/design/fish-memory-tasks-v1.1.md) — 当前状态与证据口径
-- [设计 v1.0](docs/design/fish-memory-design-v1.0.md) — 规则与语义
-- [架构 v1.0](docs/design/fish-memory-architecture-v1.0.md) — 数据与模块架构
+- [任务表 v1.1](docs/design/associative-memory-tasks-v1.1.md) — 当前状态与证据口径
+- [设计 v1.0](docs/design/associative-memory-design-v1.0.md) — 规则与语义
+- [架构 v1.0](docs/design/associative-memory-architecture-v1.0.md) — 数据与模块架构
 - [全部 12 份设计／架构文档](docs/design/README.md)
 
 ## 多 Fish 兼容与工作区隔离（独立审查修复）
@@ -58,11 +58,11 @@ npm test
 
 ## 隐私与边界
 
-- 仓库只含本地／隔离实现及合成、脱敏测试夹具；**不含**真实 `~/.dsh-fish-memory` 数据库、真实记忆正文或真人 T0 原始记录。
+- 仓库只含本地／隔离实现及合成、脱敏测试夹具；**不含**真实 `~/.dsh-associative-memory` 数据库、真实记忆正文或真人 T0 原始记录。
 - `.isolated/` 全量运行状态未入库；其中少量被测试引用的隔离证据已脱敏复制到 `fixtures/evidence/`（本机绝对路径已替换为占位符）。`.gitignore` 另排除 `node_modules/`、`*.sqlite*`、`*.db`、`.env*`、备份、`_tmp/`、`*-extracted/` 等。
 - 真实安装／切换 backend／真实数据采集是单独流程，不在本仓库内；本仓库不替代真实环境的人工验证。
 - 已定的 8 条核心设计原则不在本 README 重议；设计与规则以 `docs/design/` 的设计文档和任务表为准。
 
 ## 导入说明
 
-源码、测试、迁移、脚本与设计报告来自 `fish-memory-m0-sandbox` 的干净导入。为移除本机运行状态，少数读取 `.isolated` 探针证据的测试已改为读取 `fixtures/evidence/` 下的脱敏夹具；目录名断言同步改为 `dsh-fish-memory`。`docs/design/fish-memory-tasks-v1.1.md` 中两处 owner-001 的 T0 同意／逐题回答摘要已按隐私约定删节。原始工作区未改动。
+源码、测试、迁移、脚本与设计报告来自 `associative-memory` 的干净导入。为移除本机运行状态，少数读取 `.isolated` 探针证据的测试已改为读取 `fixtures/evidence/` 下的脱敏夹具；目录名断言同步改为 `associative-memory`。`docs/design/associative-memory-tasks-v1.1.md` 中两处 owner-001 的 T0 同意／逐题回答摘要已按隐私约定删节。原始工作区未改动。

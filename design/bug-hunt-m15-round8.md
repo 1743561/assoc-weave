@@ -28,7 +28,7 @@
   sweep 会以真实 now 打水位而自愈，最多约 24h）。若部署把
   `maintenanceLowPeakHoursUtc` 设为 `[]`（合法配置），则直到 2099 都不会再自动
   维护。`provider.runMaintenance({now: future})` 同一路径可达。水位是持久
-  fm_meta，重开仍带毒。
+  am_meta，重开仍带毒。
 - 建议：`mark` 的 lazy_at/sweep_day 用 **provider 自己注入的 now（或
   `min(plan.now, providerNow)`）**，不要用调用方时间；或用 plan 里记
   `providerNow` 做 future clamp / 拒绝比 provider 时钟晚的 `now`（至少 watermarks
@@ -82,7 +82,7 @@
 ## 复现
 
 ```text
-cd fish-memory-m0-sandbox
+cd associative-memory
 npm test                                  # 606 tests / 604 pass / 2 fail（加入本文件后）
 node --test --test-concurrency=1 --test-isolation=none test/bug-hunt-m15-round8.test.mjs
 # → R8-1 fail (lastAuto.ran false) ; R8-2 fail (followed → searched)

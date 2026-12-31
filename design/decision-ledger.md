@@ -1,8 +1,8 @@
 # 决策台账与 v1.1 → 任务 → gate 证据索引（X-09）
 
-> 日期：2026-12-27（20:1x Asia/Shanghai）· 任务 X-09（`../../design/fish-memory-tasks-v1.1.md:154`）
+> 日期：2026-12-27（20:1x Asia/Shanghai）· 任务 X-09（`../../design/associative-memory-tasks-v1.1.md:154`）
 > **只回填、只索引**：不改设计／架构正文，不重写规则，不替 lead 判 gate，不移动未拍板的 DEC。
-> 状态基快照：任务母表 v1.1（19:41；与 `fish-memory-tasks-v1.0.pending-update.md` 同内容）。并行 lane 之后若有新证据，**以 lead 母表为准**。
+> 状态基快照：任务母表 v1.1（19:41；与 `associative-memory-tasks-v1.0.pending-update.md` 同内容）。并行 lane 之后若有新证据，**以 lead 母表为准**。
 > 配套：`design/metrics-dictionary.md`（X-07）、`design/x-07-metrics-report.md`、`design/x-09-docs-report.md`。
 
 ## 1. DEC 决策台账（DEC-01…09，2026-12-29 主人拍板：全部按工程默认，`[x]` 已决）
@@ -23,14 +23,14 @@
 | DEC-08 | 若 M0-06 证明确无 shared API：先 owner:desk-only 上线，还是等 fish | M15-08、M2-05 | 先只开 owner:desk，不宣称已判 shared。 | `[x]` 已决·工程默认（2026-12-29） | 主人 |
 | DEC-09 | 若 M0-07 证明确无 pre-tool hook：等 fish，还是接受 provider 自有检索通路并写明覆盖边界 | M0-07、M15-09 | 只承诺 provider 自有通路的预算／脱敏。 | `[x]` 已决·工程默认（2026-12-29） | 主人 |
 
-原文逐字来源：`../../design/fish-memory-tasks-v1.1.md:166-174`（DEC 表）与 `:176`（已关闭项）。**v1.1 已关闭、不重开**（高 importance cooling floor、M1 最小控制面、anchor 入口）——要推翻另开 DEC。
+原文逐字来源：`../../design/associative-memory-tasks-v1.1.md:166-174`（DEC 表）与 `:176`（已关闭项）。**v1.1 已关闭、不重开**（高 importance cooling floor、M1 最小控制面、anchor 入口）——要推翻另开 DEC。
 本表不新增 DEC；X-07 的观察窗默认与 fixture 口径只是字典级说明，**不是 DEC**。
 
 **拍板回填记录（2026-12-29）**：主人明确「全默认吧，后面我去 harness 上做微调修正」——DEC-01…09 全部采用上表“未拍板前的工程默认”（0.7 工程阈值/allowActive=false/expiresAt 空；失败搜索不算 touch；anchor 写者显式 reviewAt；只用 14/28 日期阈值；Encounter TTL 24h/每日 1 问；self_report 仅抽检观测；tool_share 可测不验收；无 shared 读数时先 owner:desk-only；无 pre-tool hook 时只承诺 provider 自有检索通路）。**不重写设计/架构规则正文**（设计 §12 仅加注）；代码/测试无需改动；主人在 harness 侧微调后另行回填。
 
 ## 2. v1.1 条款 → 任务 → gate 证据（短索引）
 
-原文：设计 `../../design/fish-memory-design-v1.0.md`、架构 `../../design/fish-memory-architecture-v1.0.md`。各行只是定位，验收结论以 gate 报告原文为准（见 §3）。
+原文：设计 `../../design/associative-memory-design-v1.0.md`、架构 `../../design/associative-memory-architecture-v1.0.md`。各行只是定位，验收结论以 gate 报告原文为准（见 §3）。
 
 | v1.1 条款 | 主要任务 | 证据入口（test / gate matrix / report） | 本地/隔离状态 |
 |---|---|---|---|
@@ -63,18 +63,18 @@
 
 **其它证据挂点**：
 - 独立 review：`design/m15-gap-review.md`、`design/m15-round3-review.md`、`design/m15-wave-review.md`、`design/m1-round2-review.md`、`design/bug-hunt-*.md`（各轮 bug hunt）。
-- 设计／审计上游：`../../design/fish-memory-external-audit-v1.0.md`（P0/P1 原文）、`../../design/fish-memory-design-v1.0.md`（§9 评估 / §12 待拍板）、`../../design/fish-memory-architecture-v1.0.md`（§10 可观测性 / 验收）。
-- 任务母表：`../../design/fish-memory-tasks-v1.1.md`（= 19:41 `pending-update`；本台账不覆盖它）。
+- 设计／审计上游：`../../design/associative-memory-external-audit-v1.0.md`（P0/P1 原文）、`../../design/associative-memory-design-v1.0.md`（§9 评估 / §12 待拍板）、`../../design/associative-memory-architecture-v1.0.md`（§10 可观测性 / 验收）。
+- 任务母表：`../../design/associative-memory-tasks-v1.1.md`（= 19:41 `pending-update`；本台账不覆盖它）。
 
 ## 4. 任务 ID 覆盖索引（45 个编号行，快照 19:41）
 
 > 逐 ID 点名，只为「任务 ID 全覆盖」；状态与证据原文在任务母表。`X-07`/`X-09` 是本次交付项，**待 lead 复核**，本台账不写 `[x]`。
 
-- **M0（9）**：M0-01 `[x]` · M0-02 `[x]` · M0-03 `[x]` · M0-04 `[x]` · M0-05 `[~]` · M0-06 `[ ]` · M0-07 `[ ]` · M0-08 `[ ]` · M0-09 `[ ]`。证据：`../../design/fish-memory-tasks-v1.1.md:90-98`；`.isolated/REPORT.md`、`.isolated/m0-05/REPORT.md`。
+- **M0（9）**：M0-01 `[x]` · M0-02 `[x]` · M0-03 `[x]` · M0-04 `[x]` · M0-05 `[~]` · M0-06 `[ ]` · M0-07 `[ ]` · M0-08 `[ ]` · M0-09 `[ ]`。证据：`../../design/associative-memory-tasks-v1.1.md:90-98`；`.isolated/REPORT.md`、`.isolated/m0-05/REPORT.md`。
 - **M1（10，含 C1）**：M1-01…M1-08 `[x]` · M1-09 `[x]` · M1-09-C1 `[x]`。证据：M1 矩阵 + `design/m1-gate-report.md`；`test/m1-exit.e2e.test.mjs`。
 - **M1.5（11）**：M15-01…M15-11 全部 `[x]`。证据：M15 矩阵 + `design/m15-gate-report.md`。
 - **M2（6）**：M2-01 `[x]` · M2-02 `[ ]` · M2-03 `[x]` · M2-04 `[~]` · M2-05 `[ ]` · M2-06 `[ ]`。证据：§3 的 M2 行 + 三份 m2 report。
-- **X（9）**：X-01 `[~]`（closure 报告 21:15 已改判 CLOSED，待 lead 回填）· X-02 `[~]` · X-03 `[~]` · X-04 `[~]` · X-05 `[~]` · X-06 `[~]`（X-02…06 仍「设计已回」；X-04/X-05 closure 报告 20:24 已 CLOSED，待 lead 回填）· X-07 本次交付（字典+事件契约+fixture+生产埋点 **PARTIAL：8 PARTIAL / 11 NOT_WIRED**；待 lead 判）· X-08 `[ ]`（用户研究未做）· X-09 本次交付（本台账；待 lead 复核）。原文：`../../design/fish-memory-tasks-v1.1.md:146-154`。
+- **X（9）**：X-01 `[~]`（closure 报告 21:15 已改判 CLOSED，待 lead 回填）· X-02 `[~]` · X-03 `[~]` · X-04 `[~]` · X-05 `[~]` · X-06 `[~]`（X-02…06 仍「设计已回」；X-04/X-05 closure 报告 20:24 已 CLOSED，待 lead 回填）· X-07 本次交付（字典+事件契约+fixture+生产埋点 **PARTIAL：8 PARTIAL / 11 NOT_WIRED**；待 lead 判）· X-08 `[ ]`（用户研究未做）· X-09 本次交付（本台账；待 lead 复核）。原文：`../../design/associative-memory-tasks-v1.1.md:146-154`。
 
 **X-07 / X-09 交付边界**：X-07 只落 `design/metrics-dictionary.md`、`src/telemetry/metrics.mjs`、`test/metrics-fixture.test.mjs`、`design/x-07-metrics-report.md`；**没有**改 production 逻辑、没有真实埋点／网络。X-09 只落本文件+`design/x-09-docs-report.md`，并更新 README 计数（实测）。是否把这两行改 `[x]` 由 lead 按各自 DoD 判。
 
@@ -87,4 +87,4 @@
 - **X-07 接入更正（第三轮 + 2026-12-28 第四轮 + 21:52 BH-X2 修正）**：生产埋点**部分接入**——`src/telemetry/collector.mjs`（**per-owner** in-memory）+ `handle.internal.metrics`（必须显式 sessionId；gated）+ 真实 write/recall/projection/touch/decay/DNM/encounter/contradiction/callback_said/forget_cleanup 事件；第四轮补 8 个原 NOT_WIRED：callback_said/hit、provenance_coverage、deletion_residual、index_lag/retry、anchor_stats、tool_share；`wiring` 16 个 `PARTIAL`、3 个 `NOT_WIRED`（encounter_distraction_rate、touch_side_effects、dependency_autonomy）。BH-X2：anchorStats 只认当前 review 周期并过滤 forgotten/retracted/superseded/tombstoned；deletionResidual 的活记录只读 probe 不发 forget_cleanup。全量 724/724 绿。字典 §5 事件表、§6 未补。50 次注入用真 provider 路径；validator 白名单；非 slug opKey 哈希 join id；counts/summary=lifetime。详见 `design/x-07-metrics-report.md`。
 - **本次没做**：不改 gate 状态、不改 task 状态、不改设计／架构正文、不重写规则；不把观察指标当硬验收。
 
-**验证口径**：本台账的 ID、DEC 原文与数字逐项对照 `../../design/fish-memory-tasks-v1.1.md`（19:41 快照）；gate 数字对照三份 gate 报告/矩阵/证据 JSON（§3）。详细验证与实际命令见 `design/x-09-docs-report.md`。
+**验证口径**：本台账的 ID、DEC 原文与数字逐项对照 `../../design/associative-memory-tasks-v1.1.md`（19:41 快照）；gate 数字对照三份 gate 报告/矩阵/证据 JSON（§3）。详细验证与实际命令见 `design/x-09-docs-report.md`。

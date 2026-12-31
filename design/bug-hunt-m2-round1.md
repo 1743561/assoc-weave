@@ -123,14 +123,14 @@ source / 旧测试。旧 bug（m15 round 6/8 等）未复述。
   `own(sessionId)` 分支 + fake handle 不再被调用；真正 Session Gate 的拒绝
   仍在既有 provider-session-gate 测试里。
 - M0-05 的报告还明确是 fake provider（`m0-05-fake`）接到 fish 真
-  registerMemoryProvider 上；它**没有**跑 `createFishMemoryProvider` 的
+  registerMemoryProvider 上；它**没有**跑 `createAssociativeMemoryProvider` 的
   Session Gate/projection-runtime。`handle.manifest`/`status` 是 fake handle
   的，别把这个样本当成真 provider 的验证。这是覆盖范围说明，不另计 bug。
 
 ## 复跑
 
 ```text
-cd fish-memory-m0-sandbox
+cd associative-memory
 node --test --test-concurrency=1 --test-isolation=none test/bug-hunt-m2-round1.test.mjs
 npm test     # 638 tests / 634 pass / 4 fail（4 fail = 本文件 4 条复现）
 ```

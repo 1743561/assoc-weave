@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 
-import { findFishMemoryContractPath } from '../src/contract/fish-contract-loader.mjs';
+import { findAssociativeMemoryContractPath } from '../src/contract/fish-contract-loader.mjs';
 import { HANDLE_METHODS, TRANSFER_METHODS } from '../src/contract/contract-shape.mjs';
 
 const vector = JSON.parse(
@@ -13,7 +13,7 @@ const vector = JSON.parse(
 // M0-08 probe: real handle call signatures exercised by fish 1.3.5. Read-only;
 // missing fish is a hard failure unless M0_ALLOW_MISSING_CONTRACT=1 (same gate
 // as contract.test.mjs).
-const contractPath = findFishMemoryContractPath();
+const contractPath = findAssociativeMemoryContractPath();
 const allowMissing = process.env.M0_ALLOW_MISSING_CONTRACT === '1';
 const missingMessage = 'M0-08 probe gate: real fish installation (memory-contract.js) was not found; '
   + 'set M0_ALLOW_MISSING_CONTRACT=1 only for an explicit degraded skip.';

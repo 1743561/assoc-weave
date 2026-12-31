@@ -11,7 +11,7 @@
  *
  * 这一层是纯编排 (gate → appraisal → record → state → audit)，不直接开库。
  * 所有持久化与 opKey 幂等由注入的 `store` port 完成。
- * M1-06 全局暂停：store 有 getMeta 且 fm_meta 'control.global_paused' = '1' 时，
+ * M1-06 全局暂停：store 有 getMeta 且 am_meta 'control.global_paused' = '1' 时，
  * runOperation 在占 opKey 前返回 NOT_OWNER，不写任何行；控制面不走这里。
  *
  * ---------------------------------------------------------------------------
@@ -50,8 +50,8 @@
  *
  * 行对象一律用 design / migration 里的 camelCase 字段名。传给 insert* 的
  * 对象必须带齐该表所有 NOT NULL 列 (时间也是调用方给，仓储不补 now)。
- * `evidenceIds` 不是 fm_record 的列：本层先 insertRecord，再
- * linkRecordEvidence 写 fm_record_evidence，返回给调用方的 record 才带
+ * `evidenceIds` 不是 am_record 的列：本层先 insertRecord，再
+ * linkRecordEvidence 写 am_record_evidence，返回给调用方的 record 才带
  * evidenceIds。审计行恰好用: id, at, actor, action, objectType, objectId,
  * beforeHash, afterHash, policyVersion, note；note 只放 id / 枚举 / 错误码，
  * 不放 herWords 或 gist 原文。
@@ -119,7 +119,7 @@
  * （含显式 sensitiveCategories / sensitivity）且原 write gate / anchor gate
  * 能通过的请求 → 不写 record，改走 sensitiveCards.stageSensitive()，返回
  * `{ok:true, entry, pending:true, cardId, status:'pending', card, classification, deduped}`。
- * 此时没有 fm_record / fm_appraisal / touch，recall 也看不到；等主人四按钮
+ * 此时没有 am_record / am_appraisal / touch，recall 也看不到；等主人四按钮
  * 走控制面（control-service.listSensitiveCards / resolveSensitiveCard）后，
  * accept 与 doNotMention 再用 commitStagedWrite() 继续原写入（仍过原来的
  * gate / state / confidence / opKey）。非敏感请求、或敏感但 gate 本就不过
@@ -158,7 +158,7 @@
  * （旧 record 必须存在且 state ∈ {active, provisional}）。只有过了好奇写入门、
  * 真的写出本次 MemoryRecord 才生效：同一事务内新建 Contradiction(open)，新
  * record 与所有 conflictsWith 旧 record 都置 disputed，evidenceIds = 双方
- * fm_record_evidence 的并集；返回 `contradictionId`，hydration 会补
+ * am_record_evidence 的并集；返回 `contradictionId`，hydration 会补
  * `contradiction`（及 `followUpQuestion`，若已有）。旧 gist/herWords/证据
  * 不改、不删、不写 belief。目标非法 → INVALID 且整个 appraise 回滚（不留
  * Appraisal）。门拒绝时不建矛盾。自动语义冲突判定不在设计内，故只用显式清单。
@@ -170,7 +170,7 @@
  * associationCandidateId。候选由共享的 associationService 以 id 解析；只有当
  * 写了本次 MemoryRecord（即过好奇写入门）且候选两端 sourceMemoryId /
  * targetMemoryId 都是存在的 MemoryRecord、relation 是 schema 六枚举之一时，
- * 才创建或加强 fm_association_edge：新建 strength=0.5、coActivationCount=0；
+ * 才创建或加强 am_association_edge：新建 strength=0.5、coActivationCount=0；
  * 同 (from,to,relation) 已有时加强为 strength↑（shared
  * strengthenedAssociationStrength）、coActivationCount+1、lastActivatedAt=now，
  * why 一律等于本次 herWords。门未过、只有 targetConcept、候选不存在或端点不存在
@@ -449,7 +449,7 @@ export function createWriteService(options = {}) {
    * Run one operation through the store's opKey envelope and map thrown
    * store errors to the flat Result shape. `fn` must be synchronous and must
    * return only a small receipt (ids / code / entry), never canonical text:
-   * that receipt is what fm_idempotency.result_json is allowed to keep.
+   * that receipt is what am_idempotency.result_json is allowed to keep.
    * `hydrate(receipt)` then reloads the public response from canonical rows.
    *
    * A throw from fn (including transient confidence infrastructure errors)
@@ -566,7 +566,7 @@ export function createWriteService(options = {}) {
   }
 
   /**
-   * The opKey receipt (the only thing fm_idempotency.result_json may keep)
+   * The opKey receipt (the only thing am_idempotency.result_json may keep)
    * carries ids and codes, never prose. These helpers rebuild the public
    * response from canonical rows after executeOperation has committed — for
    * the first call and for a replay alike.
@@ -635,9 +635,9 @@ export function createWriteService(options = {}) {
     if (!record) throw new MemoryRuleError('UNAVAILABLE', 'anchor record missing after commit');
     const hydrated = { ...receipt, record };
     // X-01: a safety anchor carries an immediate, owner-visible notice view.
-    // The durable notice state is a small fm_meta row created by
+    // The durable notice state is a small am_meta row created by
     // recordAnchorInner; the message text is derived from the canonical
-    // record here so fm_meta never duplicates the body.
+    // record here so am_meta never duplicates the body.
     if (isSafetyAnchorRecord(record)) {
       hydrated.safetyNotice = anchorSafetyNoticeView(
         record,
@@ -802,7 +802,7 @@ export function createWriteService(options = {}) {
             at: now,
             actor: 'her',
             action: WRITE_SERVICE_AUDIT.ENCOUNTER_SPARKED,
-            objectType: 'fm_encounter',
+            objectType: 'am_encounter',
             objectId: encounterToSpark,
             note: `questionId=${existing.id};deduped=true`,
           }));
@@ -856,7 +856,7 @@ export function createWriteService(options = {}) {
           at: now,
           actor: 'her',
           action: WRITE_SERVICE_AUDIT.ENCOUNTER_SPARKED,
-          objectType: 'fm_encounter',
+          objectType: 'am_encounter',
           objectId: encounterToSpark,
           note: `questionId=${questionId};deduped=false`,
         }));
@@ -865,7 +865,7 @@ export function createWriteService(options = {}) {
         at: now,
         actor: 'her',
         action: WRITE_SERVICE_AUDIT.QUESTION_OPENED,
-        objectType: 'fm_question',
+        objectType: 'am_question',
         objectId: questionId,
         note: `origin=${origin}`,
       }));
@@ -960,7 +960,7 @@ export function createWriteService(options = {}) {
         at: now,
         actor: 'her',
         action: WRITE_SERVICE_AUDIT.ASSOCIATION_EDGE_STRENGTHENED,
-        objectType: 'fm_association_edge',
+        objectType: 'am_association_edge',
         objectId: existing.id,
         note: `candidateId=${candidate.id}`,
       }));
@@ -987,7 +987,7 @@ export function createWriteService(options = {}) {
       at: now,
       actor: 'her',
       action: WRITE_SERVICE_AUDIT.ASSOCIATION_EDGE_CREATED,
-      objectType: 'fm_association_edge',
+      objectType: 'am_association_edge',
       objectId: edgeId,
       note: `candidateId=${candidate.id}`,
     }));
@@ -1140,7 +1140,7 @@ export function createWriteService(options = {}) {
       at: now,
       actor: 'her',
       action: WRITE_SERVICE_AUDIT.APPRAISAL_RECORDED,
-      objectType: 'fm_appraisal',
+      objectType: 'am_appraisal',
       objectId: appraisalId,
       note: `entry=curiosity;decision=${request.decision};gate=${gate.ok ? 'pass' : gate.code}`,
     }));
@@ -1154,7 +1154,7 @@ export function createWriteService(options = {}) {
         at: now,
         actor: 'her',
         action: WRITE_SERVICE_AUDIT.QUESTION_STATE_CHANGED,
-        objectType: 'fm_question',
+        objectType: 'am_question',
         objectId: questionId,
         note: `from=${question.state};to=${next.question}`,
       }));
@@ -1170,7 +1170,7 @@ export function createWriteService(options = {}) {
         at: now,
         actor: 'her',
         action: WRITE_SERVICE_AUDIT.INTEREST_STATE_CHANGED,
-        objectType: 'fm_interest',
+        objectType: 'am_interest',
         objectId: currentInterest.id,
         note: `from=${previousInterestState};to=${next.interest}`,
       }));
@@ -1181,7 +1181,7 @@ export function createWriteService(options = {}) {
         at: now,
         actor: 'her',
         action: WRITE_SERVICE_AUDIT.WRITE_GATE_REJECTED,
-        objectType: 'fm_question',
+        objectType: 'am_question',
         objectId: questionId,
         note: `gate=${gate.code}`,
       }));
@@ -1280,7 +1280,7 @@ export function createWriteService(options = {}) {
       at: now,
       actor: 'provider',
       action: WRITE_SERVICE_AUDIT.RECORD_CREATED,
-      objectType: 'fm_record',
+      objectType: 'am_record',
       objectId: recordId,
       note: `entry=curiosity;kind=${recordKind};state=${confidenceResult.state}`,
     }));
@@ -1536,7 +1536,7 @@ export function createWriteService(options = {}) {
       at,
       actor: 'owner',
       action: WRITE_SERVICE_AUDIT.ANCHOR_REJECTED,
-      objectType: 'fm_record',
+      objectType: 'am_record',
       objectId: null,
       note: `gate=${code}`,
     }));
@@ -1650,7 +1650,7 @@ export function createWriteService(options = {}) {
       at: now,
       actor: 'owner',
       action: WRITE_SERVICE_AUDIT.ANCHOR_RECORDED,
-      objectType: 'fm_record',
+      objectType: 'am_record',
       objectId: recordId,
       note: `entry=anchor;anchorKind=${request.anchorKind};state=${confidenceResult.state}`,
     }));
@@ -1674,7 +1674,7 @@ export function createWriteService(options = {}) {
         at: now,
         actor: 'owner',
         action: WRITE_SERVICE_AUDIT.ANCHOR_SAFETY_NOTIFIED,
-        objectType: 'fm_record',
+        objectType: 'am_record',
         objectId: recordId,
         note: 'notice=pending;anchorKind=safety',
       }));
@@ -1802,7 +1802,7 @@ export function createWriteService(options = {}) {
         at,
         actor: 'owner',
         action: 'event_projection_accepted',
-        objectType: 'fm_record',
+        objectType: 'am_record',
         objectId: recordId,
         beforeHash: null,
         afterHash: null,

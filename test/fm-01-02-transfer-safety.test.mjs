@@ -32,9 +32,9 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { CAPABILITIES_SNAPSHOT } from '../src/contract/contract-shape.mjs';
 import { newCuriosityRecord } from '../src/core/lifecycle.mjs';
-import { createFishMemoryProvider, PROVIDER_ID } from '../src/provider/fish-memory-provider.mjs';
+import { createAssociativeMemoryProvider, PROVIDER_ID } from '../src/provider/associative-memory-provider.mjs';
 import { Repository } from '../src/storage/repository.mjs';
-import { findFishMemoryContractPath } from '../src/contract/fish-contract-loader.mjs';
+import { findAssociativeMemoryContractPath } from '../src/contract/fish-contract-loader.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const T0 = '2027-06-01T12:00:00.000Z';
@@ -50,7 +50,7 @@ const ORIGINAL_GIST = '目标原有记忆 fm12';
 // ---------------------------------------------------------------------------
 // real fish 1.3.5 coordinator + native endpoint (installed package, read-only)
 // ---------------------------------------------------------------------------
-const fishContractPath = findFishMemoryContractPath();
+const fishContractPath = findAssociativeMemoryContractPath();
 const fishLibDir = fishContractPath ? path.dirname(fishContractPath) : null;
 let transferMemory = null;
 let memoryTransferStatus = null;
@@ -133,9 +133,9 @@ function canonicalDigest(repo) {
   const db = repo.getRawConnection();
   const out = {};
   for (const table of db
-    .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'fm_%' ORDER BY name")
+    .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'am_%' ORDER BY name")
     .all()) {
-    if (table.name === 'fm_meta') continue;
+    if (table.name === 'am_meta') continue;
     out[table.name] = db.prepare(`SELECT * FROM "${table.name}" ORDER BY rowid`).all();
   }
   return JSON.stringify(out);
@@ -143,7 +143,7 @@ function canonicalDigest(repo) {
 
 function transferMetaKeys(repo) {
   return repo.getRawConnection()
-    .prepare("SELECT key FROM fm_meta WHERE key LIKE 'transfer.%' ORDER BY key")
+    .prepare("SELECT key FROM am_meta WHERE key LIKE 'transfer.%' ORDER BY key")
     .all()
     .map((row) => row.key);
 }
@@ -159,15 +159,15 @@ function execOnDb(dbPath, sql) {
 
 // ---------------------------------------------------------------------------
 // "default packaged entry": the same layout build-harness-pack.mjs produces
-// (harness/dsh-plugin-fish-memory/index.mjs + src + migrations copied verbatim)
+// (harness/dsh-plugin-associative-memory/index.mjs + src + migrations copied verbatim)
 // ---------------------------------------------------------------------------
 let worldSeq = 0;
 
 async function buildPackagedEntry(t) {
   const base = mkdtempSync(path.join(os.tmpdir(), 'fm12-pack-'));
-  const pack = path.join(base, 'dsh-plugin-fish-memory');
+  const pack = path.join(base, 'dsh-plugin-associative-memory');
   mkdirSync(pack, { recursive: true });
-  cpSync(path.join(ROOT, 'harness', 'dsh-plugin-fish-memory'), pack, { recursive: true });
+  cpSync(path.join(ROOT, 'harness', 'dsh-plugin-associative-memory'), pack, { recursive: true });
   cpSync(path.join(ROOT, 'src'), path.join(pack, 'src'), { recursive: true });
   cpSync(path.join(ROOT, 'migrations'), path.join(pack, 'migrations'), { recursive: true });
 
@@ -251,7 +251,7 @@ function makeDirectWorld(t, options = {}) {
   const dbPath = path.join(dir, 'fish.sqlite');
   const repo = new Repository(dbPath, { now: () => T0 });
   const receiptRef = options.receiptRef ?? { current: null };
-  const provider = createFishMemoryProvider({
+  const provider = createAssociativeMemoryProvider({
     repository: repo,
     now: () => T0,
     ...(options.sourceBackup ? { transferBackupDirectory: path.join(dir, 'transfer-backups') } : {}),
@@ -275,7 +275,7 @@ fishTest('FM-01 default packaged entry: real fish 1.3.5 coordinator runs provide
   const entry = await buildPackagedEntry(t);
   const receiptRef1 = { current: null };
   const src = makePackagedWorld(t, entry, { receiptRef: receiptRef1 });
-  const srcDbPath = path.join(src.dataDir, 'fish-memory.sqlite');
+  const srcDbPath = path.join(src.dataDir, 'associative-memory.sqlite');
   insertSyntheticRecord(srcDbPath, RECORD_ID, GIST);
 
   const nativeRoot = path.join(entry.base, 'native-root');
@@ -338,7 +338,7 @@ fishTest('FM-01 default packaged entry: real fish 1.3.5 coordinator runs provide
   assert.equal(journal2.error, null);
   assert.deepEqual(commits2, [PROVIDER_ID]);
 
-  const dstDbPath = path.join(dst.dataDir, 'fish-memory.sqlite');
+  const dstDbPath = path.join(dst.dataDir, 'associative-memory.sqlite');
   const dstRepo = new Repository(dstDbPath);
   try {
     const rows = dstRepo.findRecords({});
@@ -363,7 +363,7 @@ fishTest('FM-01 default packaged entry: transferBackupDirectory is configurable 
     dataDir,
     config: { dataDir, transferBackupDirectory: customDir },
   });
-  insertSyntheticRecord(path.join(dataDir, 'fish-memory.sqlite'), RECORD_ID, GIST);
+  insertSyntheticRecord(path.join(dataDir, 'associative-memory.sqlite'), RECORD_ID, GIST);
   const tx = 'tx-fm12-custom-backup-dir';
   assert.equal(world.handle.transfer.freeze({ ...SCOPE, transactionId: tx }).ok, true);
   const snapshot = world.handle.transfer.exportSnapshot(SCOPE);
@@ -379,7 +379,7 @@ fishTest('FM-01 backup failure: source.backup throws at the fish boundary, coord
   const receiptRef = { current: null };
   const src = makePackagedWorld(t, entry, { receiptRef });
   const dst = makePackagedWorld(t, entry, { receiptRef });
-  insertSyntheticRecord(path.join(src.dataDir, 'fish-memory.sqlite'), RECORD_ID, GIST);
+  insertSyntheticRecord(path.join(src.dataDir, 'associative-memory.sqlite'), RECORD_ID, GIST);
 
   // Make the default backup directory unusable: a regular file where the
   // directory must be created. (The plugin default is dataDir/transfer-backups.)
@@ -420,7 +420,7 @@ fishTest('FM-01 backup failure: source.backup throws at the fish boundary, coord
   assert.equal(journal.phase, 'complete');
   assert.equal(journal.error, null);
   assert.deepEqual(commits, [PROVIDER_ID]);
-  const dstRepo = new Repository(path.join(dst.dataDir, 'fish-memory.sqlite'));
+  const dstRepo = new Repository(path.join(dst.dataDir, 'associative-memory.sqlite'));
   try {
     assert.deepEqual(recordIds(dstRepo), [RECORD_ID]);
   } finally {
@@ -433,7 +433,7 @@ fishTest('FM-01 removeSource failure: a STALE source throws, coordinator does no
   const receiptRef = { current: null };
   const src = makePackagedWorld(t, entry, { receiptRef });
   const dst = makePackagedWorld(t, entry, { receiptRef });
-  const srcDbPath = path.join(src.dataDir, 'fish-memory.sqlite');
+  const srcDbPath = path.join(src.dataDir, 'associative-memory.sqlite');
   insertSyntheticRecord(srcDbPath, RECORD_ID, GIST);
 
   const readRepo = new Repository(srcDbPath);
@@ -505,7 +505,7 @@ fishTest('FM-01 removeSource failure: a STALE source throws, coordinator does no
   assert.equal(journal.error, null);
   assert.deepEqual(commits, [PROVIDER_ID]);
   assert.deepEqual(inspectDb(srcDbPath).ids, []);
-  assert.deepEqual(inspectDb(path.join(dst.dataDir, 'fish-memory.sqlite')).ids, [RECORD_ID]);
+  assert.deepEqual(inspectDb(path.join(dst.dataDir, 'associative-memory.sqlite')).ids, [RECORD_ID]);
 });
 
 fishTest('FM-01 activate failure: a target write error throws, coordinator does not commit or complete, target journal stays staged; retry after removing the fault succeeds', async (t) => {
@@ -513,11 +513,11 @@ fishTest('FM-01 activate failure: a target write error throws, coordinator does 
   const receiptRef = { current: null };
   const src = makePackagedWorld(t, entry, { receiptRef });
   const dst = makePackagedWorld(t, entry, { receiptRef });
-  insertSyntheticRecord(path.join(src.dataDir, 'fish-memory.sqlite'), RECORD_ID, GIST);
-  const dstDbPath = path.join(dst.dataDir, 'fish-memory.sqlite');
+  insertSyntheticRecord(path.join(src.dataDir, 'associative-memory.sqlite'), RECORD_ID, GIST);
+  const dstDbPath = path.join(dst.dataDir, 'associative-memory.sqlite');
 
   // Real SQLite write failure during the activation restore transaction.
-  execOnDb(dstDbPath, "CREATE TRIGGER fm12_fail_activate BEFORE INSERT ON fm_record BEGIN SELECT RAISE(ABORT, 'fm12 injected activation write failure'); END");
+  execOnDb(dstDbPath, "CREATE TRIGGER fm12_fail_activate BEFORE INSERT ON am_record BEGIN SELECT RAISE(ABORT, 'fm12 injected activation write failure'); END");
 
   const coordRoot = path.join(entry.base, 'coord-activate-fail');
   mkdirSync(coordRoot, { recursive: true });
@@ -544,7 +544,7 @@ fishTest('FM-01 activate failure: a target write error throws, coordinator does 
   assert.equal(commits.length, 0);
   assert.equal(src.handle.internal.transfer.status(SCOPE).phase, 'source-removed');
   assert.equal(dst.handle.internal.transfer.status(SCOPE).phase, 'staged');
-  assert.deepEqual(inspectDb(path.join(src.dataDir, 'fish-memory.sqlite')).ids, []);
+  assert.deepEqual(inspectDb(path.join(src.dataDir, 'associative-memory.sqlite')).ids, []);
   assert.deepEqual(inspectDb(dstDbPath).ids, [], 'failed activation rolled back: target still has no restored rows');
 
   execOnDb(dstDbPath, 'DROP TRIGGER fm12_fail_activate');
@@ -639,11 +639,11 @@ fishTest('FM-02 explicit confirmation + no external backup directory: activation
   assert.equal(afterActivateKeys.filter((key) => key.startsWith('transfer.backup.')).length, 1);
 
   // Restart: close the provider/repository and reopen the same SQLite file with
-  // a fresh provider + handle (only the persisted fm_meta rows carry state).
+  // a fresh provider + handle (only the persisted am_meta rows carry state).
   dst.provider.close();
   dst.repo.close();
   const repo2 = new Repository(dst.dbPath, { now: () => T0 });
-  const provider2 = createFishMemoryProvider({ repository: repo2, now: () => T0 });
+  const provider2 = createAssociativeMemoryProvider({ repository: repo2, now: () => T0 });
   const handle2 = provider2.registerConsumer(makeDescriptor(receiptRef));
   assert.equal(handle2.bindSession(SESSION, { channelId: OWNER_DESK }).ok, true);
   t.after(() => {

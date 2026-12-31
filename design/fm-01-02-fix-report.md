@@ -1,15 +1,15 @@
 # FM-01 / FM-02 修复报告（2026-12-31）
 
 范围：只处理内部审查清单的 P1 **FM-01**（迁移步骤失败仍被 fish 标 `complete`）与
-**FM-02**（激活覆盖非空目标、删掉 `fm_meta` 内迁移备份、回滚 UNAVAILABLE）。
+**FM-02**（激活覆盖非空目标、删掉 `am_meta` 内迁移备份、回滚 UNAVAILABLE）。
 未改 FM-06/07/08 的 settings / control / cleanup 文件，未改任何旧报告。
 
 改动文件：
 
 | 文件 | 改动 |
 |---|---|
-| `harness/dsh-plugin-fish-memory/index.mjs` | 默认包向 provider 传 `transferBackupDirectory`（默认 `dataDir/transfer-backups`，可由 `config.transferBackupDirectory` 覆盖） |
-| `src/provider/handle.mjs` | fish 契约面 `handle.transfer.*` 在 `{ok:false}` 时抛 `FishMemoryTransferError`（带 `code/detail/method/result`）；`handle.internal.transfer` 仍返回结构化失败 |
+| `harness/dsh-plugin-associative-memory/index.mjs` | 默认包向 provider 传 `transferBackupDirectory`（默认 `dataDir/transfer-backups`，可由 `config.transferBackupDirectory` 覆盖） |
+| `src/provider/handle.mjs` | fish 契约面 `handle.transfer.*` 在 `{ok:false}` 时抛 `AssociativeMemoryTransferError`（带 `code/detail/method/result`）；`handle.internal.transfer` 仍返回结构化失败 |
 | `src/services/transfer-service.mjs` | 非空目标默认拒绝；显式确认时持久化目标原状态；激活保留 `transfer.*` 元数据；target 回滚恢复原目标 |
 | `test/fm-01-02-transfer-safety.test.mjs` | 新增 7 条 FM-01/02 回归（默认打包入口 + 真实 fish 1.3.5 协调器） |
 | `test/transfer-service.test.mjs`、`test/bug-hunt-m2-round2.test.mjs`、`test/provider-handle.test.mjs` | 按 `handle.transfer` 失败即 throw 的新契约调整既有断言；第二轮非空目标迁移传 `confirmOverwrite:true` |
@@ -27,14 +27,14 @@
 
 ### 修法
 
-1. **默认包可用且可验证的备份目录**：`harness/dsh-plugin-fish-memory/index.mjs` 计算
+1. **默认包可用且可验证的备份目录**：`harness/dsh-plugin-associative-memory/index.mjs` 计算
    `transferBackupDirectory = path.resolve(cfg.transferBackupDirectory || path.join(dataDir, 'transfer-backups'))`
-   并传给 `createFishMemoryProvider`；`backup()` 本来就会 `mkdirSync`、写临时文件、
+   并传给 `createAssociativeMemoryProvider`；`backup()` 本来就会 `mkdirSync`、写临时文件、
    原子 rename、读回校验 hash/snapshot，回归测试还验证目录内生成了
    `memory-transfer-*.json`。显式配置路径也经过验证。
 2. **fish 契约边界失败即 throw**：`src/provider/handle.mjs` 新增
    `contractTransferCall()`，对六个 fish 转账方法（`freeze/exportSnapshot/backup/stage/
-   removeSource/activate`）的 `{ok:false}` 构造并抛出 `FishMemoryTransferError`
+   removeSource/activate`）的 `{ok:false}` 构造并抛出 `AssociativeMemoryTransferError`
    （`name`、`code`、`detail`、`method`、`result`）；`handle.internal.transfer.*`
    （status/rollback）保持原有结构化返回值，不改变 owner 私有面的语义。
    fish 协调器的 `try/catch` 因此保存 `journal.error`、跳过 `commit()` 且不写
@@ -47,7 +47,7 @@
 ### 证据 / 测试
 
 `test/fm-01-02-transfer-safety.test.mjs` 用**默认打包入口**（临时目录按
-`scripts/build-harness-pack.mjs` 的布局复制 `harness/dsh-plugin-fish-memory/index.mjs`
+`scripts/build-harness-pack.mjs` 的布局复制 `harness/dsh-plugin-associative-memory/index.mjs`
 + `src` + `migrations`，再动态 import）注册 provider；协调器直接 import 本机已安装的
 `@ssamurias/dsh-fish@1.3.5` 的 `lib/memory-transaction.js`（测试顶部还断言包版本是
 1.3.5）；native 端用真实 `lib/memory-portable.js` 的 `nativeMemoryTransfer`。
@@ -65,7 +65,7 @@
 - `FM-01 removeSource failure: ...`：在首次 `removeSource` 时篡改源记录 → `STALE` throw；
   `commit` 0 次、协调器 journal `staged`、source journal `backed-up`、源记录仍在；
   还原源记录后同一事务重试 `complete`、`commit` 1 次。
-- `FM-01 activate failure: ...`：目标 SQLite 临时触发器在 restore 的 `fm_record` 插入时
+- `FM-01 activate failure: ...`：目标 SQLite 临时触发器在 restore 的 `am_record` 插入时
   `RAISE(ABORT)` → 激活事务回滚并 throw；`commit` 0 次、协调器 journal
   `source-removed`、目标 journal 仍 `staged`、目标表未被半恢复；移除触发器后同一事务重试
   `complete`、`commit` 1 次且目标有记录。
@@ -80,7 +80,7 @@
 
 - 目标 `backup()` 只保存**传入快照**，没有保存目标原状态；激活
   `restoreFromSnapshot()` 调 `clearCanonicalTables(conn,{keepTransferMeta:false})`
-  删除整个 `fm_meta`（包括 `transfer.backup.*` 与目标 journal 依赖）后恢复传入表；
+  删除整个 `am_meta`（包括 `transfer.backup.*` 与目标 journal 依赖）后恢复传入表；
   target journal 被重写为 `complete`、stage 被删，但 `backupMetaKey`/`backupFile`
   指向的恢复材料已不在原处；`rollback()` 找不到 verified backup → `UNAVAILABLE`。
   即使找得到，原逻辑对 target 回滚恢复的也是传入快照，不是被覆盖的原目标。
@@ -89,10 +89,10 @@
 
 1. **默认拒绝覆盖非空目标**：`transfer-service.mjs` 的 `adoptTargetJournal()` 在采纳
    target journal（首次 `backup` 或 `stage` 采纳）时读取当前 canonical 表；`targetHasData`
-   把非 `fm_meta` 表的任何行、以及 `fm_meta` 中除 `schema_version`/`policy_version`、
+   把非 `am_meta` 表的任何行、以及 `am_meta` 中除 `schema_version`/`policy_version`、
    `index_*`、`maintenance.*` 派生水位之外的键都算「有数据」。非空且没有显式确认时返回
    `STALE: target memory is not empty; refusing to overwrite it without explicit confirmation
-   (pass confirmOverwrite: true)`，**在任何 target journal/fm_meta 写入之前**返回。
+   (pass confirmOverwrite: true)`，**在任何 target journal/am_meta 写入之前**返回。
    `backup`/`stage`/`activate` 都再调用 `targetOverwriteRefusal()` 防守。显式确认为
    `input.confirmOverwrite === true`（别名 `overwriteTarget:true`），并随 target journal
    持久化 `targetOverwriteConfirmed`。`confirmOverwrite` 只能由有权限的
@@ -111,7 +111,7 @@
 4. **回滚恢复原目标**：`rollback()` 在 `journal.role === 'target'` 时读取
    `transfer.target-original.<ownerTag>:<txId>`（先校验 hash/contentHash），用
    `expectedContentHash` 恢复**目标原状态**，而不是再次恢复传入快照；`restoreFromSnapshot`
-   现在接受显式 `expectedContentHash`。原状态和 journal 都在 `fm_meta` 中，重启后
+   现在接受显式 `expectedContentHash`。原状态和 journal 都在 `am_meta` 中，重启后
    （新建 Repository/provider/handle）仍可回滚，不再是 `UNAVAILABLE`。
 5. 既有同仓库 source-role 的流程（同一 handle freeze→…→activate、源备份回滚）保持原语义，
    未削弱原有 hash、owner、auth、冻结、tombstone 等校验。
@@ -131,7 +131,7 @@
   - 非空 target、无外部备份目录；无确认 `backup` 先抛 `STALE` 且不改数据；
   - `backup(..., {confirmOverwrite:true})` → `stage` → 源 `removeSource` → `activate`
     成功，target 变为传入记录；
-  - 激活后 `fm_meta` 同时存在 1 个 `transfer.target-original.*` 与 1 个 `transfer.backup.*`；
+  - 激活后 `am_meta` 同时存在 1 个 `transfer.target-original.*` 与 1 个 `transfer.backup.*`；
   - 关闭 provider/repository 后对同一 SQLite 文件重新建立 Repository/provider/handle；
     `internal.transfer.status` 为 `complete`，`internal.transfer.rollback` 返回
     `ok:true, phase:'rolled-back'`（不是 UNAVAILABLE），canonical 摘要等于覆盖前原目标，
@@ -147,7 +147,7 @@
   **799 tests / 799 pass / 0 fail / 0 skipped**（18s 左右）。
   即原始 787 + 本次 7 + 另一 worker 5 = 799。
 - 单跑新回归：7/7；单跑 `transfer-service` / `bug-hunt-m2-round2` / `provider-handle` /
-  `fish-memory-plugin-bridge` 均通过；`isolation` 6/6。
+  `associative-memory-plugin-bridge` 均通过；`isolation` 6/6。
 
 ## 是否复现已修 / 遗留
 
@@ -156,7 +156,7 @@
   无 `complete`，修复故障后同一 transactionId 重试完成。
 - **FM-02 已修**：非空目标默认拒绝（未写 target journal / 未改数据）；显式确认后目标原状态
   与传入快照分别持久化，激活后（包括重启）rollback 返回 `ok:true` 并恢复原目标，不再
-  UNAVAILABLE，原「覆盖 + 删除 fm_meta 备份」复现路径关闭。
+  UNAVAILABLE，原「覆盖 + 删除 am_meta 备份」复现路径关闭。
 - 遗留 / 边界：
   - fish 1.3.5 的协调器接口没有「确认覆盖非空目标」参数，所以从真实 fish 设置流程向非空
     provider 迁移会安全失败（STALE）而不是自动继续；显式确认目前只存在于 provider

@@ -1,4 +1,4 @@
-# fish-memory M15-06 / M15-07 / M2-03 独立 bug hunt · round 6
+# associative-memory M15-06 / M15-07 / M2-03 独立 bug hunt · round 6
 
 日期：2026-12-27。范围：本轮新增 `encounter-service`（M15-06）、`dnm.mjs` 共享
 DoNotMention（M15-07）、`cleanup-service` + `002_cleanup_forget.sql`（M2-03）。
@@ -26,7 +26,7 @@ DoNotMention（M15-07）、`cleanup-service` + `002_cleanup_forget.sql`（M2-03�
   `write.openQuestion({...,origin:'encounter',originEncounterId})` → **两次都 `ok:true`**
   （断言第二次应为 `DAILY_LIMIT` 失败），实际当天 `origin='encounter'` question 变成 2 条。
 - 影响：设计“由 encounter 带来的新问题每天最多 1 个”被绕过。日限检查本身其实已把
-  `fm_question.origin='encounter'` 的当日行算入（所以之后再经 encounter-service spark 会被
+  `am_question.origin='encounter'` 的当日行算入（所以之后再经 encounter-service spark 会被
   DAILY_LIMIT），但 write 路径从不拒绝第三次/第二次 open。`handle.write` 还是公开
   write 动作（open_question），不是私有 debug 口。
 - 建议：把 `origin==='encounter'` 的日限判断下沉到 `writeService.openQuestion` 的同一事务
@@ -39,7 +39,7 @@ record_encounter 始终写 24h
 
 - 位置：`encounter-service.mjs:262` 接受并校验 `ttlMs`、`:767` 暴露 `ttlMs`；但 `:349-359`
   调 core `createEncounter({...})` 时不传它，core `encounter.mjs:157` 硬写
-  `ENCOUNTER_TTL_MS`（24h）。`fish-memory-provider.mjs:202` 把 `encounterTtlMs` 传成 `ttlMs`。
+  `ENCOUNTER_TTL_MS`（24h）。`associative-memory-provider.mjs:202` 把 `encounterTtlMs` 传成 `ttlMs`。
 - 复现（tests:149-179）：`ttlMs:1000` → `ttlAt` 仍为 `T0+24h`（断言应为 `T0+1000ms` 失败）；
   `encounter.ttlMs===1000` 却和实际行不符。
 - 建议：core `createEncounter` 接受 `ttlMs`（默认 24h）并让 service 传入；或删除该选项、
@@ -118,7 +118,7 @@ term 只在 `anchorSourceRef` 仍原样返回
   过滤；没找到 supersede/restore 类绕过（仓库没有 restore 路径）；`control.list` 属 owner 管理面。
 - cleanup：forget 同事务抹 gist/herWords + 删 FTS 行（坏 FTS DROP 的 fail-closed）、tombstone、
   reopen/rebuild 不复活、tombstone 写失败整笔回滚、002 列/索引/FK/数据保持（我另按 001 vs
-  002 schema diff 复查：表/索引/FK 名单一致，只有 fm_record 的 SQL 引号差异）；
+  002 schema diff 复查：表/索引/FK 名单一致，只有 am_record 的 SQL 引号差异）；
   export 的 forgotten/DNM/PII/敏感整段脱敏；backup 明文是 owner 授权与保留期语义（报告已声明
   residual 不把旧备份算 0）。DNM 与 forget 无互相绕过。
 - 未复现：跨 owner（本轮 encounter 表本无 owner 列，ownerId 隔离只是敏感卡的既有边界；

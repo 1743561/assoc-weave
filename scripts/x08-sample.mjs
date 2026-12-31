@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * X-08 real-sampling runner — read-only sampling against an existing
- * fish-memory SQLite store (e.g. a deployed provider DB or an isolated copy).
+ * associative-memory SQLite store (e.g. a deployed provider DB or an isolated copy).
  *
  * Opens the database with `readOnly: true`; never writes the DB, never
  * fabricates rows. Generates the three X-08 blind-review packets:
@@ -54,7 +54,7 @@ export function sampleFromDatabase(dbPath, options = {}) {
   try {
     const autoWriteRecords = db.prepare(
       "SELECT id, entry, kind, gist, her_words, confidence, state, curiosity_state, created_at "
-      + "FROM fm_record WHERE entry = 'curiosity' AND state NOT IN ('forgotten', 'retracted')",
+      + "FROM am_record WHERE entry = 'curiosity' AND state NOT IN ('forgotten', 'retracted')",
     ).all().map((row) => ({
       id: row.id,
       entry: row.entry,
@@ -67,7 +67,7 @@ export function sampleFromDatabase(dbPath, options = {}) {
       createdAt: row.created_at,
     }));
     const answeredQuestions = db.prepare(
-      "SELECT id, text, her_words, state, updated_at FROM fm_question WHERE state = 'answered'",
+      "SELECT id, text, her_words, state, updated_at FROM am_question WHERE state = 'answered'",
     ).all().map((row) => ({
       id: row.id,
       text: row.text,
@@ -76,7 +76,7 @@ export function sampleFromDatabase(dbPath, options = {}) {
       updatedAt: row.updated_at,
     }));
     const touches = db.prepare(
-      'SELECT id, record_id, via, success, attestation, at, op_key, source_ref FROM fm_touch ORDER BY id',
+      'SELECT id, record_id, via, success, attestation, at, op_key, source_ref FROM am_touch ORDER BY id',
     ).all().map((row) => ({
       id: row.id,
       recordId: row.record_id,

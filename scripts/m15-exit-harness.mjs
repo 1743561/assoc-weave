@@ -14,7 +14,7 @@ import path from 'node:path';
 
 /** Fresh temp directory + SQLite path for one M15 exit e2e chain. */
 export function makeM15ExitTempDir() {
-  const dir = mkdtempSync(path.join(os.tmpdir(), 'fish-memory-m15-exit-'));
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'associative-memory-m15-exit-'));
   return { dir, databasePath: path.join(dir, 'm15-exit.sqlite') };
 }
 

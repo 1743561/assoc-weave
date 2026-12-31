@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
-import { findFishMemoryContractPath } from '../src/contract/fish-contract-loader.mjs';
+import { findAssociativeMemoryContractPath } from '../src/contract/fish-contract-loader.mjs';
 import {
   createSharedPolicy,
   SHARED_POLICY_CODE,
@@ -17,7 +17,7 @@ const vector = JSON.parse(
 // M0-06 probe: read-only evidence about fish 1.3.5's shared/generation readout.
 // Missing fish stays a hard failure unless the explicit degraded switch is set
 // (same gate as contract.test.mjs).
-const contractPath = findFishMemoryContractPath();
+const contractPath = findAssociativeMemoryContractPath();
 const allowMissing = process.env.M0_ALLOW_MISSING_CONTRACT === '1';
 const missingMessage = 'M0-06 probe gate: real fish installation (memory-contract.js) was not found; '
   + 'set M0_ALLOW_MISSING_CONTRACT=1 only for an explicit degraded skip.';

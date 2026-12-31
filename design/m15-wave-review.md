@@ -24,7 +24,7 @@
 ### 1. 高 — M15-06 每日 1 问与 curious 闸门可从公开写入口绕过
 
 - 证据：`src/services/write-service.mjs:603` 的 `openQuestion(origin='encounter')` 只校验 Encounter 存在、`state=noticed`、TTL；它不检查 `curious===true`，也没有每日 1 问限制。`src/provider/handle.mjs:1091` 的 `handle.write({action:'open_question'})`（以及 `handle.internal.open_question`，`handle.mjs:1295-1299`）直接转发到它；M15-06 的日限只存在 `src/services/encounter-service.mjs:526-535`（`sparkUsedToday`）。
-- 复现：`../_tmp/m15-wave-review-repro.mjs`。绑定 `owner:desk` 后 `recordEncounter` 两次，再经 `handle.write({action:'open_question', origin:'encounter', originEncounterId, ...})` 两次，未传 `curious`；两次均 `ok:true`，同 UTC 日 `fm_question` 有 2 条 `origin='encounter'`。因此“所有入口守每日≤1”不成立；`curious/herWords` 闸门也可从该入口绕过（`herWords` 由 openQuestion 自身必填，`curious` 完全不要求）。
+- 复现：`../_tmp/m15-wave-review-repro.mjs`。绑定 `owner:desk` 后 `recordEncounter` 两次，再经 `handle.write({action:'open_question', origin:'encounter', originEncounterId, ...})` 两次，未传 `curious`；两次均 `ok:true`，同 UTC 日 `am_question` 有 2 条 `origin='encounter'`。因此“所有入口守每日≤1”不成立；`curious/herWords` 闸门也可从该入口绕过（`herWords` 由 openQuestion 自身必填，`curious` 完全不要求）。
 - 建议：将 `origin='encounter'` 的唯一合法写入口收敛到 Encounter spark（或让 write-service 对 encounter-origin 强制同事务日限 + `curious===true` 检查），拒绝绕过路径；为 `handle.write` / `internal.open_question` 两个入口补同日第二次被拒负测。
 
 ### 2. 高 — M15-07 association 的 DNM scope 可由调用者顶层 `channelId` 绕过
@@ -53,7 +53,7 @@
 
 ## 已核通过/注意
 
-- M15-06 服务层：`record_encounter` 只写 `fm_encounter`+audit，`state=noticed`、TTL=provider now+24h（非 occurredAt+24h），sourceKind 校验；spark 的 state/TTL/curious/herWords 判定与拒绝态；不写 record/evidence/touch，不触发 index；sweep 仅 noticed、`now>=ttlAt`、坏 ttlAt 隔离、显式 opKey 回放/冲突与 no-op 不膨胀回执均有测试且通过；provider 的 record/spark/ignore/sweep 入口做了 gate/pause 测试。但上述 bypass 不在这些测试内。
+- M15-06 服务层：`record_encounter` 只写 `am_encounter`+audit，`state=noticed`、TTL=provider now+24h（非 occurredAt+24h），sourceKind 校验；spark 的 state/TTL/curious/herWords 判定与拒绝态；不写 record/evidence/touch，不触发 index；sweep 仅 noticed、`now>=ttlAt`、坏 ttlAt 隔离、显式 opKey 回放/冲突与 no-op 不膨胀回执均有测试且通过；provider 的 record/spark/ignore/sweep 入口做了 gate/pause 测试。但上述 bypass 不在这些测试内。
 - M15-06 边界：日界使用 UTC（`encounter-service.mjs:179-183`），北京时间 08:00 换日；报告已自陈但“每天”的产品时区未定义，需 owner 确认（若要求本地日则应改口径+补边界）。另 `createEncounterService({ttlMs})` 只校验/暴露该值（`:262-264`），`recordEncounter` 的 `createEncounter` 调用未传 ttlMs，默认 24h 正常但自定义值不会生效（低危，未列入上表）。
 - M15-07 正常路径：同一套 `dnm.mjs` 已覆盖 recall hits/files/gaps/questions、read、projection hits/questions/callbacks、association 新候选/重放/state、indexer.search、cleanup.exportData（service级）；source/expiresAt/revoked/失效边界及“只过滤不删”测试通过。Session Gate 下的 session/channel 正常 scope 矩阵无过度过滤；伪造顶层 `channelId` 是缺口（问题 2）。`indexer` 没有 read-by-id API；by-id 是 `recall.read`，已过滤。`control.list`/`recordView`/`whyRemembered` 对 owner 可见未过滤，属于管理面豁免：若按任务字面“全部 read”则需补显式设计/测试决策。
 - M2-03 主体：forget 同事务 `state=forgotten`、gist=''、herWords=null、tombstone、hash-only audit、FTS DELETE；FTS 异常 DROP 失败则回滚；新 opKey/旧 forgotten 修复；重开/重启/rebuild 不复活；audit/receipt 无正文；backup rotation 只动前缀文件且旧备份保留至轮转；export 默认脱敏/owner gate/DNM；002 迁移保留行/索引/16 表和 FK 且只对 forgotten 放宽 CHECK。`schema.test`/`indexer.test` 把旧迁移版本预期改为 2，是必要的版本演进，不是弱化断言；全量通过。向量仍为不可用 fallback，只验证 canonical guard，真实 vector path 未验收。

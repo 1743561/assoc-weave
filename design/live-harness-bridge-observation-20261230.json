@@ -1,11 +1,11 @@
 {
-  "schema": "fish-memory-live-harness-observation.v1",
+  "schema": "associative-memory-live-harness-observation.v1",
   "date": "2026-12-30",
   "timezone": "Asia/Shanghai",
   "readOnly": true,
   "dshRestartLocal": "2026-12-30T21:14:06+08:00",
   "livePlugin": {
-    "path": "D:\\Documents\\deepseek-harness\\default-workspace\\fish-memory-harness-pack-20261229-extracted\\harness-plugin\\dsh-plugin-fish-memory",
+    "path": "D:\\Documents\\deepseek-harness\\default-workspace\\associative-memory-harness-pack-20261229-extracted\\harness-plugin\\dsh-plugin-associative-memory",
     "indexMtimeLocal": "2026-12-30T21:02:12+08:00",
     "hostBridgeMtimeLocal": "2026-12-30T21:07:08+08:00",
     "note": "file mtimes precede DSH restart; new bridge code was on disk for the restarted process"
@@ -25,21 +25,21 @@
       "timeLocal": "2026-12-30 21:15:17",
       "turn": 41,
       "step": 1,
-      "sourceKind": "plugin:dsh-fish-memory",
+      "sourceKind": "plugin:dsh-fish-associative-memory",
       "sourceForm": "memory-projection",
-      "provider": "fish-memory-m1",
+      "provider": "associative-memory-m1",
       "turnId": "session-81eeba34-459a-406d-871c-3487c9cd3fad:1",
       "contentTextLength": 1171
     },
     "nativeMemoryRecallMessages": 0,
-    "fishcurioTouchToolCalls": 0,
-    "fishcurioTouchMentions": {
+    "assocmemTouchToolCalls": 0,
+    "assocmemTouchMentions": {
       "request/header": 1,
       "system/message": 1,
       "developer/message": 1,
       "tool/result": 1,
       "assistant/message": 1,
-      "note": "string occurrence counts only; no fishcurio_touch tool/call event in this session"
+      "note": "string occurrence counts only; no assocmem_touch tool/call event in this session"
     },
     "selfImprovedToolsObserved": {
       "memory_search": 2,
@@ -52,7 +52,7 @@
       "cwdBucket": "--D-Documents-deepseek-harness-default-workspace--",
       "memoryProjectionMessages": 0,
       "selfImprovedMention": true,
-      "fishcurioTouchToolCalls": 0
+      "assocmemTouchToolCalls": 0
     },
     {
       "id": "session-f0da0bca-0997-4016-9d3c-62bc48a53c6f",
@@ -63,37 +63,37 @@
         "memory_search": 3,
         "conversation_search": 2
       },
-      "fishcurioTouchToolCalls": 0
+      "assocmemTouchToolCalls": 0
     }
   ],
-  "realFishMemoryDb": {
-    "path": "C:\\Users\\admin\\.dsh-fish-memory\\fish-memory.sqlite",
+  "realAssociativeMemoryDb": {
+    "path": "C:\\Users\\admin\\.dsh-associative-memory\\associative-memory.sqlite",
     "readOnly": true,
     "counts": {
-      "fm_record": 2264,
-      "fm_question": 0,
-      "fm_touch": 0,
-      "fm_evidence": 0,
-      "fm_appraisal": 0,
-      "fm_interest": 0,
-      "fm_inquiry": 0,
-      "fm_audit": 0,
-      "fm_contradiction": 0,
-      "fm_encounter": 0,
-      "fm_do_not_mention": 0,
-      "fm_tombstone": 0,
-      "fm_idempotency": 0,
-      "fm_meta": 20
+      "am_record": 2264,
+      "am_question": 0,
+      "am_touch": 0,
+      "am_evidence": 0,
+      "am_appraisal": 0,
+      "am_interest": 0,
+      "am_inquiry": 0,
+      "am_audit": 0,
+      "am_contradiction": 0,
+      "am_encounter": 0,
+      "am_do_not_mention": 0,
+      "am_tombstone": 0,
+      "am_idempotency": 0,
+      "am_meta": 20
     },
     "fileMtimeLocal": "2026-12-30T00:31:06+08:00",
     "note": "projection injection is read-only; no new touch/question/audit rows observed after live injection"
   },
   "fishConfig": {
     "readOnly": true,
-    "backend": "fish-memory-m1",
+    "backend": "associative-memory-m1",
     "paused": false,
     "approvedTools": {
-      "fish-memory-m1": ["fishcurio_touch"]
+      "associative-memory-m1": ["assocmem_touch"]
     },
     "memorySyncAfter": "ev_01MB3HEH9T1QB136YP874TK7AP",
     "memorySyncMtimeLocal": "2026-12-30T21:15:20+08:00",

@@ -16,7 +16,7 @@ import { homedir as defaultHomedir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-export const FISH_MEMORY_CONTRACT_SUBPATH = Object.freeze([
+export const ASSOCIATIVE_MEMORY_CONTRACT_SUBPATH = Object.freeze([
   'node_modules',
   '@ssamurias',
   'dsh-fish',
@@ -41,7 +41,7 @@ function addCandidate(list, seen, candidate) {
 export function fishMemoryContractCandidates(options = {}) {
   const env = options.env ?? process.env;
   const home = options.homedir ?? defaultHomedir();
-  const subpath = FISH_MEMORY_CONTRACT_SUBPATH.join(path.sep);
+  const subpath = ASSOCIATIVE_MEMORY_CONTRACT_SUBPATH.join(path.sep);
   const candidates = [];
   const seen = new Set();
 
@@ -73,7 +73,7 @@ export function fishMemoryContractCandidates(options = {}) {
  * @param {{ env?: Record<string, string | undefined>, homedir?: string }} [options]
  * @returns {string | null}
  */
-export function findFishMemoryContractPath(options = {}) {
+export function findAssociativeMemoryContractPath(options = {}) {
   return fishMemoryContractCandidates(options).find((candidate) => existsSync(candidate)) ?? null;
 }
 
@@ -85,8 +85,8 @@ export function findFishMemoryContractPath(options = {}) {
  * @param {{ env?: Record<string, string | undefined>, homedir?: string }} [options]
  * @returns {Promise<{ path: string, url: string, module: Record<string, unknown> } | null>}
  */
-export async function loadFishMemoryContract(options = {}) {
-  const contractPath = findFishMemoryContractPath(options);
+export async function loadAssociativeMemoryContract(options = {}) {
+  const contractPath = findAssociativeMemoryContractPath(options);
   if (!contractPath) return null;
   const url = pathToFileURL(contractPath).href;
   const module = await import(url);

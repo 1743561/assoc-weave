@@ -1,7 +1,7 @@
 /**
  * M15-11 G5 — committed M1.5 exit e2e.
  *
- * Real file-SQLite Repository + real createFishMemoryProvider/handle over a
+ * Real file-SQLite Repository + real createAssociativeMemoryProvider/handle over a
  * fresh os.tmpdir() database (scripts/m15-exit-harness.mjs owns the temp
  * lifecycle). The descriptor is a plain contract-shaped local fake exactly
  * like the provider tests; no real DSH/fish profile is touched.
@@ -43,7 +43,7 @@ import {
   MEMORY_VERSION_SNAPSHOT,
 } from '../src/contract/contract-shape.mjs';
 import { DAY_MS, ENCOUNTER_TTL_MS } from '../src/core/constants.mjs';
-import { createFishMemoryProvider } from '../src/provider/fish-memory-provider.mjs';
+import { createAssociativeMemoryProvider } from '../src/provider/associative-memory-provider.mjs';
 import { Repository } from '../src/storage/repository.mjs';
 import { PROVIDER_CLUE_MARKER } from '../src/services/projection.mjs';
 import {
@@ -101,7 +101,7 @@ function ownerScope() {
 /** One real Repository + real provider + contract-shaped fake descriptor. */
 function openWorld(databasePath, clock, extra = {}) {
   const repo = new Repository(databasePath, { now: () => clock.now });
-  const provider = createFishMemoryProvider({
+  const provider = createAssociativeMemoryProvider({
     repository: repo,
     now: () => clock.now,
     newId: nextId,
@@ -230,7 +230,7 @@ test('M15 exit e2e #1: write→web evidence→recall/projection→decay 14/28→
   const scope = ownerScope();
   assert.ok(statSync(temp.databasePath).size > 0);
   assert.equal(repo.isOpen, true);
-  assert.deepEqual(provider.manifest.tools, ['fishcurio_touch']);
+  assert.deepEqual(provider.manifest.tools, ['assocmem_touch']);
   const sharedPolicy = provider.__debug().sharedPolicy;
   assert.equal(sharedPolicy.mode, 'owner-desk-only-fallback');
   assert.equal(sharedPolicy.sharedKnown, false);

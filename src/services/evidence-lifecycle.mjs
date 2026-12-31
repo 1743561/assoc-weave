@@ -9,8 +9,8 @@
  *  - 架构 Evidence Ledger: Evidence 有 active / stale / retracted 三态, 原文
  *    immutable, 只有 snapshot_verified 算核实外部证据。
  *  - 设计 §4 "删除与派生链": retract 保留来路与版本链; forget 才抹正文。
- *    retract 不删 fm_evidence / fm_record_evidence, 不改 quote / url / hash /
- *    supersedes 链, 不写 belief (全库本就没有 belief 表), 不写 fm_touch。
+ *    retract 不删 am_evidence / am_record_evidence, 不改 quote / url / hash /
+ *    supersedes 链, 不写 belief (全库本就没有 belief 表), 不写 am_touch。
  *  - 设计 §4.1 / M1-08: confidence 由服务端按当前证据重算; attested_by_her
  *    与自引永不抬到 active; active 需要 snapshot_verified 且过阈值 0.7.
  *  - 设计 §3.2: MemoryRecord.state 只有 provisional ↔ active 互转, 没有
@@ -29,10 +29,10 @@
  *   其他转换                   INVALID (不写任何行)
  *
  * 每次真实状态迁移, 在同一个 Repository 事务内:
- *   1. update fm_evidence (state, updatedAt); 原文/哈希/supersedes 全不动。
- *   2. 写 fm_audit (actor=actor, at=provider now, action, before/after hash,
+ *   1. update am_evidence (state, updatedAt); 原文/哈希/supersedes 全不动。
+ *   2. 写 am_audit (actor=actor, at=provider now, action, before/after hash,
  *      note 带 from/to/reason/reasonHash; reason 截断到 400 字)。
- *   3. 找所有通过 fm_record_evidence 引用它的 record (真 join, 没有就用
+ *   3. 找所有通过 am_record_evidence 引用它的 record (真 join, 没有就用
  *      findRecords + listRecordEvidence 的兼容回退), 对 active/provisional
  *      的 record 用 SAME computeConfidence + 当前证据 (含刚改 state 的行) 重算。
  *      - 当前 active 若 activeEligible=false -> 降 provisional, 并写新
@@ -41,7 +41,7 @@
  *        provisional (confidence 保持旧值), 绝不静默保持 active。
  *      - 受影响的 provisional record 的 confidence 也按当前证据更新。
  *      - 仅改 state/confidence/updatedAt; lastTouchedAt/touchCount/
- *        curiosityState 等 touch 字段、gist/herWords 一字不改, 不写 fm_touch。
+ *        curiosityState 等 touch 字段、gist/herWords 一字不改, 不写 am_touch。
  *      - 每个有变化的 record 另写一条 actor='provider' 的
  *        record_confidence_recomputed 审计 (note 带 evidenceId/from/to/confidence)。
  *      - disputed 也重算 confidence / activeEligible, 但 state 仍保持 disputed
@@ -469,7 +469,7 @@ export function createEvidenceLifecycleService(options = {}) {
       at,
       actor: 'provider',
       action: EVIDENCE_LIFECYCLE_AUDIT.RECORD_CONFIDENCE_RECOMPUTED,
-      objectType: 'fm_record',
+      objectType: 'am_record',
       objectId: record.id,
       before,
       after: updated,
@@ -649,7 +649,7 @@ export function createEvidenceLifecycleService(options = {}) {
       at,
       actor: request.actor,
       action,
-      objectType: 'fm_evidence',
+      objectType: 'am_evidence',
       objectId: request.evidenceId,
       before: evidence,
       after: updated,

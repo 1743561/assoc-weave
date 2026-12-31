@@ -36,7 +36,7 @@ const contractSourceTexts = sourceTexts.filter(({ relative }) =>
 );
 
 test('isolation: the project really lives in its own non-symlinked sandbox directory', () => {
-  assert.equal(path.basename(ROOT), 'dsh-fish-memory');
+  assert.equal(path.basename(ROOT), 'associative-memory');
   assert.equal(lstatSync(ROOT).isSymbolicLink(), false);
   assert.equal(lstatSync(SRC).isSymbolicLink(), false);
   assert.equal(lstatSync(TESTS).isSymbolicLink(), false);
@@ -63,7 +63,7 @@ test('isolation: all source files are local ESM .mjs; core has no third-party or
   for (const required of [
     'contract-shape.mjs',
     'fish-contract-loader.mjs',
-    'fake-fish-memory-service.mjs',
+    'fake-associative-memory-service.mjs',
     'provider-stub.mjs',
   ]) {
     assert.ok(existsSync(path.join(CONTRACT_SRC, required)), `contract/${required} must exist`);
@@ -188,7 +188,7 @@ test('isolation: contract sources are read-only; only the loader reads env/homed
 
 test('isolation: package.json is private ESM, Node >= 24, dependency-free and uses the required test command', () => {
   const pkg = JSON.parse(readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
-  assert.equal(pkg.name, 'fish-memory-m0-sandbox');
+  assert.equal(pkg.name, 'associative-memory');
   assert.equal(pkg.private, true);
   assert.equal(pkg.type, 'module');
   assert.equal(pkg.engines?.node, '>=24');

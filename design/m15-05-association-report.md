@@ -5,8 +5,8 @@
 ## 改动文件
 
 - 新增 `src/services/association-service.mjs`：turn-scope Association Engine + UnderstandingNote。
-- 修改 `src/services/write-service.mjs`：仅 `appraise_and_commit`（curiosity entry）过门并写 MemoryRecord 后，按 `associationCandidateId` 创建/加强 `fm_association_edge`；新增 audit 两动作。
-- 修改 `src/provider/fish-memory-provider.mjs`：每 provider 建一个共享 associationService，注入 write-service 与 handle；返回对象带 `associationService`（可用于检查/测试）。
+- 修改 `src/services/write-service.mjs`：仅 `appraise_and_commit`（curiosity entry）过门并写 MemoryRecord 后，按 `associationCandidateId` 创建/加强 `am_association_edge`；新增 audit 两动作。
+- 修改 `src/provider/associative-memory-provider.mjs`：每 provider 建一个共享 associationService，注入 write-service 与 handle；返回对象带 `associationService`（可用于检查/测试）。
 - 修改 `src/provider/handle.mjs`：新增 gated 内部入口；projectForStep 新 turn → beginTurn；release/dispose 清理 association turn state。
 - 新增 `test/association-service.test.mjs` 18 条。
 - 更新 `README.md` 的测试计数（416 → 439，含 bug-hunt-m15-05 的 5 条）与 M15-05 章节。
@@ -31,10 +31,10 @@ associate({ opKey, cue, limit?, sessionId?, turnId?, mode?,
 //  | { ok:false, code, reason, candidates:[], replayed:false }
 ```
 
-- 一步扩散（最小确定性实现）：cue 经 recall-service 的 `extractCueTerms` 得词项 → 命中的 eligible records 为 seed（另有显式 sourceRecordIds）；从 seed 出发只走**一条**已有的 `fm_association_edge` 到另一端（relation/why/strength 读取旧边，candidate 带 `edgeId`）；非 top seed 的 cue 命中记录可产生一条弱 `thematic` 词法 fallback。不递归第二跳。
+- 一步扩散（最小确定性实现）：cue 经 recall-service 的 `extractCueTerms` 得词项 → 命中的 eligible records 为 seed（另有显式 sourceRecordIds）；从 seed 出发只走**一条**已有的 `am_association_edge` 到另一端（relation/why/strength 读取旧边，candidate 带 `edgeId`）；非 top seed 的 cue 命中记录可产生一条弱 `thematic` 词法 fallback。不递归第二跳。
 - eligible 过滤：`state ∈ {active, provisional}`、`scope='owner:desk'`、非 paused、valid 时间、非 tombstone、非 dormant；DoNotMention 复用 recall-service 的 `activeDoNotMentions` + `makeDoNotMentionMatcher`（即同一个 `scopeApplies`，含 `session:<id>`、`channel:owner:desk`、裸 channel、revokedAt）。只读过滤，不写任何东西。
 - 至多 `min(limit, 2)`（缺省 2；`limit<0`/非整数 → INVALID）；候选字段：`id, cue, sourceMemoryId, targetMemoryId, targetConcept, relation, why, score, status, expiresAt, turnId, edgeId?, createdAt, updatedAt`。`relation` ∈ schema 六枚举；`why` 为她口吻草案（旧边取 edge.why）；score 0..1 只排序；`status` 初始 `suggested`；`expiresAt:null`（过期 = 当轮结束，新 turn 清）。
-- **不落库**：不调用任何 insert/update；不写 fm_record、fm_touch、fm_audit、fm_idempotency；也不建边。opKey 幂等在 service 的 turn state `operations` 里（同 key 同 payload → `replayed:true` + 旧 candidates；不同 payload → `STALE`）；新 turn 清空。
+- **不落库**：不调用任何 insert/update；不写 am_record、am_touch、am_audit、am_idempotency；也不建边。opKey 幂等在 service 的 turn state `operations` 里（同 key 同 payload → `replayed:true` + 旧 candidates；不同 payload → `STALE`）；新 turn 清空。
 - 同轮去重：已在本 turn 出现过的 target 不再作为候选；新 turn 可重新出现。`excludeRecordIds` 也可排除（handle 把本轮 shownRecordIds 同时放 source/exclude；seed 仍可用，但不会作为 target）。
 - 候选状态是设计 5 个值（`suggested` + 4 个后态）：`mentioned` / `followed` / `searched` / `dropped`。`record_understanding` 进入 mentioned 或 followed；`markCandidate` 进入其余（也可 dropped）；dropped 终态。
 
@@ -58,7 +58,7 @@ record_understanding({ opKey, candidateId, herWords, sourceIds, uncertainty, cla
 - 只接受本轮状态为 suggested 的 candidate；缺 / 非本轮 / dropped 的 → INVALID（reason 区分）。
 - `herWords`、`uncertainty` 非空必填（与 design 字段表必填一致）。`claims` 每项 `{text, layer, sourceIds?}`，layer 只许 `memory | lookup | association`；`sourceIds` string[]。非法 → INVALID，不写 note、不消耗配额、candidate 仍 suggested。
 - `followed:true`（provider 扩展，设计签名没有；等价地 claims 含任一 lookup 层）→ candidate.status/return `status`='followed'，否则 'mentioned'。两者都算一次“说出”，callbackUsed+1。
-- 写：`state.notes` push（id, turnId, candidateId, herWords, claims, sourceIds, uncertainty, toldAt=now, createdAt, updatedAt）与 used 集合。**不写** MemoryRecord/AssociationEdge/fm_touch/fm_audit/fm_idempotency；没有数据库调用在 record_understanding 里。
+- 写：`state.notes` push（id, turnId, candidateId, herWords, claims, sourceIds, uncertainty, toldAt=now, createdAt, updatedAt）与 used 集合。**不写** MemoryRecord/AssociationEdge/am_touch/am_audit/am_idempotency；没有数据库调用在 record_understanding 里。
 - 同 opKey+payload 的 replayed 不重复 note/callbackUsed；同 opKey 改 payload → STALE（同样只是内存 ledger）。
 
 ### markCandidate（searched / dropped 接缝）
@@ -97,7 +97,7 @@ markCandidate({ candidateId, status, reason?, sessionId?, turnId? })
 - `handle.internal.associate(args)`、`handle.internal.record_understanding(args)`、`handle.internal.recordUnderstanding(args)`
 - `handle.internal.association.{associate, recordUnderstanding, record_understanding, markCandidate, state}`
 - 每个入口都重验 Session Gate（`gate.authorize`）、disposed、全局暂停；成功会登记 associationSessions 供 dispose/reset。args 可带 `sessionId, context`；`turnId` 优先取 projectionRuntime 当前投影 turn，否则取 args.turnId（无投影时允许用于状态分轮）。`sourceRecordIds` / `excludeRecordIds` 会并入本轮 shownRecordIds。
-- `manifest.tools` 不变（design 没给 M15-05 的 provider-private 工具名，沿用 fishcurio_touch 提议）。
+- `manifest.tools` 不变（design 没给 M15-05 的 provider-private 工具名，沿用 assocmem_touch 提议）。
 
 ## 测试
 

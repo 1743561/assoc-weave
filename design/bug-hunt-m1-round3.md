@@ -1,4 +1,4 @@
-# fish-memory 独立 bug hunt · round 3（M1-03 provider / M1-05 recall+projection）
+# associative-memory 独立 bug hunt · round 3（M1-03 provider / M1-05 recall+projection）
 
 日期：2026-12-27。角色：独立 bug 猎人。范围仅本轮新代码：
 `src/provider/*.mjs`、`src/services/recall-service.mjs`、`src/services/projection.mjs` 及

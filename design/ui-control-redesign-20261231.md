@@ -4,7 +4,7 @@
 
 ## 1. 现状与目标
 
-线上 bundle（`harness/dsh-plugin-fish-memory/index.mjs`）只调用 `installHostBridge`，没有 `client.js`、`./client` export 或 `installSettingsUiBridge` 调用；`settings.section` 实际上未挂载。可用的 owner 控制面仍是 `127.0.0.1` 上的独立 HTTP 页：
+线上 bundle（`harness/dsh-plugin-associative-memory/index.mjs`）只调用 `installHostBridge`，没有 `client.js`、`./client` export 或 `installSettingsUiBridge` 调用；`settings.section` 实际上未挂载。可用的 owner 控制面仍是 `127.0.0.1` 上的独立 HTTP 页：
 
 - `src/ui/settings-page.mjs`：单文件 HTML/CSS/JS，真实 `settings-service` 数据面。
 - `src/ui/settings-server.mjs`：token、loopback、CSP/no-store、owner:desk gate、`/api/view`、`/api/action`。
@@ -109,7 +109,7 @@
 
 `finishAction('export') → showExport(data)`：
 
-- 生成 `fish-memory-export-YYYYMMDD-HHmmss.json`，`Blob` + `URL.createObjectURL` + 临时 `<a download>` 触发下载。
+- 生成 `associative-memory-export-YYYYMMDD-HHmmss.json`，`Blob` + `URL.createObjectURL` + 临时 `<a download>` 触发下载。
 - `#export-summary` 显示记录数、脱敏状态、格式、导出时间；`#export-raw` 折叠 JSON 原文；`export-download` 可再次下载。
 - 浏览器不允许下载时（无 Blob/URL）提示并保留原文；不会静默失败。
 - 导出仍由服务端 `settings.exportData` 执行，审计行为不变。
@@ -162,8 +162,8 @@
 - `node --check src/ui/settings-page.mjs`（通过）。
 - `node --test --test-concurrency=1 --test-isolation=none test/settings-ui.test.mjs test/fm-06-08-regression.test.mjs` → **10/10 pass**（既有独立 UI + FM-06/07/08 回归全部保持）。
 - `node --test --test-concurrency=1 --test-isolation=none test/settings-ui.test.mjs test/fm-06-08-regression.test.mjs test/settings-ui-redesign.test.mjs test/m2-04-dsh-settings-ui.test.mjs` → **22/22 pass**（review 修复后）。
-- `npm test`：在给定的 clone（目录名 `github-update-scout`）→ 869 tests / 866 pass / 3 fail。失败均为环境项，非 UI：2 个 `AUD-01` 在 after-hook 清理 `%TEMP%/fm-audit-namespace-*` 时 Windows `EPERM`（与给定基线一致）；1 个 `isolation.test.mjs` 断言仓库目录名必须是 `dsh-fish-memory`，但本 clone 路径是 `github-update-scout`（基线环境为 858/860；加上新增 9 项后应为 867/869，此目录名失败是 clone 位置差异）。
-- 同一提交在目录名匹配的临时 worktree（`_tmp/dsh-fish-memory`）复跑 `npm test` → **869 tests / 867 pass / 2 fail**，仅剩上述两个已知 Windows after-hook `EPERM`。
+- `npm test`：在给定的 clone（目录名 `github-update-scout`）→ 869 tests / 866 pass / 3 fail。失败均为环境项，非 UI：2 个 `AUD-01` 在 after-hook 清理 `%TEMP%/fm-audit-namespace-*` 时 Windows `EPERM`（与给定基线一致）；1 个 `isolation.test.mjs` 断言仓库目录名必须是 `associative-memory`，但本 clone 路径是 `github-update-scout`（基线环境为 858/860；加上新增 9 项后应为 867/869，此目录名失败是 clone 位置差异）。
+- 同一提交在目录名匹配的临时 worktree（`_tmp/associative-memory`）复跑 `npm test` → **869 tests / 867 pass / 2 fail**，仅剩上述两个已知 Windows after-hook `EPERM`。
 - 浏览器目视（仅 `:memory:` + seed 的临时服务器，token 为本地临时值，未打开真实 DB）：Edge headless 截图检查了 1440 桌面 overview/audit 与 500px 窄屏 memory；hash 深链、响应式表格卡片、摘要与导航渲染正常；无外部依赖加载。
 - `ui:settings` 可用性：无 DSH 也可打开，数据完全来自 owner gate 的 view model；无 `/api/status`，`/api/view` 兼作状态。
 

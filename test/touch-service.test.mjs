@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 
 import { CAPABILITIES_SNAPSHOT } from '../src/contract/contract-shape.mjs';
 import { newCuriosityRecord } from '../src/core/lifecycle.mjs';
-import { createFishMemoryProvider } from '../src/provider/fish-memory-provider.mjs';
+import { createAssociativeMemoryProvider } from '../src/provider/associative-memory-provider.mjs';
 import {
   buildTouchAttemptOpKey,
   createTouchService,
@@ -544,7 +544,7 @@ function makeWiring(t) {
   const db = openDb(':memory:');
   const repo = new Repository(db, { now: () => T0 });
   t.after(() => repo.close());
-  const provider = createFishMemoryProvider({ repository: repo, now: () => T0 });
+  const provider = createAssociativeMemoryProvider({ repository: repo, now: () => T0 });
   t.after(() => provider.close());
   const { descriptor, flags } = makeDescriptor();
   const handle = provider.registerConsumer(descriptor);
@@ -555,15 +555,15 @@ function makeWiring(t) {
 
 const scope = { sessionId: SESSION, context: { channelId: OWNER_DESK } };
 
-test('provider handle: attemptId touch through internal.curiosity_touch and fishcurio_touch / tools; gate denials', async (t) => {
+test('provider handle: attemptId touch through internal.curiosity_touch and assocmem_touch / tools; gate denials', async (t) => {
   const { repo, handle, flags, provider } = makeWiring(t);
   addRecord(repo, 'rec_handle', { curiosityState: 'cooling', lastTouchedAt: OLD, touchCount: 1 });
   const before = structuredClone(repo.getRecord('rec_handle'));
 
   assert.equal(handle.internal.curiosity_touch, handle.internal.curiosityTouch);
-  assert.equal(handle.internal.fishcurio_touch, handle.internal.curiosity_touch);
-  assert.equal(handle.internal.tools.fishcurio_touch, handle.internal.curiosity_touch);
-  assert.ok(provider.manifest.tools.includes('fishcurio_touch'));
+  assert.equal(handle.internal.assocmem_touch, handle.internal.curiosity_touch);
+  assert.equal(handle.internal.tools.assocmem_touch, handle.internal.curiosity_touch);
+  assert.ok(provider.manifest.tools.includes('assocmem_touch'));
 
   const first = handle.internal.curiosity_touch({
     ...scope,
@@ -599,7 +599,7 @@ test('provider handle: attemptId touch through internal.curiosity_touch and fish
   assert.equal(replay.touchCount, 2);
   assert.equal(repo.findTouches({ recordId: 'rec_handle' }).length, 1);
 
-  const viaAlias = handle.internal.fishcurio_touch({
+  const viaAlias = handle.internal.assocmem_touch({
     ...scope,
     recordId: 'rec_handle',
     via: 'self_recall',

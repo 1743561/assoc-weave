@@ -11,21 +11,21 @@
   function settingsUiBase() {
     try {
       if (typeof document !== 'undefined' && typeof document.baseURI === 'string' && document.baseURI.length > 0) {
-        return new URL('fish-memory-ui', document.baseURI).pathname.replace(/\/+$/, '');
+        return new URL('associative-memory-ui', document.baseURI).pathname.replace(/\/+$/, '');
       }
     } catch {
       /* fall through to the root deployment path */
     }
-    return '/fish-memory-ui';
+    return '/associative-memory-ui';
   }
 
   window.__ModuleLoader__.load({
-    id: 'dsh-plugin-fish-memory',
+    id: 'dsh-plugin-associative-memory',
     factory(require) {
       const React = require('react');
       const h = React.createElement;
 
-      function FishMemorySettingsSection() {
+      function AssociativeMemorySettingsSection() {
         const src = settingsUiBase() + '/frame';
         return h(
           'div',
@@ -52,10 +52,10 @@
         apply(ctx) {
           ctx.slots.inject('settings.section', () => ctx.slots.register({
             name: 'settings.section',
-            id: 'fish-memory-m2-04',
+            id: 'associative-memory-m2-04',
             order: 25,
             label: 'Associative Memory 设置与审计',
-          }, FishMemorySettingsSection));
+          }, AssociativeMemorySettingsSection));
         },
       };
     },

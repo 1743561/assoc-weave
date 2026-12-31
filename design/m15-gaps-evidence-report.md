@@ -1,7 +1,7 @@
 # M15 G4 补缺报告 — Evidence retract / 证据生命周期（含 B1/B2 复核修复）
 
 - 日期：2026-12-27（Asia/Shanghai）
-- 落点：`fish-memory-m0-sandbox`（隔离本地实现层）
+- 落点：`associative-memory`（隔离本地实现层）
 - 任务：M15 gate Top5 的 **G4 — 架构/可选路径残留** 中 `证据 retract` 这一项
   （gate 报告 §3 #4 `PARTIAL`、§5 G4；架构验收 4 后半：
   “证据 `retract` 后相关引用不能再作依据，索引 / 状态重算且审计可追”）。
@@ -21,13 +21,13 @@
   consolidate.resolve 在恢复 state 前按**当前 linked evidence** 重算
   `confidence` / `activeEligible`（不再信任 opening audit 的旧 from=active）。
 - `src/storage/repository.mjs`：新增读法 `listRecordsForEvidence(evidenceId)`
-  （`fm_record_evidence` 反向 join，同一事务内找所有引用该证据的 record）。
+  （`am_record_evidence` 反向 join，同一事务内找所有引用该证据的 record）。
 - B1：retract 现在也对 `disputed` record 重算 confidence（state 仍 disputed，
   仅 Contradiction resolution 可离开）；`contradiction-service`（m15-10 builder
   修改）与 `consolidate-service`（本 lane 修改）的 dismissed / superseded
   winner / retracted survivor 恢复分支都必须过 `activeEligible`，不够就
   clamp 到 provisional；provisional resolution 也重算 confidence。
-- B2：`fish-memory-provider` / `handle`（provider builder 修改）已创建并传入
+- B2：`associative-memory-provider` / `handle`（provider builder 修改）已创建并传入
   `evidenceLifecycleService`，暴露 gated
   `handle.internal.evidence.retract / restore / markStale`（`retractEvidence` /
   `restoreEvidence` / `markEvidenceStale` / `stale` / `review` 等别名），
@@ -42,17 +42,17 @@
 
 | gate 原文要求 | 之前 | 现在（实现 / 测试） |
 |---|---|---|
-| evidence retract 入口（status 按 schema） | 只有 `updateEvidence` 原语 | `retractEvidence(...)` 把 `fm_evidence.state` 置 `retracted`（不删行）；`markEvidenceStale` / `restoreEvidence` 补齐 active/stale/retracted 三态；test 1/2/7 |
-| 相关引用不能再作依据 | 无重算；record 会留在 active + 旧 confidence | 同一事务里用同一个 `computeConfidence`（经共享 `evaluateRecordEligibility`）按**当前证据**重算所有 `fm_record_evidence` 引用者；再写只链接 active 证据；test 1/2/3/9 |
+| evidence retract 入口（status 按 schema） | 只有 `updateEvidence` 原语 | `retractEvidence(...)` 把 `am_evidence.state` 置 `retracted`（不删行）；`markEvidenceStale` / `restoreEvidence` 补齐 active/stale/retracted 三态；test 1/2/7 |
+| 相关引用不能再作依据 | 无重算；record 会留在 active + 旧 confidence | 同一事务里用同一个 `computeConfidence`（经共享 `evaluateRecordEligibility`）按**当前证据**重算所有 `am_record_evidence` 引用者；再写只链接 active 证据；test 1/2/3/9 |
 | 不足 active 的降 provisional / disputed，不能静默 active | 无 | active 且 `activeEligible=false`（或策略抛错 fail-closed）→ provisional；仍过阈值（例如 3 条强证据撤 1 条剩 2 条）才保持 active；**disputed 也重算 confidence / eligibility**（state 保持 disputed），之后 resolve 不能把它直接恢复 active；test 1/3/10/11/12 |
 | confidence 重算 | 无 | record.confidence 按 `computeConfidence(当前 evidence, {entry, now, allowActive:true})` 写回；test 1（0.7→0.5）、test 2（0.5→0.3）、test 6（attested 不给 active）、test 10（disputed 0.7→0.5→0.3） |
-| 审计可追（谁/何时/原因） | 无 evidence retract 审计 | `fm_audit`：`evidence_retracted` / `evidence_marked_stale` / `evidence_restored`，actor=owner 或 her，at=provider now，note 含 `from=…;to=…;reason=…;reasonHash=<sha256>`，前后 hash；每个变化 record 另有 `record_confidence_recomputed`（actor=provider，note 带 evidenceId/from/to/confidence/eligible）；test 1/5/7/10 |
-| 证据保留链（retract 不删除、版本链保留） | — | 不 DELETE；quote/url/title/accessedAt/verification/snapshotHash/snapshotRef/sourceRef/credibility/staleAt/supersedes/createdAt 全部原样；`fm_record_evidence` 链接保留；未被 link 的 successor.supersedes 仍指原证据；test 1 |
-| 不写 belief / 不 touch | — | 无 belief 表、表集合不变；不写 `fm_touch`，record 的 `curiosityState`/`lastTouchedAt`/`touchCount`/`touchKinds` 不变；只改 state/confidence/updatedAt；test 1/9 |
+| 审计可追（谁/何时/原因） | 无 evidence retract 审计 | `am_audit`：`evidence_retracted` / `evidence_marked_stale` / `evidence_restored`，actor=owner 或 her，at=provider now，note 含 `from=…;to=…;reason=…;reasonHash=<sha256>`，前后 hash；每个变化 record 另有 `record_confidence_recomputed`（actor=provider，note 带 evidenceId/from/to/confidence/eligible）；test 1/5/7/10 |
+| 证据保留链（retract 不删除、版本链保留） | — | 不 DELETE；quote/url/title/accessedAt/verification/snapshotHash/snapshotRef/sourceRef/credibility/staleAt/supersedes/createdAt 全部原样；`am_record_evidence` 链接保留；未被 link 的 successor.supersedes 仍指原证据；test 1 |
+| 不写 belief / 不 touch | — | 无 belief 表、表集合不变；不写 `am_touch`，record 的 `curiosityState`/`lastTouchedAt`/`touchCount`/`touchKinds` 不变；只改 state/confidence/updatedAt；test 1/9 |
 | 幂等 / 合法状态机 | 无 | 同状态重复=no-op（无第二条 audit）；可选 `opKey` 走 `executeOperation`（同 key 同 payload replay / 不同 payload STALE）；非法转换 INVALID；失败事务回滚不占 opKey；test 4/7/8 |
 | 权限 / gated 可达 | 无 API；只有 service 文件自己 | 服务：actor 只许 `owner` / `her`，`channelId` 若给必须 `owner:desk`，可注入 `authorize(req)`；provider：`handle.internal.evidence.retract/restore/markStale` 经 Session Gate、disposed、descriptor enabled/paused、`control.global_paused`，channel 钉 owner:desk，actor `user`→`owner`、`her` 保留；test 8 + `m15-gaps-provider-wiring.test.mjs` G4 |
 
-### 状态机（`fm_evidence.state`）
+### 状态机（`am_evidence.state`）
 
 | 操作 | 允许 from → to | 重复同态 | 非法 |
 |---|---|---|---|
@@ -67,7 +67,7 @@
 
 ### record 重算的具体规则（B1 修复后）
 
-- 受影响 record = 通过 `fm_record_evidence` 直接引用该 evidence 的行
+- 受影响 record = 通过 `am_record_evidence` 直接引用该 evidence 的行
   （`listRecordsForEvidence`；一证据多 record → 每个都重算，test 3）。
 - 对 `active` / `provisional` / **`disputed`** 的 record 用
   `evaluateRecordEligibility` 按当前证据重算（返回 `confidence` /
@@ -134,14 +134,14 @@ const e = evaluateRecordEligibility(record, tx.listEvidenceForRecord(record.id),
 ```
 
 失败返回 `{ ok:false, code:'INVALID'|'NOT_OWNER'|'STALE'|'UNAVAILABLE', detail, replayed:false }`。
-`opKey` 可选：对象调用提供时进 `fm_idempotency`（method=`evidence_retract` /
+`opKey` 可选：对象调用提供时进 `am_idempotency`（method=`evidence_retract` /
 `evidence_stale` / `evidence_restore`）；positional 调用没有 opKey 时仍靠状态机
 幂等。`reason` 必填、非空；audit note 的 reason 截断到 400 字，`reasonHash`
 始终是全 reason 的 sha256。权限及 gated 入口见 §1 表末行。
 
 ### provider / handle 入口（B2，provider builder 实现）
 
-- `createFishMemoryProvider` 用同一 repository 构造 `evidenceLifecycleService`
+- `createAssociativeMemoryProvider` 用同一 repository 构造 `evidenceLifecycleService`
   并传入 `createHandle`。
 - `handle.internal.evidence.retract / retractEvidence / markStale /
   markEvidenceStale / stale / restore / restoreEvidence / review /
@@ -199,7 +199,7 @@ SQLite 白名单已含 `evidence-lifecycle.test.mjs`。
   contradiction / consolidate resolve 的前置 `evaluateRecordEligibility` clamp
   已接，原“两个 evidence 都 retracted 还 0.7/active”的独立复现现在应得
   provisional 0.3（对应 test 11/12）。独立 repro 脚本属于 reviewer，未改。
-- **B2 已解**：service 通过 `createFishMemoryProvider` 构造并经
+- **B2 已解**：service 通过 `createAssociativeMemoryProvider` 构造并经
   `handle.internal.evidence.*` 授门可达（provider wiring 测试覆盖）；不是只
   import 在测试里。
 
@@ -229,6 +229,6 @@ SQLite 白名单已含 `evidence-lifecycle.test.mjs`。
   `604` 是上一轮 review 的数字，本轮 +10（evidence-lifecycle 10→12 为 +2；
   provider wiring G4 新增；contradiction/consolidate 适配/新增）。`554` 是 gate
   冻结基线。
-- 复现：`cd fish-memory-m0-sandbox; npm test`。
+- 复现：`cd associative-memory; npm test`。
   `node design/m15-gap-review-repro.mjs`（reviewer 独立复现）在修复后不再应
   输出 `state:'active', confidence:0.7, actualActiveEligible:false`。

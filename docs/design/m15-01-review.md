@@ -5,9 +5,9 @@
 
 ## 实测
 
-- `npm test`（Node v24.22.2，项目根 `fish-memory-m0-sandbox`）：`tests 361 / pass 361 / fail 0`，exit 0。
+- `npm test`（Node v24.22.2，项目根 `associative-memory`）：`tests 361 / pass 361 / fail 0`，exit 0。
 - 单独跑 `test/curiosity-decay.test.mjs`：18/18 pass（真实 `Repository` 临时 SQLite，非 fake store）。
-- 阅读 `src/services/curiosity-decay.mjs`、`src/core/lifecycle.mjs`、`src/provider/{fish-memory-provider,handle}.mjs`、`src/storage/repository.mjs`、新测试与 design/architecture 相关条目。
+- 阅读 `src/services/curiosity-decay.mjs`、`src/core/lifecycle.mjs`、`src/provider/{associative-memory-provider,handle}.mjs`、`src/storage/repository.mjs`、新测试与 design/architecture 相关条目。
 
 ## 通过项
 
@@ -23,7 +23,7 @@
 4. **幂等**：`repository.executeOperation` 用同一 BEGIN IMMEDIATE 事务包住扫描、更新、审计与回执；method=`curiosity_decay`，
    payload 含 now/scope/policyVersion/阈值。同 now 自动 opKey 或显式 opKey 重放，不重复审计、不改记录；同 key 改 now
    返回 STALE；新一轮 now 对已降级行是 no-op（scanned 1、无 audit、记录深等）；关库重开状态与回执仍在。
-5. **provider**：`createFishMemoryProvider` 注入同一 repository 的 decay service，`now`/newId/policyVersion/阈值/scope 透传；
+5. **provider**：`createAssociativeMemoryProvider` 注入同一 repository 的 decay service，`now`/newId/policyVersion/阈值/scope 透传；
    `handle.internal.maintenance.runDecay` 每次经 Session Gate（绑定、isEnabled/isPaused、ownsSession、sessions 再验）
    + owner 全局 pause 检查；未绑定/停用/暂停/全局暂停均 NOT_OWNER 无写。`provider.runMaintenance` 只经活的 handle
    入口。源码无 setInterval/setTimeout；`now` 可由构造 options 或每次请求注入，默认 new Date()。

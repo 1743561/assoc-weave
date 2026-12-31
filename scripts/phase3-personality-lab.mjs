@@ -7,7 +7,7 @@ import {mkdtempSync,readdirSync,writeFileSync} from 'node:fs';
 import path from 'node:path';
 import {DatabaseSync} from 'node:sqlite';
 import {createHash} from 'node:crypto';
-import {createFishMemoryProvider} from '../src/provider/fish-memory-provider.mjs';
+import {createAssociativeMemoryProvider} from '../src/provider/associative-memory-provider.mjs';
 import {CAPABILITIES_SNAPSHOT} from '../src/contract/contract-shape.mjs';
 
 const root=process.env.PHASE3_LAB_DIR&&path.resolve(process.env.PHASE3_LAB_DIR);
@@ -23,7 +23,7 @@ clock.now=iso(0,0);
 function identity(i){return {id:'dsh-fish:synthetic-phase3-'+Math.floor(i/2),ownerId:'virtual-owner-'+i};}
 function desc(i){return {...identity(i),label:'Synthetic Fish',protocol:'dsh.memory-integration',versionRange:1,version:'1.3.5',requires:[...CAPABILITIES_SNAPSHOT],isEnabled:()=>true,isPaused:()=>false,setEnabled:async()=>{},ownsSession:s=>s===S.sessionId,sessions:()=>[{id:S.sessionId,context:S.context}],sessionContext:s=>({channelId:s===S.sessionId?'owner:desk':'workspace:disk'}),requestConnection:()=>({ok:true}),transferStatus:()=>null,beforeMemoryStep:()=>{},contextForStep:()=>S.context,sanitizeMemory:s=>s,acceptHuman:m=>m?.role==='user'};}
 const profiles=Array.from({length:10},(_,i)=>({...identity(i),label:labels[Math.floor(i/2)],traits:Object.fromEntries(topics.map((k,j)=>[k,Math.floor(i/2)===4?.5:Math.floor(i/2)===j?.9:.15]))}));
-const p=createFishMemoryProvider({databasePath:file,now:()=>clock.now,subjectiveEncoding:true,semanticRecall:true,shortTermMemory:true,personalityProfiles:profiles});
+const p=createAssociativeMemoryProvider({databasePath:file,now:()=>clock.now,subjectiveEncoding:true,semanticRecall:true,shortTermMemory:true,personalityProfiles:profiles});
 const ok=x=>{assert.equal(x.ok,true,JSON.stringify(x));return x;};
 const hs=profiles.map((_,i)=>{const h=p.registerConsumer(desc(i));ok(h.bindSession(S.sessionId,S.context));return h;});
 const data={synthetic:true,namespaceCount:10,days:90,turns:0,buffered:0,autoRecords:0,checks:{},choices:[],counts:[],fixturePolicy:'0.15 + 0.7 * configured attention; same uniform draw per virtual day/topic; not provider behavior'};
@@ -70,11 +70,11 @@ try{
  p.close();
  const files=[file,...readdirSync(file+'.namespaces').filter(x=>x.endsWith('.sqlite')).map(x=>path.join(file+'.namespaces',x))];
  for(const f of files){const db=new DatabaseSync(f,{readOnly:true});
-  const records=db.prepare('select count(*) as n from fm_record').get().n;
-  const routine=db.prepare('select count(*) as n from fm_record where from_question_id is null').get().n;
-  const receipts=db.prepare("select count(*) as n from fm_meta where key like 'event_ledger.v1:%'").get().n;
+  const records=db.prepare('select count(*) as n from am_record').get().n;
+  const routine=db.prepare('select count(*) as n from am_record where from_question_id is null').get().n;
+  const receipts=db.prepare("select count(*) as n from am_meta where key like 'event_ledger.v1:%'").get().n;
   // All routine bodies must be absent from the canonical ledger.
-  const rawReceipt=db.prepare("select count(*) as n from fm_meta where key like 'event_ledger.v1:%' and (value like '%P3_FOCUS%' or value like '%普通日常合成事项%')").get().n;
+  const rawReceipt=db.prepare("select count(*) as n from am_meta where key like 'event_ledger.v1:%' and (value like '%P3_FOCUS%' or value like '%普通日常合成事项%')").get().n;
   data.counts.push({records,routine,receipts,rawReceipt});db.close();
  }
  data.profiles=out;data.elapsedSeconds=(performance.now()-start)/1000;

@@ -404,7 +404,7 @@ export function createHandle(deps) {
   }
   // M15-03: auto catch-up is deferred (next event-loop turn) and single-flight;
   // failures are surfaced through onError -> handle.lastError as well as the
-  // indexer's fm_meta/index_failed audit rows.
+  // indexer's am_meta/index_failed audit rows.
   const indexScheduler = indexer && typeof indexer.catchUp === 'function'
     ? createIndexScheduler({
         indexer,
@@ -564,7 +564,7 @@ export function createHandle(deps) {
             const post = stillAuthorized(args, epochAtStart);
             if (!post.allowed) return deniedRecall(post.reason);
             // G1: the next owner:desk round is a lazy maintenance opportunity.
-            // It is throttled by fm_meta, runs synchronously after the recall
+            // It is throttled by am_meta, runs synchronously after the recall
             // result is taken, and never alters the returned recall value.
             autoMaintenanceAfterRound(args);
             return normalizeRecall(value);
@@ -851,13 +851,13 @@ export function createHandle(deps) {
   }
 
   // ---------------------------------------------------------------------
-  // M15-02 curiosity_touch — provider-private tool path (fishcurio_touch).
+  // M15-02 curiosity_touch — provider-private tool path (assocmem_touch).
   //
   // There is no fish 1.3.5 host dispatch for provider tools yet. The optional
   // provider-private surface is:
   //   handle.internal.curiosity_touch(args) / .curiosityTouch(args)
-  //   handle.internal.fishcurio_touch(args) : the manifest.tools name
-  //   handle.internal.tools.fishcurio_touch(args)
+  //   handle.internal.assocmem_touch(args) : the manifest.tools name
+  //   handle.internal.tools.assocmem_touch(args)
   // All are the same gated function. The caller (host wrapper) supplies
   // sessionId/context; the args are her tool fields (recordId, via, success,
   // sourceRef, inquiryId?, evidenceId?, associationId?, attemptId, turnId?).
@@ -1440,7 +1440,7 @@ export function createHandle(deps) {
   // The "next owner:desk round" is an already-authorized recall or write.
   // After that round's normal result is taken, autoMaintenanceAfterRound()
   // asks the provider-shared scheduler whether a run is due. The scheduler
-  // is backed by fm_meta watermarks (maintenance.lazy_at, one rolling
+  // is backed by am_meta watermarks (maintenance.lazy_at, one rolling
   // interval = 1h by default; maintenance.sweep_day, one low-peak UTC-day
   // window). Every sub-run re-checks THIS handle's Session Gate, owner:desk
   // channel, disposed, descriptor enabled/paused and the owner global pause;
@@ -1449,7 +1449,7 @@ export function createHandle(deps) {
   //
   // projectForStep is intentionally NOT a maintenance trigger: the
   // injection read path has a hard "50 projections change nothing" contract
-  // (lastTouchedAt / curiosityState / fm_meta unchanged). A lazy catch-up
+  // (lastTouchedAt / curiosityState / am_meta unchanged). A lazy catch-up
   // happens on the next real memory round (recall / write) instead.
   // ---------------------------------------------------------------------
   function emptyMaintenanceBatch() {
@@ -1516,7 +1516,7 @@ export function createHandle(deps) {
 
   /**
    * Combined gated maintenance round: curiosity_decay + Encounter TTL sweep
-   * + contradiction expireDue. `kind='due'` honours the fm_meta watermarks;
+   * + contradiction expireDue. `kind='due'` honours the am_meta watermarks;
    * `kind='force'` runs now and (when the low-peak window is open) stamps the
    * same watermarks after an accepted run.
    */
@@ -1975,7 +1975,7 @@ export function createHandle(deps) {
   // M15-03 Indexer maintenance — same gate, caller-supplied now, no timer.
   // The canonical write has already committed when handle.write calls
   // catchUp(); an index failure only records index_retry/index_pending in
-  // fm_meta and is retried by the next catchUp/rebuild. These entries are
+  // am_meta and is retried by the next catchUp/rebuild. These entries are
   // provider-private (handle.internal), not part of fish's handle contract.
   // ---------------------------------------------------------------------
   function indexDenied(reason) {
@@ -2346,7 +2346,7 @@ export function createHandle(deps) {
     return out;
   }
 
-  // These control-service methods can change fm_record.state/gist (and
+  // These control-service methods can change am_record.state/gist (and
   // therefore index eligibility). Wrap the shared service object in place so
   // every caller holding it (handle.internal.control and settings.reviewAnchor
   // -> control.retractRecord/deleteRecord) schedules the reconciliation.
@@ -2607,7 +2607,7 @@ export function createHandle(deps) {
 
   // ---------------------------------------------------------------------
   // M15-06 Encounter inbox — provider-private, Session-Gate-checked entries.
-  // record_encounter only writes fm_encounter; spark uses the write service's
+  // record_encounter only writes am_encounter; spark uses the write service's
   // open_question(origin='encounter') and never schedules an index update.
   // ---------------------------------------------------------------------
   function encounterRequestOf(args) {
@@ -3310,7 +3310,7 @@ export function createHandle(deps) {
         ? out.detail
         : (typeof out.reason === 'string' ? out.reason : 'transfer step failed');
       const error = new Error(`${code}: ${detail}`);
-      error.name = 'FishMemoryTransferError';
+      error.name = 'AssociativeMemoryTransferError';
       error.code = code;
       error.detail = detail;
       error.method = `transfer.${method}`;
@@ -3507,7 +3507,7 @@ export function createHandle(deps) {
       maintenance: Object.freeze({
         runDecay,
         // G1: provider-owned combined lazy/low-peak round (watermark-throttled
-        // via fm_meta). runAllMaintenance ignores the watermark on purpose.
+        // via am_meta). runAllMaintenance ignores the watermark on purpose.
         runMaintenance: runDueMaintenance,
         runDue: runDueMaintenance,
         runAllMaintenance,
@@ -3586,8 +3586,8 @@ export function createHandle(deps) {
       // injectedRecordIds / inquiry-evidence turn context overrides caller data).
       curiosity_touch: curiosityTouch,
       curiosityTouch,
-      fishcurio_touch: curiosityTouch,
-      tools: Object.freeze({ fishcurio_touch: curiosityTouch }),
+      assocmem_touch: curiosityTouch,
+      tools: Object.freeze({ assocmem_touch: curiosityTouch }),
       noteTurnContext,
       getTurnContext,
       turnContext: Object.freeze({ add: noteTurnContext, get: getTurnContext }),

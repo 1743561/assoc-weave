@@ -3,7 +3,7 @@
  *
  * This is NOT a proof that a self_recall touch was "really" unprimed recall.
  * It only draws a reproducible, blinded sample from the M15-02 touch audit
- * (`fm_touch`: via=self_recall, success=true, attestation=self_report) for
+ * (`am_touch`: via=self_recall, success=true, attestation=self_report) for
  * X-08 owner blind review. A review label is still a human judgment; it must
  * never be reported as objective proof. X-08's sampling records are not done
  * by this module.
@@ -52,7 +52,7 @@ function sampleIdFor(seed, touchId) {
 }
 
 /**
- * Draw a deterministic sample from already-loaded fm_touch rows.
+ * Draw a deterministic sample from already-loaded am_touch rows.
  *
  * @param {Array<object>} touches
  * @param {{ rate?: number, seed?: string }} [options]

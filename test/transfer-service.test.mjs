@@ -1,9 +1,9 @@
 /**
  * M2-02 — transfer six-step chain (provider / handle wiring).
  *
- * Real Repository on a temporary SQLite file + real createFishMemoryProvider
+ * Real Repository on a temporary SQLite file + real createAssociativeMemoryProvider
  * handle. Covers the full chain, per-step failures + retries, a resume after
- * restart (journal in fm_meta), rollback, tombstone + unknown-field survival,
+ * restart (journal in am_meta), rollback, tombstone + unknown-field survival,
  * forgotten-not-revived, and the owner-confirmation boundary (Session Gate
  * context OR the owner-confirmed descriptor.transferStatus receipt).
  */
@@ -18,7 +18,7 @@ import path from 'node:path';
 import { CAPABILITIES_SNAPSHOT } from '../src/contract/contract-shape.mjs';
 import { POLICY_VERSION } from '../src/core/constants.mjs';
 import { newCuriosityRecord } from '../src/core/lifecycle.mjs';
-import { createFishMemoryProvider, PROVIDER_ID } from '../src/provider/fish-memory-provider.mjs';
+import { createAssociativeMemoryProvider, PROVIDER_ID } from '../src/provider/associative-memory-provider.mjs';
 import {
   createTransferService,
   transferSnapshotHash,
@@ -46,7 +46,7 @@ function transferFailure(fn) {
   try {
     fn();
   } catch (error) {
-    assert.equal(error.name, 'FishMemoryTransferError');
+    assert.equal(error.name, 'AssociativeMemoryTransferError');
     return error;
   }
   assert.fail('expected the fish transfer contract step to throw');
@@ -105,7 +105,7 @@ function makeWorld(t, options = {}) {
   const flags = { enabled: true, paused: false };
   const receiptRef = options.receiptRef ?? { current: options.receipt ?? null };
   const spies = { setEnabled: 0, requestConnection: 0 };
-  const provider = createFishMemoryProvider({
+  const provider = createAssociativeMemoryProvider({
     repository: repo,
     now: () => clock.now,
     newId: (prefix) => `${prefix}_t${++seq}`,
@@ -240,7 +240,7 @@ function addEdge(repo, fromRecordId, toRecordId) {
  * A universe that exercises the fields the snapshot must preserve:
  * provenance/evidence, scope, anchor, curiosity/touch, supersede, a
  * contradiction, an association edge, an encounter, DNM, a forgotten row +
- * tombstone, and an unknown fm_record column.
+ * tombstone, and an unknown am_record column.
  */
 function seedUniverse(repo) {
   const q = addQuestionChain(repo);
@@ -341,15 +341,15 @@ function seedUniverse(repo) {
   // An unknown canonical column added after the schema: SELECT * must carry it
   // in the snapshot tables and restore it verbatim.
   const db = repo.getRawConnection();
-  db.exec('ALTER TABLE fm_record ADD COLUMN future_note TEXT');
-  db.prepare('UPDATE fm_record SET future_note = ? WHERE id = ?').run('未知字段也要保留', keep);
+  db.exec('ALTER TABLE am_record ADD COLUMN future_note TEXT');
+  db.prepare('UPDATE am_record SET future_note = ? WHERE id = ?').run('未知字段也要保留', keep);
 
   return { q, keep, ev, other, anchor, forgotten, d1, d2 };
 }
 
 function tableRows(repo, table) {
   let rows = repo.getRawConnection().prepare(`SELECT * FROM "${table}" ORDER BY rowid`).all();
-  if (table === 'fm_meta') {
+  if (table === 'am_meta') {
     rows = rows.filter((row) => !(typeof row.key === 'string' && row.key.startsWith('transfer.')));
   }
   return JSON.parse(JSON.stringify(rows));
@@ -357,17 +357,17 @@ function tableRows(repo, table) {
 
 function canonicalState(repo) {
   const names = repo.getRawConnection()
-    .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'fm_%' ORDER BY name")
+    .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'am_%' ORDER BY name")
     .all()
     .map((row) => row.name)
-    .filter((name) => name !== 'fm_meta');
+    .filter((name) => name !== 'am_meta');
   const out = {};
   for (const name of names) out[name] = tableRows(repo, name);
   return out;
 }
 
 function fullState(repo) {
-  return { ...canonicalState(repo), fm_meta: tableRows(repo, 'fm_meta') };
+  return { ...canonicalState(repo), am_meta: tableRows(repo, 'am_meta') };
 }
 
 function sha256(text) {
@@ -398,7 +398,7 @@ test('M2-02 transfer: full six-step chain preserves all canonical state incl. to
   const w = makeWorld(t);
   const ids = seedUniverse(w.repo);
   const before = canonicalState(w.repo);
-  const beforeMeta = tableRows(w.repo, 'fm_meta');
+  const beforeMeta = tableRows(w.repo, 'am_meta');
 
   const chain = await runChain(w);
   assert.equal(chain.frozen.phase, 'prepared');
@@ -413,9 +413,9 @@ test('M2-02 transfer: full six-step chain preserves all canonical state incl. to
   assert.equal(snapshot.schema, 'dsh.memory-snapshot');
   assert.equal(snapshot.version, 1);
   assert.equal(snapshot.ownerId, OWNER_ID);
-  assert.equal(snapshot.entries.length, snapshot.extensions.fishMemory.tables.fm_record.length);
-  assert.equal(snapshot.extensions.fishMemory.tables.fm_tombstone.length, 1);
-  assert.equal(snapshot.extensions.fishMemory.tables.fm_record.find((r) => r.id === ids.forgotten).state, 'forgotten');
+  assert.equal(snapshot.entries.length, snapshot.extensions.associativeMemory.tables.am_record.length);
+  assert.equal(snapshot.extensions.associativeMemory.tables.am_tombstone.length, 1);
+  assert.equal(snapshot.extensions.associativeMemory.tables.am_record.find((r) => r.id === ids.forgotten).state, 'forgotten');
 
   const keepEntry = snapshot.entries.find((entry) => entry.id === ids.keep);
   assert.equal(keepEntry.entry.herWords, `原话 ${ids.keep}`);
@@ -426,21 +426,21 @@ test('M2-02 transfer: full six-step chain preserves all canonical state incl. to
   assert.equal(keepEntry.entry.provenance.fromQuestionId, ids.q.questionId);
   assert.deepEqual(keepEntry.entry.provenance.evidenceIds, [ids.ev]);
   assert.equal(keepEntry.entry.future_note, undefined, 'hydrated entry does not pretend an unknown column is a known field');
-  assert.equal(snapshot.extensions.fishMemory.tables.fm_record.find((r) => r.id === ids.keep).future_note, '未知字段也要保留');
+  assert.equal(snapshot.extensions.associativeMemory.tables.am_record.find((r) => r.id === ids.keep).future_note, '未知字段也要保留');
   const anchorEntry = snapshot.entries.find((entry) => entry.id === ids.anchor);
   assert.equal(anchorEntry.entry.anchorKind, 'commitment');
   assert.equal(anchorEntry.entry.anchorSourceRef, `anchor-source:${ids.anchor}`);
   assert.equal(anchorEntry.entry.ownerConfirmed, true);
   assert.equal(anchorEntry.entry.reviewAt, T_FUTURE);
 
-  // Completeness: every canonical table except fm_meta equals pre-transfer.
+  // Completeness: every canonical table except am_meta equals pre-transfer.
   assert.deepEqual(canonicalState(w.repo), before);
   assert.equal(w.repo.getMeta('custom.marker'), 'keep-me');
-  const metaAfter = tableRows(w.repo, 'fm_meta');
+  const metaAfter = tableRows(w.repo, 'am_meta');
   for (const row of beforeMeta) {
     assert.ok(
       metaAfter.some((after) => after.key === row.key && after.value === row.value),
-      `fm_meta row ${row.key} must be preserved`,
+      `am_meta row ${row.key} must be preserved`,
     );
   }
   assert.equal(w.repo.getRecord(ids.forgotten).state, 'forgotten');
@@ -477,7 +477,7 @@ test('M2-02 transfer: unknown snapshot/ext/entry fields survive activate and the
   const snapshot = await w.handle.transfer.exportSnapshot(ctx);
   snapshot.unknownTop = { keep: 'yes' };
   snapshot.extensions.unknownVendor = { version: 7 };
-  snapshot.extensions.fishMemory.futureSection = { note: 'future' };
+  snapshot.extensions.associativeMemory.futureSection = { note: 'future' };
   snapshot.entries.find((entry) => entry.id === ids.keep).entry.futureEntryField = 'keep-entry';
 
   // The journal hash is over the exact snapshot fish would hash; adjust it
@@ -499,10 +499,10 @@ test('M2-02 transfer: unknown snapshot/ext/entry fields survive activate and the
   const next = await w.handle.transfer.exportSnapshot(ctx);
   assert.deepEqual(next.unknownTop, { keep: 'yes' });
   assert.deepEqual(next.extensions.unknownVendor, { version: 7 });
-  assert.deepEqual(next.extensions.fishMemory.futureSection, { note: 'future' });
+  assert.deepEqual(next.extensions.associativeMemory.futureSection, { note: 'future' });
   assert.equal(next.entries.find((entry) => entry.id === ids.keep).entry.futureEntryField, 'keep-entry');
   assert.equal(
-    next.extensions.fishMemory.tables.fm_record.find((row) => row.id === ids.keep).future_note,
+    next.extensions.associativeMemory.tables.am_record.find((row) => row.id === ids.keep).future_note,
     '未知字段也要保留',
   );
 });
@@ -553,7 +553,7 @@ test('M2-02 transfer: wrong state/hash/version at each step leaves the journal p
   wrongOwner.ownerId = 'someone-else';
   assert.equal(transferFailure(() => w.handle.transfer.stage(wrongOwner, TX, ctx)).code, 'INVALID');
   const noExt = JSON.parse(JSON.stringify(snapshot));
-  delete noExt.extensions.fishMemory;
+  delete noExt.extensions.associativeMemory;
   assert.equal(transferFailure(() => w.handle.transfer.stage(noExt, TX, ctx)).code, 'INVALID');
   const noSchema = JSON.parse(JSON.stringify(snapshot));
   noSchema.schema = 'other';
@@ -599,7 +599,7 @@ test('M2-02 transfer: wrong state/hash/version at each step leaves the journal p
 // resume after "restart" / rollback
 // ---------------------------------------------------------------------------
 
-test('M2-02 transfer: journal in fm_meta resumes after a restart (fresh service) and rollback after removeSource restores from the backup', async (t) => {
+test('M2-02 transfer: journal in am_meta resumes after a restart (fresh service) and rollback after removeSource restores from the backup', async (t) => {
   const w = makeWorld(t);
   seedUniverse(w.repo);
   const before = canonicalState(w.repo);
@@ -611,7 +611,7 @@ test('M2-02 transfer: journal in fm_meta resumes after a restart (fresh service)
   assert.equal((await w.handle.transfer.stage(snapshot, TX, ctx)).ok, true);
 
   // "restart": a new service instance over the same Repository resumes from
-  // the persisted fm_meta journal (no in-memory state was carried over).
+  // the persisted am_meta journal (no in-memory state was carried over).
   const svc2 = createTransferService({
     repository: w.repo,
     ownerId: OWNER_ID,
@@ -639,7 +639,7 @@ test('M2-02 transfer: journal in fm_meta resumes after a restart (fresh service)
   assert.equal(w.handle.internal.transfer.status(ctx).phase, 'complete');
 
   // After complete, a later write is undone by rollback to the backup snapshot.
-  w.repo.updateRecord(before.fm_record[0].id, { gist: 'post-transfer change', updatedAt: T0 });
+  w.repo.updateRecord(before.am_record[0].id, { gist: 'post-transfer change', updatedAt: T0 });
   const rolled2 = w.handle.internal.transfer.rollback({ ...ctx, transactionId: 'tx-after-rollback' });
   assert.equal(rolled2.ok, true, JSON.stringify(rolled2));
   assert.deepEqual(canonicalState(w.repo), before);
@@ -831,7 +831,7 @@ test('M2-02 fish dual: native→fish target admission works with a generic entri
   receiptRef.current = { id: tx, from: 'native', to: PROVIDER_ID, phase: 'prepared' };
 
   // No backupDirectory here (exactly the bug repro shape): a target's backup
-  // keeps a verified copy in fm_meta because fish uses source.backup's path
+  // keeps a verified copy in am_meta because fish uses source.backup's path
   // for a native source.
   const targetSvc = createTransferService({
     repository: dst.repo,
@@ -872,7 +872,7 @@ test('M2-02 fish dual: native→fish target admission works with a generic entri
   await dst.handle.transfer.freeze({ ...scope(), transactionId: 'tx-dual-native-next' });
   const next = await dst.handle.transfer.exportSnapshot(scope());
   assert.equal(next.throughEventId, 'ev_1');
-  assert.equal(next.extensions.fishMemory.tables.fm_record.length, 2);
+  assert.equal(next.extensions.associativeMemory.tables.am_record.length, 2);
 });
 
 test('M2-02 fish dual: fish→native source-only flow finishes; source journal settles complete and source gate unfreezes', async (t) => {

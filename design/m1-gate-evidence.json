@@ -1,7 +1,7 @@
 {
   "schema": "m1-gate-evidence/v1",
   "task": "M1-09",
-  "project": "fish-memory-m0-sandbox",
+  "project": "associative-memory",
   "generatedAt": "2026-12-27T16:10:10.4156676+08:00",
   "gate": {
     "verdict": "PASS",
@@ -11,7 +11,7 @@
     "allowM15Scope": "M1 gate 已关闭（M1-09 C1 关闭），可按序进入/继续 M15 本地实现（lead 已落 M15-01 的 18 测）。真实 DSH/fish 注册、真实 prompt 注入、backend 切换/灰度仍不允许，受 M0 gate 与实机 gate 限制。",
     "conditions": [],
     "closedConditions": [
-      "C1（已关闭）: committed M1 exit e2e `test/m1-exit.e2e.test.mjs` + `scripts/m1-exit-harness.mjs` 已落；独立读、单跑 exit 0（447ms，1 test）；337 个 assert；19/19 gate replay 项逐项覆盖；真文件 SQLite Repository + createFishMemoryProvider（无 recallPort 注入）→ 非自证。"
+      "C1（已关闭）: committed M1 exit e2e `test/m1-exit.e2e.test.mjs` + `scripts/m1-exit-harness.mjs` 已落；独立读、单跑 exit 0（447ms，1 test）；337 个 assert；19/19 gate replay 项逐项覆盖；真文件 SQLite Repository + createAssociativeMemoryProvider（无 recallPort 注入）→ 非自证。"
     ],
     "residualBoundaries": [
       "真实 DSH/fish 宿主（真实注册、设置页确认、真实 prompt 消费 projectForStep、默认 native 的 committed 断言）仍未验证；M0 gate 仍未过 → 不接受实机接入/灰度，不把本 gate 说成实机通过。",
@@ -22,7 +22,7 @@
   "environment": {
     "node": "v24.22.2",
     "npm": "11.19.1",
-    "cwd": "D:/Documents/deepseek-harness/default-workspace/fish-memory-m0-sandbox",
+    "cwd": "D:/Documents/deepseek-harness/default-workspace/associative-memory",
     "platform": "win32",
     "realProfileTouched": false,
     "realFishLibReadOnly": "C:/Users/admin/.dsh/profiles/desktop/node_modules/@ssamurias/dsh-fish/lib"
@@ -47,7 +47,7 @@
         "bytes": 2245
       },
       {
-        "path": "src/contract/fake-fish-memory-service.mjs",
+        "path": "src/contract/fake-associative-memory-service.mjs",
         "sha256": "728D1FFF76438BB7A85979EF731729CC66C5393611D0C199ED3E8CE921B31EBF",
         "mtime": "2026-12-27T13:52:36.2348614+08:00",
         "bytes": 14377
@@ -119,7 +119,7 @@
         "bytes": 4443
       },
       {
-        "path": "src/provider/fish-memory-provider.mjs",
+        "path": "src/provider/associative-memory-provider.mjs",
         "sha256": "A2A5A0551B780EEDC1FA1EC051FF627AE4307AEBDB43F56AFB3E829CA50D635B",
         "mtime": "2026-12-27T16:07:53.7740803+08:00",
         "bytes": 12383
@@ -393,7 +393,7 @@
   "runs": {
     "npmTest": {
       "command": "npm test",
-      "cwd": "fish-memory-m0-sandbox",
+      "cwd": "associative-memory",
       "exitCode": 0,
       "wallMs": 3637,
       "tests": 361,
@@ -492,7 +492,7 @@
           }
         ]
       },
-      "note": "real DSH headless + real fish registerMemoryProvider + fake M0 provider plugin via Cordis inject. NOT the M1 createFishMemoryProvider and NOT a real prompt injection test; only M0-level evidence."
+      "note": "real DSH headless + real fish registerMemoryProvider + fake M0 provider plugin via Cordis inject. NOT the M1 createAssociativeMemoryProvider and NOT a real prompt injection test; only M0-level evidence."
     },
     "importFish": {
       "command": "node .isolated/import-fish.mjs <fish lib>",
@@ -531,7 +531,7 @@
       "checks": 19,
       "allOk": true,
       "at": "2026-12-27T08:10:47.154Z",
-      "scope": "isolated os.tmpdir() SQLite file; real Repository + createFishMemoryProvider + fake fish service (real fish contract loaded)",
+      "scope": "isolated os.tmpdir() SQLite file; real Repository + createAssociativeMemoryProvider + fake fish service (real fish contract loaded)",
       "note": "gate-lead ad-hoc probe re-run after C1 closure; 19/19 PASS; now superseded as evidence by committed test/m1-exit.e2e.test.mjs."
     },
     "crossOwnerReplayProbe": {
@@ -582,7 +582,7 @@
       "assertCount": 337,
       "harness": "scripts/m1-exit-harness.mjs",
       "coverage19": "see c1Review.coverage19 (19/19 mapped)",
-      "note": "one committed test; real file SQLite Repository under os.tmpdir + real createFishMemoryProvider/handle, no recallPort injection; descriptor is contract-shaped local fake; no real DSH/fish profile."
+      "note": "one committed test; real file SQLite Repository under os.tmpdir + real createAssociativeMemoryProvider/handle, no recallPort injection; descriptor is contract-shaped local fake; no real DSH/fish profile."
     }
   },
   "testCounts": {
@@ -847,7 +847,7 @@
   "adHocReplay": {
     "at": "2026-12-27T08:10:47.154Z",
     "node": "v24.22.2",
-    "scope": "isolated os.tmpdir() SQLite file; real Repository + createFishMemoryProvider + fake fish service (real fish contract loaded)",
+    "scope": "isolated os.tmpdir() SQLite file; real Repository + createAssociativeMemoryProvider + fake fish service (real fish contract loaded)",
     "ok": true,
     "checks": 19,
     "results": [
@@ -922,7 +922,7 @@
         "detail": "recordId=record_g24"
       },
       {
-        "name": "pre-restart: second record paused, third record tombstoned; pending state is durable via fm_meta",
+        "name": "pre-restart: second record paused, third record tombstoned; pending state is durable via am_meta",
         "ok": true,
         "detail": "paused=record_g39 deleted=record_g32"
       },
@@ -1020,7 +1020,7 @@
     },
     "whatIsReal": [
       "new Repository(databasePath) over a temp file SQLite under os.tmpdir(); `statSync` asserts real file; after close reopen the SAME file with new Repository + provider.",
-      "createFishMemoryProvider({ repository, now, newId }) and provider.registerConsumer(makeExitDescriptor()); handle.submit/bind/recall/read/write/control are the real code paths.",
+      "createAssociativeMemoryProvider({ repository, now, newId }) and provider.registerConsumer(makeExitDescriptor()); handle.submit/bind/recall/read/write/control are the real code paths.",
       "no recallPort is injected → handle.recall/read lazily load the real recall-service; real projectForStep returns real recall projection.",
       "337 assert statements; direct canonical queries: findRecords/findAppraisals/findRecordEvidence/listEvidenceForRecord/findTouches/findAudits/listMeta/getTombstone/listSensitiveCards/whyRemembered, plus handle return fields; not just local copies.",
       "after restart, idempotency replay returns replayed:true with same recordId and no new record; paused/deleted/tombstone/pending-card state checked in persisted DB."
@@ -1118,7 +1118,7 @@
       },
       {
         "n": 15,
-        "gateCheck": "pre-restart: second record paused, third record tombstoned; pending state is durable via fm_meta",
+        "gateCheck": "pre-restart: second record paused, third record tombstoned; pending state is durable via am_meta",
         "committedE2eLines": "test/m1-exit.e2e.test.mjs:651-721",
         "covered": true
       },

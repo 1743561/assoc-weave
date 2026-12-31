@@ -1,7 +1,7 @@
 /**
  * M1-06 — shared flag for the owner's global pause (控制面).
  *
- * The flag lives in the existing `fm_meta` table (no schema change):
+ * The flag lives in the existing `am_meta` table (no schema change):
  *   key   = 'control.global_paused'
  *   value = '1' (paused) | '0' (running)
  *

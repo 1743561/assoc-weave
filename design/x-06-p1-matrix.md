@@ -1,8 +1,8 @@
 # X-06 — 外审 P1 组逐项矩阵（本地可做部分）
 
 > 日期：2026-12-28（Asia/Shanghai）· x-audit-closure-builder
-> 任务行：`../../design/fish-memory-tasks-v1.1.md` X-06（外审 P1 组关闭或列已知限制）。
-> 上游原文：`../../design/fish-memory-external-audit-v1.0.md` §P1（L59-67）；
+> 任务行：`../../design/associative-memory-tasks-v1.1.md` X-06（外审 P1 组关闭或列已知限制）。
+> 上游原文：`../../design/associative-memory-external-audit-v1.0.md` §P1（L59-67）；
 > 证据依据：M1-08 / M15-01 / M15-04 / X-07 / M0-06…09 / X-08 的**当前**报告与代码（本文件末尾列）。
 >
 > **2026-12-28 21:52 更正**：X-07 第四轮已把 8 个原 `NOT_WIRED` 接入；**当前
@@ -51,7 +51,7 @@
 confidence**，分开“来源”与“证明力”，自述只证明她说过；active 阈值须在 M1 前定。
 
 - **服务端计算**：`src/services/confidence.mjs` 的 `computeConfidence` 按证据种类/去重给分；
-  `write-service.mjs` 在写 `fm_record` 前调策略；`confidence` / `confidenceAfter` /
+  `write-service.mjs` 在写 `am_record` 前调策略；`confidence` / `confidenceAfter` /
   `recommendedState` 的 caller 输入被拒或忽略（`test/write-service.test.mjs` 的
   “client-supplied confidence…”/“record_anchor: client-supplied…”；`test/confidence.test.mjs`
   35/35）。
@@ -85,13 +85,13 @@ confidence**，分开“来源”与“证明力”，自述只证明她说过�
 ## 3. 派生层（RelationshipState / FeelingNote / ConcernState）— PARTIAL（未实装）
 
 外审原文：架构 §3.1 的 RelationshipState / FeelingNote / ConcernState 没有设计定义、来源
-字段、刷新与重建者；`fm_record` 还漏 domain / valid_from / valid_to。要么先删，要么写清只读
+字段、刷新与重建者；`am_record` 还漏 domain / valid_from / valid_to。要么先删，要么写清只读
 物化视图的来源与重建。
 
-- **设计已回（v1.1）**：`../../design/fish-memory-architecture-v1.0.md` 已把三者写成
+- **设计已回（v1.1）**：`../../design/associative-memory-architecture-v1.0.md` 已把三者写成
   **只读物化视图**：RelationshipState（shared/preference 记录重建）、FeelingNote（shared/
   self episodic）、ConcernState（open/parked 问题 + 未解矛盾），无独立写入口、可重建、
-  不是第二真相源；`fm_record` 的 domain / valid_from / valid_to 也在 m1 schema / design 中
+  不是第二真相源；`am_record` 的 domain / valid_from / valid_to 也在 m1 schema / design 中
   （`src/storage/repository.mjs` 的 record 列有 domain/validFrom/validTo）。
 - **实现现状**：全 `src/` 与 `test/` 搜索 **没有** RelationshipState/FeelingNote/ConcernState
   的实现、调用、store 或测试；`M15-04` 报告 §未解第 5 条明确“本轮没有新增可重建视图（route
@@ -160,7 +160,7 @@ confidence**，分开“来源”与“证明力”，自述只证明她说过�
 - **仍 PARTIAL 的缺口**：`callback_hit` 的 hit 是 **self-report `followed`**（她这样答，
   不是 post-output trace / owner 标注）；没有用户标注或抽样；`callback_said`/`hit` 只在
   `record_understanding` 成功路径发。**“禁操控话术”**（愧疚/排他/付费解锁等）目前是设计条款
-  （`../../design/fish-memory-design-v1.0.md:507`）与 X-08 观察，没有代码检测或测试强制。
+  （`../../design/associative-memory-design-v1.0.md:507`）与 X-08 观察，没有代码检测或测试强制。
   日上限/静默时段/默认关闭未在代码里完整落地（本轮没新增）。关系注记“可更正”未实现
   （派生视图本身也没实装，见 #3）。
 - **所以**：诊断口径和 callback 配额可算 CLOSED 的一部分，但整条 “callback_hit / 算计感”
@@ -205,7 +205,7 @@ confidence**，分开“来源”与“证明力”，自述只证明她说过�
 |---|---|
 | confidence | `src/services/confidence.mjs`；`test/confidence.test.mjs` 35；`test/write-service.test.mjs` “client-supplied confidence/confidenceAfter” 两条；DEC-01 |
 | tool_share | `src/services/mode-router.mjs:162` `describeModeShare`；`test/recall-router.test.mjs:168`；`design/m15-04-recall-router-report.md` §未解；`design/metrics-dictionary.md` `tool_share`；X-07 report（第四轮 `summary.toolShare`，PARTIAL）；`test/telemetry-wiring.test.mjs` 8/8 |
-| 派生层 | `../../design/fish-memory-architecture-v1.0.md` §3.1 三张只读视图；全 src/test 无实现；`design/m15-04-recall-router-report.md` §未解 5；`test/indexer.test.mjs` 可 rebuild FTS |
+| 派生层 | `../../design/associative-memory-architecture-v1.0.md` §3.1 三张只读视图；全 src/test 无实现；`design/m15-04-recall-router-report.md` §未解 5；`test/indexer.test.mjs` 可 rebuild FTS |
 | 契约 | 任务表 M0-06/07/08/09 `[x]`、M0-05 `[~]`；`design/m0-06-shared-report.md`、`m0-07-pretool-report.md`、`m0-08-signatures-report.md`（7测）、`m0-09-stopgo-report.md`（STOP）；`fixtures/contract-vector.json`（`m0-08-frozen-20261229`）；`test/provider-handle.test.mjs` manifest/11 方法；`test/contract.test.mjs` 只是形状 |
 | floor | `src/services/curiosity-decay.mjs` `DEFAULT_COOLING_FLOOR`；`test/curiosity-decay.test.mjs:386/:333`；`test/lifecycle.test.mjs:312/:682`；anchor 复核 `test/settings-service.test.mjs:498`；DEC-03 |
 | callback | `src/telemetry/metrics.mjs:499` `callbackFunnel`；`test/metrics-fixture.test.mjs:283`；`src/services/projection.mjs:458`；`test/recall-router.test.mjs:445`；X-07 report（第四轮 callback_said/hit → PARTIAL）；设计 `:507` 禁操控仅条款 |

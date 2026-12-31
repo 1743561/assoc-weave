@@ -4,8 +4,8 @@
  * 依据 (design v1.1 / tasks v1.0 M1-07 / external audit P0-4):
  *  - health / emotion / family / third_party 等敏感类别在长期化前必须先出可见卡；
  *    四个选择：接受（写）、别提（DoNotMention、不删）、别记（不写）、删（forget）。
- *  - 无确认不得不可逆长期化：敏感类自动写不能静默落 fm_record。
- *  - 别提 = 可存但永不主动提：写 record，再插 fm_do_not_mention(target=record) 硬过滤。
+ *  - 无确认不得不可逆长期化：敏感类自动写不能静默落 am_record。
+ *  - 别提 = 可存但永不主动提：写 record，再插 am_do_not_mention(target=record) 硬过滤。
  *  - 别记 = 不写长期 MemoryRecord，也不建 DoNotMention（只是别记）。
  *  - 删 = 不写，丢掉待写原文；pending 卡还没有 record 可 tombstone。
  *  - pending 过期（TTL）→ expired，不写、不再可接受，草稿原文一并抹掉。
@@ -20,7 +20,7 @@
  * 六类 canonical categories（顺序固定）:
  *   health / emotion（含 mental、心理）/ family / relationship /
  *   third_party / personal_info
- * 写回 fm_record.sensitivity（schema 只有四个枚举值）时按下列方式折叠：
+ * 写回 am_record.sensitivity（schema 只有四个枚举值）时按下列方式折叠：
  *   health→health, emotion→emotion, family|relationship→family,
  *   third_party|personal_info→third_party; 空→none。
  * 分类输入可以是 string，或含 text / herWords / gist / candidate.gist 等字段的对象。
@@ -42,17 +42,17 @@
  *   pending ──delete──────────→ deleted           （不写 record；草稿原文抹掉）
  *   pending ──TTL─────────────→ expired            （不写 record；草稿原文抹掉）
  * 终态不可再迁移：resolve 再点返回 ok:false + CARD_SETTLED；到期后返回 CARD_EXPIRED。
- * pending 不是 MemoryRecord：不存在 fm_record 行 → recall/read 看不到、也没法 touch。
+ * pending 不是 MemoryRecord：不存在 am_record 行 → recall/read 看不到、也没法 touch。
  *
  * ---------------------------------------------------------------------------
  * 存储（不改 schema）
  * ---------------------------------------------------------------------------
- * pending card 不是 canonical 表。本模块用现有 fm_meta 的 key/value 存 JSON：
+ * pending card 不是 canonical 表。本模块用现有 am_meta 的 key/value 存 JSON：
  *   key   = `sensitive_card.v1:<cardId>`
  *   value = JSON.stringify(card)
  * 只依赖 Repository 现有方法: getMeta / setMeta / listMeta / insertAudit /
  * insertDoNotMention / getRecord，以及 store.transaction（可用嵌套 savepoint，
- * writeService 的 executeOperation 也在其中）。后续应加 fm_sensitive_card 表
+ * writeService 的 executeOperation 也在其中）。后续应加 am_sensitive_card 表
  * （见 design/m1-07-sensitive-report.md）做索引、TTL sweep 与原子操作。
  * 终态卡片会清掉 writeRequest / preview / reason 原文，只留 id、状态、类别、
  * 时间与 recordId / doNotMentionId；审计 note 也不含原文。
@@ -123,7 +123,7 @@ export const SENSITIVE_CATEGORIES = Object.freeze([
   'personal_info',
 ]);
 
-/** fm_record.sensitivity 的 schema 枚举（M1 schema 只有四类 + none）。 */
+/** am_record.sensitivity 的 schema 枚举（M1 schema 只有四类 + none）。 */
 export const SENSITIVITY_ENUM = Object.freeze(['none', 'health', 'emotion', 'family', 'third_party']);
 
 export const SENSITIVE_CARD_STATUS = Object.freeze({
@@ -427,7 +427,7 @@ function sortCategories(categories) {
 }
 
 /**
- * Fold canonical categories down to the single fm_record.sensitivity enum.
+ * Fold canonical categories down to the single am_record.sensitivity enum.
  * Schema order of precedence: health > emotion > (family|relationship) >
  * (third_party|personal_info). Unknown explicit categories are conservatively
  * folded to third_party. Empty → none.
@@ -663,7 +663,7 @@ export function createSensitiveCardService(options = {}) {
     return top === OWNER_DESK || ctx === OWNER_DESK;
   }
 
-  // ---- card persistence in fm_meta (no schema change) --------------------
+  // ---- card persistence in am_meta (no schema change) --------------------
 
   function metaKey(cardId) {
     return `${SENSITIVE_CARD_META_PREFIX}${cardId}`;
@@ -712,7 +712,7 @@ export function createSensitiveCardService(options = {}) {
       at,
       actor,
       action,
-      objectType: 'fm_sensitive_card',
+      objectType: 'am_sensitive_card',
       objectId: objectId ?? null,
       beforeHash,
       afterHash,
@@ -724,7 +724,7 @@ export function createSensitiveCardService(options = {}) {
   }
 
   function auditActor(by) {
-    // fm_audit.actor is unconstrained; match the vocabulary already used by
+    // am_audit.actor is unconstrained; match the vocabulary already used by
     // write-service (her / owner) and add safety where relevant.
     return by === 'her' ? 'her' : by === 'safety' ? 'safety' : 'owner';
   }
@@ -885,7 +885,7 @@ export function createSensitiveCardService(options = {}) {
   function stageExistingOrCreate(request, entry, classification, now) {
     const ownerId = requestOwnerId(request);
     const stageKey = stageKeyOf(entry, request.opKey, ownerId);
-    // Normalise the request exactly once: the mapped fm_record.sensitivity is
+    // Normalise the request exactly once: the mapped am_record.sensitivity is
     // part of the stored write request (and of the idempotency payload used
     // later by writeService.commitStagedWrite). Both stageWrite() and
     // writeService's gate therefore hash the same shape.

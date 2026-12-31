@@ -1,11 +1,11 @@
 # M2-04 补测 — 本地 owner 设置/审计 UI 浏览器实测（2026-12-29）
 
-> 任务行：`../../design/fish-memory-tasks-v1.1.md` M2-04；旧报告 `design/m2-04-settings-report.md`（未改）。
+> 任务行：`../../design/associative-memory-tasks-v1.1.md` M2-04；旧报告 `design/m2-04-settings-report.md`（未改）。
 > 性质：**本地隔离验证**。用 `scripts/m2-04-settings-server.mjs --memory --port 64321`（隔离内存 SQLite、seedDemo；token 由调用方经 `M2_04_SETTINGS_TOKEN` 传入，未打印/未落盘）启动独立 owner UI，在 OpenCode 内置 Chromium 打开 `http://127.0.0.1:64321/?token=<临时测试 token>` 实测。**没有碰真实 profile/真实 fish 数据/`memory.backend`**；服务用完已停、测试 tab 已关。
 
 ## 1. 实测结果（浏览器真实渲染）
 
-- 页面标题：`大肥鱼记忆 · 主人设置与审计`，页面正常加载（无 JS 异常；控制台仅有 `/favicon.ico` 404，无功能影响）。
+- 页面标题：`Associative Memory · 主人设置与审计`，页面正常加载（无 JS 异常；控制台仅有 `/favicon.ico` 404，无功能影响）。
 - 可访问性树中真实渲染出 10 个区域：
   1. `连接状态 · 数据路径 · shared 限制`：connected=true、enabled/paused=true/false、globallyPaused=false、automaticEnabled=true、ownerId=`m2-04-settings-owner`、channel/session=`owner:desk / settings-ui-desk-1`、bound=true、data.path=`(未提供，不猜路径)`、data.storage/schema=`sqlite / 1`、shared.mode/hasReader=`owner-desk-only-fallback / false`、sharedKnown=false、sharedAccessEnabled=false、shared 限制说明文案（仅 owner:desk；不宣称已判 shared）。
   2. `记忆清单`：提示文案 + 表格 + 每行「暂停 / 为什么记得 / 撤回 / 删除」按钮。
@@ -13,11 +13,11 @@
   4. `全局暂停`：「全局暂停自动读写」「恢复自动读写」。
   5. `anchor 复核队列（reviewAt）`。
   6. `安全告知（safety anchor）`。
-  7. `审计记录`：表格列含时间/actor/action/对象/摘要（可见 `appraisal_recorded`→`fm_appraisal appraisal_…`、`question_opened`→`fm_question question_…`、`record_created`→`fm_record record_…` 等只含 id/摘要的审计行）。
+  7. `审计记录`：表格列含时间/actor/action/对象/摘要（可见 `appraisal_recorded`→`am_appraisal appraisal_…`、`question_opened`→`am_question question_…`、`record_created`→`am_record record_…` 等只含 id/摘要的审计行）。
   8. `导出`：脱敏勾选（默认 checked）+「导出 JSON」+ 结果区。
   9. `断开连接`：「请求断开」。
   10. `最近一次结果`。
-- 交互实测：点击第 2 行「为什么记得」→ 出现 why 面板，展示来源链 `appraisal_recorded → fm_appraisal … / question_opened → fm_question … / record_created → fm_record …` 与摘要（`entry=curiosity;decision=commit;gate=pass` 等），页面其余区域保持可用。
+- 交互实测：点击第 2 行「为什么记得」→ 出现 why 面板，展示来源链 `appraisal_recorded → am_appraisal … / question_opened → am_question … / record_created → am_record …` 与摘要（`entry=curiosity;decision=commit;gate=pass` 等），页面其余区域保持可用。
 - 所有数据来自内存 seedDemo 隔离库；不是真实用户数据。
 
 ## 2. 这补上了什么 / 仍缺什么

@@ -1,7 +1,7 @@
-# fish-memory M15-01 独立 bug hunt（curiosity_decay）
+# associative-memory M15-01 独立 bug hunt（curiosity_decay）
 
 日期：2026-12-27。范围仅 M15-01 新代码：`src/services/curiosity-decay.mjs`、
-`src/provider/handle.mjs` 的 `maintenance.runDecay`、`src/provider/fish-memory-provider.mjs`
+`src/provider/handle.mjs` 的 `maintenance.runDecay`、`src/provider/associative-memory-provider.mjs`
 的 `runMaintenance` / decay 构造，以及 `test/curiosity-decay.test.mjs` 的 18 条。
 未改任何现有 source 或既有测试。只新增：
 
@@ -17,7 +17,7 @@
   - `src/services/curiosity-decay.mjs` `B88A495F23FEF9AD`
   - `test/curiosity-decay.test.mjs` `D77ACCA407978403`
   - `src/provider/handle.mjs` `B67F67D81D5A9F76`
-  - `src/provider/fish-memory-provider.mjs` `A2A5A0551B780EED`
+  - `src/provider/associative-memory-provider.mjs` `A2A5A0551B780EED`
 - 全部 probe 用 `:memory:` 或 os.tmpdir() 临时 SQLite，无真实数据；新 repro 用
   `:memory:`，不触碰 `isolation.test.mjs` 的“只有 4 个 integration 文件可写文件”白名单。
 
@@ -69,7 +69,7 @@
 - design M15-01：「`curiosity_decay`＋provider 自有维护（下一轮 lazy 补算＋每日低峰 sweep，
   不新增 fish 定时器）」；README 65 行则说“由宿主在 owner:desk 下一轮 lazy 或每日低峰调用”。
 - 代码里 `runDecay` / `runMaintenance` 只有定义（`handle.mjs:466–515`,
-  `fish-memory-provider.mjs:286–316`），**整个 src 无任何调用点**（全仓 grep 只在测试里被调用）；
+  `associative-memory-provider.mjs:286–316`），**整个 src 无任何调用点**（全仓 grep 只在测试里被调用）；
   没有 setInterval 也没有在 recall/write/projectForStep 等 owner:desk 路径的 lazy 补算。
   也就是说：除非外部宿主主动拿私有 `handle.internal.maintenance.runDecay()` 调，否则
   `curiosityState` 永不变化。
@@ -80,14 +80,14 @@
   就是只交付手动入口，请把 M15-01 的“下一轮 lazy＋每日低峰 sweep”记为未交付/转 M15-02+。
   这条是集成缺口，不是权限绕过或写坏数据的 bug。
 
-### M15-BH-OBS【低·观察】每个 distinct now 的无变更扫描仍写一行 fm_idempotency；表无清理
+### M15-BH-OBS【低·观察】每个 distinct now 的无变更扫描仍写一行 am_idempotency；表无清理
 
 - `curiosity-decay.mjs:370–372` 自动 key 由 payload（含规范化 now、阈值）sha256 派生；
-  每个不同的 now 都是新 key，于是 `executeOperation` 每次都 INSERT 一行 fm_idempotency
+  每个不同的 now 都是新 key，于是 `executeOperation` 每次都 INSERT 一行 am_idempotency
   （repo `executeOperation` 697–786），即使整轮 0 变化。
 - Probe / characterization：`test/bug-hunt-m15-01.test.mjs` M15-BH-OBS 当前绿：
   1 条记录、先 14d cooling，随后 100 个 distinct now 的 no-op 扫描
-  → **fm_idempotency +100 行**、**fm_audit 0 增长**。`npm test` 之前的 100 次 probe 同样：
+  → **am_idempotency +100 行**、**am_audit 0 增长**。`npm test` 之前的 100 次 probe 同样：
   audit 只 2 行（两个真实 transition），idempotency 100 行。
   （audit 本身不爆：每状态变化恰好 1 条，no-op 0 条，已核。）
 - 影响：若宿主每一轮 lazy/低峰都传新的 now，这张表按轮次无界增长（每年 8760 行起），
@@ -99,7 +99,7 @@
 
 - **参数形状**：`run(now)` / `run({now})` / `tick(now)` / `tick({now})` / `run()` / `tick()`
   均通；Date/number/ISO 串都行，非法 now（'bad'、null、''、NaN、true、{}、[]、无时区 date-time）
-  全部 `{ok:false,code:'INVALID'}` 且**不写任何行**（fm_idempotency 0、状态 fresh）。
+  全部 `{ok:false,code:'INVALID'}` 且**不写任何行**（am_idempotency 0、状态 fresh）。
   缺省 now 回落到 options.now 或 `new Date()`（有 now 选项时按它走，probe 验证）。
 - **未来 lastTouchedAt**：age<0 → target fresh，不升档、无 audit、updatedAt 不动（probe 验证）。
 - **`>=` 边界**：13.999d/27.999d 不动，14d→cooling、28d→dormant、40d 跨档，均有 18 测覆盖。
@@ -122,18 +122,18 @@
   - **并发**：用两个 worker_threads + 两个已先打开好的 SQLite 连接（避开 openDb 并发的既有
     非 M15 问题）同时对 50 条同一 now 调 run：一个 `replayed:true`、一个 `replayed:false`；
     audit=50、idempotency=1 → BEGIN IMMEDIATE 下串行，未双写。
-  - **失败**：newId 抛错（或事务内抛）→ 返回错误，fm_audit=0、fm_idempotency=0、状态未变；
+  - **失败**：newId 抛错（或事务内抛）→ 返回错误，am_audit=0、am_idempotency=0、状态未变；
     修好后同 now/同 auto key 重试成功（probe）。显式 opKey 同 key 不同 payload → STALE。
   - 审计只在实际状态变化时各 1 条；expired 只 1 条；同记录不会一轮两写。
   - `lastTouchedAt`、touch 计数/kinds、confidence、证据、字句：全部不变（18 测已覆盖；
-    fm_touch 行数 0，probe）。
+    am_touch 行数 0，probe）。
 - **provider maintenance 权限/泄漏**：
   - 未绑定、解绑、disabled、paused、全局暂停、错 context channel、unknown session、
     dispose、provider.close：全部拒绝，0 写（18 测 + probe：release/dispose/wrong context）。
   - 传 `scope:'*'`、`coolingFloorEnabled:false`、`coolingFloorThreshold:null` 都被
     `handle.runDecay` 只挑 now/opKey/policyVersion + 强制 scope=owner:desk 而忽略：
     shared scope 记录保持 fresh、高 importance 仍止于 cooling（probe + M15-BH-CHECK 绿）。
-  - 返回只有 ids/计数，无 gist/herWords（probe + CHECK）；未 INSERT 任何 fm_touch。
+  - 返回只有 ids/计数，无 gist/herWords（probe + CHECK）；未 INSERT 任何 am_touch。
   - `provider.runMaintenance` 遍历 handles，first NOT_OWNER 继续；错误码非 NOT_OWNER
     早返（同一共享 decayService，未发现可绕过）。无权限绕过发现。
 - **与 touch/applyDecay 校验**：候选状态集合直接复用 `TOUCHABLE_RECORD_STATES` 和

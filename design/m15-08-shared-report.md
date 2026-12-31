@@ -1,6 +1,6 @@
 # M15-08 — shared 判定／fallback 报告
 
-日期：2026-12-27。项目：`fish-memory-m0-sandbox`。
+日期：2026-12-27。项目：`associative-memory`。
 
 ## 0. 结论
 
@@ -110,9 +110,9 @@ const verdict = policy.check({
 - `group/private/session/其他 owner:*` 仍由原 Session Gate 在 shared 检查前拒绝，
   不能用伪造 context / cwd / preset 变 owner:desk。shared policy 自身也拒绝所有非 owner:desk。
 
-### 3.2 `src/provider/fish-memory-provider.mjs`
+### 3.2 `src/provider/associative-memory-provider.mjs`
 
-- `createFishMemoryProvider({..., sharedPolicy?, sharedReader?, sharedTimeoutMs?, sharedClock?})`：
+- `createAssociativeMemoryProvider({..., sharedPolicy?, sharedReader?, sharedTimeoutMs?, sharedClock?})`：
   provider 级建**一个** shared policy（`sharedPolicy` 优先，直接注入；否则 `sharedReader`
   调 `createSharedPolicy({reader})`；都没有即默认 fallback），并传给每个
   `registerConsumer` 的 `createSessionGate(descriptor, {sharedPolicy})`。
@@ -162,7 +162,7 @@ const verdict = policy.check({
 ### 4.1 复跑命令与全量结果
 
 ```powershell
-cd fish-memory-m0-sandbox
+cd associative-memory
 node --test --test-concurrency=1 --test-isolation=none test/shared-policy.test.mjs   # 12/12
 npm test        # 首版 512/512；R7 小修后 545 tests / 538 pass / 7 fail（均为其它组 round7）
 ```

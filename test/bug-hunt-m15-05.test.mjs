@@ -7,7 +7,7 @@ import {
 } from '../src/services/association-service.mjs';
 import { createRecallService } from '../src/services/recall-service.mjs';
 import { createWriteService } from '../src/services/write-service.mjs';
-import { createFishMemoryProvider } from '../src/provider/fish-memory-provider.mjs';
+import { createAssociativeMemoryProvider } from '../src/provider/associative-memory-provider.mjs';
 import { CAPABILITIES_SNAPSHOT } from '../src/contract/contract-shape.mjs';
 import { newCuriosityRecord } from '../src/core/lifecycle.mjs';
 import { Repository } from '../src/storage/repository.mjs';
@@ -201,7 +201,7 @@ test('BH-M15-05-3 (medium): gated handle lets mode="mixed" override a projectFor
   const repo = new Repository(db, { now: () => NOW });
   t.after(() => repo.close());
   seedRavenBee(repo);
-  const provider = createFishMemoryProvider({
+  const provider = createAssociativeMemoryProvider({
     repository: repo,
     now: () => NOW,
     newId: (() => {
@@ -260,7 +260,7 @@ test('BH-M15-05-4 (medium): consecutive turnId-less projectForStep calls never c
   const repo = new Repository(db, { now: () => NOW });
   t.after(() => repo.close());
   seedRavenBee(repo);
-  const provider = createFishMemoryProvider({
+  const provider = createAssociativeMemoryProvider({
     repository: repo,
     now: () => NOW,
     newId: (() => {
