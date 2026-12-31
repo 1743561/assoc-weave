@@ -17,11 +17,15 @@
  *     upstream replay loop never reaches its cursor write. The caller's
  *     retry after restart resumes from the same event ID and is deduped.
  *
- * The projected record is a normal provisional episodic `curiosity` record,
+ * Legacy default: the projected record is a normal provisional episodic `curiosity` record,
  * so recall/read/projection (and the rebuildable FTS index) work through the
  * ordinary owner:desk path; no new recall surface is invented. The ledger
  * keeps the raw event text/provenance in the provider's own database, which
  * is what "rebuild from our own library" needs.
+ *
+ * P0 subjectiveEncoding opt-in instead commits a hash receipt without the
+ * event text or a MemoryRecord. The current Fish context remains the source
+ * for voluntary appraisal. No historical receipt is promoted on replay.
  *
  * Only events fish actually hands to project()/ingest() are stored. Nothing
  * here reads fish's events.jsonl or backfills pre-existing events, so an
@@ -100,6 +104,7 @@ function textOfMessage(message) {
  *   newId?: (prefix: string) => string,
  *   policyVersion?: string,
  *   sensitiveCards?: object,
+ *   subjectiveEncoding?: boolean,
  * }} [options]
  */
 export function createEventLedgerService(options = {}) {
@@ -120,6 +125,7 @@ export function createEventLedgerService(options = {}) {
   // BH2 (FM-03): sensitive event text must go through the pending-card gate,
   // never straight into a recallable record.
   const sensitiveCards = opts.sensitiveCards ?? null;
+  const subjectiveEncoding = opts.subjectiveEncoding === true;
 
   function nowIso() {
     const value = typeof nowOption === 'function' ? nowOption() : (nowOption ?? new Date());
@@ -159,6 +165,8 @@ export function createEventLedgerService(options = {}) {
       recordId: existing.recordId ?? null,
       method: existing.method,
       retry: false,
+      ...(existing.encoding === 'subjective-receipt'
+        ? { encoding: existing.encoding, retainedContent: false } : {}),
       ...(pending
         ? {
           pending: true,
@@ -238,7 +246,7 @@ export function createEventLedgerService(options = {}) {
       error.retry = true;
       throw error;
     }
-    const classification = classifySensitivity({ herWords: text });
+    const classification = subjectiveEncoding ? null : classifySensitivity({ herWords: text });
 
     const kind = nullableString(input.kind);
     const occurredAt = nullableString(input.occurredAt);
@@ -265,7 +273,7 @@ export function createEventLedgerService(options = {}) {
       throw error;
     }
 
-    return repository.transaction(() => {
+    const result = repository.transaction(() => {
       const existing = readLedger(eventId);
       if (existing) {
         if (existing.method !== method || existing.payloadHash !== payloadHash) {
@@ -276,6 +284,35 @@ export function createEventLedgerService(options = {}) {
 
       const createdAt = nowIso();
       const textHash = sha256Text(text);
+      // P0 experiment: the Fish already has its current conversational
+      // context. Receipt durability is not memory encoding. Persist only a
+      // receipt before acknowledging the upstream cursor; do not retain a
+      // second copy of an unchosen utterance (including sensitive text),
+      // stage a consent card, index it, or invent a curiosity appraisal.
+      // The existing explicit write/appraisal and anchor gates remain the
+      // ONLY routes to long-term memory. Old receipts are never rewritten.
+      if (subjectiveEncoding) {
+        const ledgerRow = {
+          eventId, method, ownerId, sessionId, channelId,
+          textHash, payloadHash, recordId: null, status: 'persisted',
+          encoding: 'subjective-receipt', createdAt,
+        };
+        repository.setMeta(ledgerKey(eventId), JSON.stringify(ledgerRow));
+        if (hasAudit) {
+          repository.insertAudit({
+            id: nextId('audit'), at: createdAt, actor: 'provider',
+            action: method === 'project' ? EVENT_LEDGER_AUDIT.PROJECTED : EVENT_LEDGER_AUDIT.INGESTED,
+            objectType: 'fm_event_ledger', objectId: eventId,
+            beforeHash: null, afterHash: payloadHash, policyVersion,
+            note: 'receipt-only; no automatic memory encoding',
+          });
+        }
+        return {
+          ok: true, stored: true, replayed: false, skipped: false,
+          status: EVENT_LEDGER_STATUS.PERSISTED, eventId, recordId: null,
+          method, retry: false, encoding: 'subjective-receipt', retainedContent: false,
+        };
+      }
       if (classification.sensitive) {
         if (!sensitiveCards || typeof sensitiveCards.stageSensitive !== 'function') {
           const missing = new MemoryRuleError(
@@ -422,6 +459,16 @@ export function createEventLedgerService(options = {}) {
         retry: false,
       };
     });
+    // Volatile capture is strictly post-commit and never performed for a
+    // replay. A buffer failure cannot invalidate the durable receipt or
+    // cause an upstream replay to reintroduce expired text.
+    if (result.encoding === 'subjective-receipt' && !result.replayed && typeof scope.captureShortTerm === 'function') {
+      let buffered = false;
+      try { buffered = scope.captureShortTerm({eventId, method, kind, occurredAt: input.occurredAt, text, source, sessionId, channelId}) === true; }
+      catch { /* receipt is committed, volatile buffer is best effort */ }
+      return {...result, buffered};
+    }
+    return result;
   }
 
   /**

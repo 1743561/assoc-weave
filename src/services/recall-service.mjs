@@ -98,6 +98,7 @@ import {
 import { isGlobalAutoPaused } from './control-flags.mjs';
 import { routeMode } from './mode-router.mjs';
 import { emitTelemetry } from '../telemetry/collector.mjs';
+import { planSemanticCues, expandedSemanticTerms, matchSemanticCues } from './semantic-cues.mjs';
 import {
   activeDoNotMentions,
   loadDoNotMentionMatcher,
@@ -517,12 +518,12 @@ export function createRecallService(options = {}) {
    * record so the caller falls back to the canonical scan. Candidate ids are
    * hydrated here but remain subject to recall's own hard filters + scoring.
    */
-  function candidatesViaIndexer(request, question, context, nowMs, deadline) {
+  function candidatesViaIndexer(request, question, context, nowMs, deadline, cueOverride = null) {
     const indexer = opts.indexer;
     if (!indexer || typeof indexer.search !== 'function') return null;
     let found;
     try {
-      found = indexer.search(buildIndexerCue(request, question), {
+      found = indexer.search(cueOverride ?? buildIndexerCue(request, question), {
         limit: RECALL_INDEX_CANDIDATE_LIMIT,
         now: new Date(nowMs).toISOString(),
         sessionId: context.sessionId,
@@ -570,6 +571,8 @@ export function createRecallService(options = {}) {
     const totalWeight = terms.reduce((sum, term) => sum + term.weight, 0);
 
     const dnm = loadDoNotMentionMatcher(store, { nowMs, sessionId, channelId });
+    const semanticPlan = opts.semanticRecall === true ? planSemanticCues(buildIndexerCue(request, question)) : [];
+    const expandedTerms = expandedSemanticTerms(semanticPlan);
 
     // Gaps are recall output too: DoNotMention hard-filters them (round3 R3-F1).
     const gaps = [];
@@ -625,6 +628,24 @@ export function createRecallService(options = {}) {
         candidateRecords = indexed.records;
         candidateSource = indexed.source;
         indexBackend = indexed.backend;
+        // Preserve the original literal candidate budget. Run a separate
+        // bounded index lookup for concept aliases and union by record id.
+        // A literal search returning no records already triggers the normal
+        // canonical scan fallback; that fallback also evaluates aliases.
+        if (expandedTerms.length > 0) {
+          const expanded = candidatesViaIndexer(request, question, { sessionId, channelId },
+            nowMs, deadline, expandedTerms.join(' '));
+          if (expanded !== null) {
+            const known = new Set(candidateRecords.map(record => record.id));
+            for (const record of expanded.records) {
+              if (!known.has(record.id)) {
+                known.add(record.id);
+                candidateRecords.push(record);
+              }
+            }
+            candidateSource = 'indexer+semantic';
+          }
+        }
         // M15-04 review fix: the FTS index is updated asynchronously after a
         // canonical write. indexer.search alone can therefore return only the
         // old hits and silently miss a just-written record. getStatus() is
@@ -689,13 +710,21 @@ export function createRecallService(options = {}) {
           matchedWeight += term.weight;
           if (term.weight >= 2.2) highWeight = true;
         }
-        if (matched.length === 0) continue;
+        const semantic = semanticPlan.length > 0 ? matchSemanticCues(semanticPlan, haystack, dnm) : null;
+        if (semantic?.denied) continue;
+        if (matched.length === 0 && !semantic?.count) continue;
 
-        const relevance = Math.min(1, matchedWeight / totalWeight);
+        const lexicalRelevance = Math.min(1, matchedWeight / totalWeight);
+        // Aliases supply a lower, bounded relevance. Do not write a fact,
+        // raise confidence, create an association, or touch on recall.
+        const semanticRelevance = semantic?.count ? 0.72 * semantic.count / semanticPlan.length : 0;
+        const relevance = Math.max(lexicalRelevance, semanticRelevance);
         const dormant = isDormant(record);
+        // An alias alone is not a strong cue. Preserve the existing dormant
+        // rule and explicit strongCue path.
         const strong = request.strongCue === true
           || highWeight
-          || (matched.length >= 3 && relevance >= 0.5);
+          || (matched.length >= 3 && lexicalRelevance >= 0.5);
         if (dormant && !strong) continue;
 
         const importance = unitNumber(record.importance, DEFAULT_IMPORTANCE);
@@ -706,7 +735,10 @@ export function createRecallService(options = {}) {
         if (dormant) score *= 0.3;
         if (inWindow) score += 0.03;
 
-        let matchedWhy = `命中线索词 ${matched.slice(0, 6).map((term) => `「${term.term}」`).join('、')}`;
+        let matchedWhy = matched.length > 0
+          ? `命中线索词 ${matched.slice(0, 6).map((term) => `「${term.term}」`).join('、')}`
+          : '同义线索候选';
+        if (semantic?.count) matchedWhy += `；本地同义/近义线索 ${semantic.matched.map(term => `「${term}」`).join('、')}`;
         if (inWindow) matchedWhy += '；在时间窗内';
         if (dormant) matchedWhy += '；dormant 强线索低优先';
 
@@ -718,6 +750,7 @@ export function createRecallService(options = {}) {
           relevance,
           mode,
           matchedTerms: matched.map((term) => term.term),
+          ...(semantic?.count ? { semanticMatch: true, semanticRelevance } : {}),
           dormant,
           inTimeWindow: inWindow,
           importance,
