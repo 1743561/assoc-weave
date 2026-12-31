@@ -1,0 +1,40 @@
+name: Rust recall experiment
+on:
+  push:
+    branches: [experiment/rust-recall]
+    paths:
+      - 'experiments/rust-recall/**'
+      - '.github/workflows/rust-recall-experiment.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  parity-and-benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install official Rust wasm target
+        run: |
+          rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown
+          rustc +stable --version
+      - name: Compile and run native Rust unit tests
+        run: |
+          rustc +stable --edition=2021 --test experiments/rust-recall/matcher.rs -o /tmp/matcher-tests
+          /tmp/matcher-tests
+      - name: Compile experimental WASM
+        run: |
+          rustc +stable --edition=2021 --crate-type=cdylib --target wasm32-unknown-unknown -C opt-level=3 -C lto -C panic=abort experiments/rust-recall/matcher.rs -o experiments/rust-recall/matcher.wasm
+      - name: JS-Rust parity and full-boundary benchmark
+        run: |
+          set -o pipefail
+          node experiments/rust-recall/experiment.mjs | tee rust-recall-results.txt
+          cat rust-recall-results.txt >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rust-recall-test-evidence
+          path: rust-recall-results.txt
+          retention-days: 14
