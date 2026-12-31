@@ -1170,7 +1170,12 @@ export function createSettingsService(options = {}) {
         return { ...(dnm && typeof dnm === 'object' ? dnm : fail(SETTINGS_CODES.UNAVAILABLE, 'do-not-mention list failed')) };
       }
       const auditLimit = normalizeLimit(req.auditLimit, DEFAULT_VIEW_AUDIT_LIMIT, 200);
-      const audit = auditView({ ...req, limit: auditLimit });
+      // Audit pagination is independent of the memory list's offset. The
+      // owner UI sends auditOffset explicitly; direct callers that only pass
+      // `offset` keep audit at page 0 instead of silently inheriting memory
+      // pagination (which made page 2 of memories hide the first audits).
+      const auditOffset = normalizeLimit(req.auditOffset, 0, 1_000_000);
+      const audit = auditView({ ...req, limit: auditLimit, offset: auditOffset });
       if (audit.ok !== true) return audit;
       const anchorLimit = normalizeLimit(req.anchorLimit, DEFAULT_VIEW_ANCHOR_LIMIT, 500);
       const safetyResult = typeof control.listSafetyNotices === 'function'

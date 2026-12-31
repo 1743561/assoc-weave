@@ -1,0 +1,234 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+
+import { renderSettingsPage, SETTINGS_PAGE_TITLE } from '../src/ui/settings-page.mjs';
+import { settingsViewParams } from '../src/ui/settings-view-params.mjs';
+import { createSettingsUiServer } from '../src/ui/settings-server.mjs';
+import { loadFishMemoryContract } from '../src/contract/fish-contract-loader.mjs';
+
+const loaded = await loadFishMemoryContract();
+const contractTest = loaded ? test : (name, fn) => test(name, { skip: 'real fish memory contract missing' }, fn);
+const T0 = '2026-12-27T04:00:00.000Z';
+
+function makeElement() {
+  const attributes = new Map();
+  return {
+    innerHTML: '', textContent: '', value: '', checked: false, hidden: false, disabled: false, open: false,
+    classList: { add() {}, remove() {}, contains() { return false; } },
+    setAttribute(name, value) { attributes.set(name, String(value)); },
+    getAttribute(name) { return attributes.has(name) ? attributes.get(name) : null; },
+    removeAttribute(name) { attributes.delete(name); },
+    addEventListener() {},
+    showModal() { this.open = true; },
+    close() { this.open = false; },
+    querySelector() { return null; },
+  };
+}
+
+/**
+ * Minimal DOM shim for the inline page script. It intentionally implements
+ * only what the script calls, so this stays dependency-free.
+ */
+function bootPage(html, pageFetch, { hash = '', modal = false } = {}) {
+  const script = html.match(/<script>([\s\S]*?)<\/script>/);
+  assert.ok(script, 'page must carry one inline script');
+  const elements = new Map();
+  const element = (id) => {
+    if (!elements.has(id)) elements.set(id, makeElement());
+    return elements.get(id);
+  };
+  let clickHandler = null;
+  const document = {
+    body: { classList: { add() {}, remove() {}, contains() { return false; } } },
+    getElementById: element,
+    addEventListener(type, handler) { if (type === 'click') clickHandler = handler; },
+  };
+  if (modal) document.querySelector = () => ({});
+  const window = {
+    confirm: () => true,
+    prompt: () => null,
+    location: { search: '', hash },
+    addEventListener() {},
+    sessionStorage: { getItem() { return null; }, setItem() {}, removeItem() {} },
+  };
+  const sandbox = { document, window, URLSearchParams, fetch: pageFetch, setTimeout, clearTimeout, Blob, URL, Date };
+  vm.createContext(sandbox);
+  vm.runInContext(script[1], sandbox, { filename: 'fish-memory-settings-page.js' });
+  const click = (uiName, id = '') => {
+    assert.equal(typeof clickHandler, 'function', 'click handler registered');
+    clickHandler({
+      preventDefault() {},
+      target: {
+        getAttribute(name) {
+          if (name === 'data-ui') return uiName;
+          if (name === 'data-id') return id;
+          return null;
+        },
+        closest() { return this; },
+      },
+    });
+  };
+  return { elements, element, click };
+}
+
+async function waitFor(predicate, label, tries = 300) {
+  for (let attempt = 0; attempt < tries; attempt += 1) {
+    if (predicate()) return;
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  }
+  throw new Error(`timed out waiting for ${label}`);
+}
+
+function jsonResponse(status, body) {
+  return Promise.resolve({ ok: status >= 200 && status < 300, status, json: async () => body });
+}
+
+test('settings UI redesign: four hash-routed groups, semantic controls, responsive/a11y hooks', () => {
+  const html = renderSettingsPage({ token: 'fixture-token' });
+  assert.equal(SETTINGS_PAGE_TITLE, '大肥鱼记忆 · 主人设置与审计');
+  for (const group of ['overview', 'memory', 'privacy', 'audit']) {
+    assert.ok(html.includes('data-nav="' + group + '"'), 'nav ' + group);
+    assert.ok(html.includes('id="panel-' + group + '"'), 'panel ' + group);
+  }
+  for (const marker of [
+    'aria-label="控制台分区"', 'id="summary-records"', 'id="summary-pending"', 'id="conn-badge"',
+    'id="load-error"', 'data-ui="retry-view"', 'id="loading-state"', 'aria-busy',
+    'id="confirm-dialog"', 'aria-modal', 'role="alert"', 'id="why-dialog"',
+    'class="data-table"', 'data-label="记忆"', 'data-label="动作"', '@media (max-width: 760px)',
+    ':focus-visible', 'min-height:44px', 'prefers-reduced-motion', 'skip-link',
+    'auditAction', 'auditOffset', 'sensitive-accept', 'safety-ack', 'why-close',
+  ]) assert.ok(html.includes(marker), 'page must include ' + marker);
+  for (const oldLabel of ['连接状态', '数据路径', 'shared 限制', '记忆清单', 'DoNotMention', '全局暂停',
+    'anchor 复核队列', '安全告知', '审计记录', '导出', '断开连接', '为什么记得']) {
+    assert.ok(html.includes(oldLabel), 'legacy label ' + oldLabel);
+  }
+  assert.equal(html.includes('src="http'), false, 'no external scripts');
+  assert.equal(/\bbody\.locked\s+main\s*\{[^}]*display\s*:\s*none/.test(html), false, 'a load failure must not hide main');
+});
+
+test('settings UI redesign: #privacy deep link selects only the privacy panel', () => {
+  const html = renderSettingsPage({ token: 'fixture-token' });
+  const { elements } = bootPage(html, () => new Promise(() => {}), { hash: '#privacy' });
+  assert.equal(elements.get('panel-privacy').hidden, false);
+  assert.equal(elements.get('panel-overview').hidden, true);
+  assert.equal(elements.get('panel-memory').hidden, true);
+  assert.equal(elements.get('panel-audit').hidden, true);
+  assert.equal(elements.get('nav-privacy').getAttribute('aria-current'), 'page');
+  assert.equal(elements.get('nav-overview').getAttribute('aria-current'), null);
+});
+
+test('settings UI redesign: failed /api/view shows retryable banner and can recover without reload', async () => {
+  const ui = await createSettingsUiServer({ databasePath: ':memory:', token: 'redesign-retry', seedDemo: true, now: () => T0 });
+  try {
+    const html = await (await fetch(ui.urlWithToken)).text();
+    let fail = true;
+    const pageFetch = (url, init) => fail
+      ? jsonResponse(503, { ok: false, code: 'UNAVAILABLE', detail: 'fixture outage' })
+      : globalThis.fetch(ui.baseUrl + url, init);
+    const { elements, click } = bootPage(html, pageFetch, { modal: true });
+    await waitFor(() => elements.get('load-error')?.hidden === false, 'initial load error banner');
+    assert.match(elements.get('load-error-text').textContent, /UNAVAILABLE|暂时不可用/);
+    assert.equal(elements.get('panel-overview').hidden, false, 'overview remains navigable');
+    fail = false;
+    click('retry-view');
+    await waitFor(() => (elements.get('memory')?.innerHTML || '').includes('猫头鹰'), 'retry loads the seeded view');
+    assert.equal(elements.get('load-error').hidden, true);
+    assert.equal(elements.get('summary-records').textContent, '2');
+  } finally {
+    await ui.close();
+  }
+});
+
+contractTest('settings UI redesign: destructive pause/delete dialogs include record context before any request', async (t) => {
+  const ui = await createSettingsUiServer({ databasePath: ':memory:', token: 'redesign-confirm', seedDemo: true, now: () => T0 });
+  t.after(() => ui.close());
+  const html = await (await fetch(ui.urlWithToken)).text();
+  const viewed = [];
+  const pageFetch = (url, init) => {
+    if (url.includes('/api/view')) viewed.push(url);
+    return globalThis.fetch(ui.baseUrl + url, init);
+  };
+  const { elements, click } = bootPage(html, pageFetch, { modal: true });
+  await waitFor(() => (elements.get('memory')?.innerHTML || '').includes('data-record='), 'seeded memory render');
+  const recordId = /data-record="([^"]+)"/.exec(elements.get('memory').innerHTML)[1];
+  const beforeViews = viewed.length;
+  click('pause', recordId);
+  assert.match(elements.get('confirm-title').textContent, /暂停/);
+  assert.ok(elements.get('confirm-body').innerHTML.includes(recordId), 'pause dialog names the record');
+  assert.match(elements.get('confirm-body').innerHTML, /不会删除|仍会保留|直到你点/);
+  assert.equal(elements.get('confirm-dialog').open, true);
+  click('confirm-cancel');
+  assert.equal(elements.get('confirm-dialog').open, false);
+  click('delete', recordId);
+  assert.match(elements.get('confirm-title').textContent, /永久删除/);
+  assert.ok(elements.get('confirm-body').innerHTML.includes(recordId));
+  assert.match(elements.get('confirm-body').innerHTML, /tombstone|不可恢复/);
+  click('confirm-cancel');
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.equal(viewed.length, beforeViews, 'cancel must not call any API');
+});
+
+contractTest('settings UI redesign: audit filter reload keeps conditions and is not overwritten by the unfiltered view', async (t) => {
+  const ui = await createSettingsUiServer({ databasePath: ':memory:', token: 'redesign-audit', seedDemo: true, now: () => T0 });
+  t.after(() => ui.close());
+  const html = await (await fetch(ui.urlWithToken)).text();
+  const viewed = [];
+  const pageFetch = (url, init) => {
+    if (url.includes('/api/view')) viewed.push(url);
+    return globalThis.fetch(ui.baseUrl + url, init);
+  };
+  const { elements, click } = bootPage(html, pageFetch, { modal: true });
+  await waitFor(() => (elements.get('memory')?.innerHTML || '').includes('data-record='), 'seeded view render');
+  const expected = await (await fetch(ui.baseUrl + '/api/view?auditAction=record_created', {
+    headers: { 'x-settings-token': ui.token },
+  })).json();
+  elements.get('audit-action').value = 'record_created';
+  click('audit-filter');
+  await waitFor(() => viewed.at(-1)?.includes('auditAction=record_created')
+    && !(elements.get('audit')?.innerHTML || '').includes('question_opened')
+    && (elements.get('audit')?.innerHTML || '').includes('record_created'), 'filtered audit render');
+  assert.ok(elements.get('audit-page').textContent.includes('共 ' + expected.audit.total + ' 条'));
+  assert.equal(viewed.at(-1).includes('auditOffset=0'), true);
+  click('refresh');
+  await waitFor(() => viewed.at(-1)?.includes('auditAction=record_created')
+    && viewed.length >= 3, 'filter survives refresh');
+  assert.equal(viewed.at(-1).includes('auditOffset=0'), true);
+  click('audit-clear');
+  await waitFor(() => !viewed.at(-1).includes('auditAction='), 'clear removes audit filter');
+  await waitFor(() => (elements.get('audit')?.innerHTML || '').includes('question_opened'), 'unfiltered audits return');
+});
+
+contractTest('settings UI redesign: audit view filters/pagination are forwarded independently from memory paging', async (t) => {
+  const ui = await createSettingsUiServer({ databasePath: ':memory:', token: 'redesign-view', seedDemo: true, now: () => T0 });
+  t.after(() => ui.close());
+  const get = async (query) => (await fetch(ui.baseUrl + '/api/view?' + query, {
+    headers: { 'x-settings-token': ui.token },
+  })).json();
+  const mixed = await get('recordLimit=1&offset=1&auditLimit=2&auditOffset=0');
+  assert.equal(mixed.memory.offset, 1);
+  assert.equal(mixed.memory.count, 1);
+  assert.equal(mixed.audit.offset, 0, 'memory offset must not move the audit page');
+  assert.equal(mixed.audit.limit, 2);
+  assert.equal(mixed.audit.count, 2);
+  const filtered = await get('auditAction=record_created&auditLimit=20&auditOffset=0');
+  assert.equal(filtered.ok, true);
+  assert.ok(filtered.audit.total >= 1);
+  assert.ok(filtered.audit.audits.every((row) => row.action === 'record_created'));
+  const page2 = await get('auditLimit=1&auditOffset=1');
+  assert.equal(page2.audit.offset, 1);
+  assert.equal(page2.audit.count, 1);
+  assert.ok(page2.audit.total >= 2);
+});
+
+test('settings UI redesign: audit view params are whitelisted and aliased without leaking scope fields', () => {
+  const params = settingsViewParams(new URLSearchParams(
+    'auditAction=record_paused&auditSince=2027-01-01T00:00:00Z&auditLimit=10&auditOffset=20&sessionId=spoof&channelId=group%3Ag1',
+  ));
+  assert.deepEqual(params, {
+    action: 'record_paused',
+    since: '2027-01-01T00:00:00Z',
+    auditLimit: '10',
+    auditOffset: '20',
+  });
+});
