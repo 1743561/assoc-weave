@@ -61,13 +61,16 @@ export function sessionIdOf(value) {
 }
 
 /** Latest human (non-plugin) text in the decision's messages, bounded. */
-export function latestHumanText(messages) {
+export function latestHumanText(messages, acceptHuman = null) {
   if (!Array.isArray(messages)) return '';
   for (let i = messages.length - 1; i >= 0; i -= 1) {
     const message = messages[i];
     if (!message || message.role !== 'user') continue;
     const kind = String(message.source?.kind || '');
-    if (kind.startsWith('plugin:dsh-fish')) continue;
+    if (kind.startsWith('plugin:')) continue;
+    if (typeof acceptHuman === 'function') {
+      try { if (acceptHuman(message) !== true) continue; } catch { continue; }
+    }
     if (!Array.isArray(message.content)) continue;
     const text = message.content
       .filter((block) => block && block.type === 'text' && typeof block.text === 'string')
@@ -152,9 +155,12 @@ export function buildTouchTool(getConsumer) {
         try {
           context = typeof consumer.descriptor.sessionContext === 'function'
             ? consumer.descriptor.sessionContext(sessionId)
-            : { channelId: 'owner:desk' };
+            : null;
         } catch {
           context = null;
+        }
+        if (context?.channelId !== 'owner:desk') {
+          return { ok: false, code: 'NOT_OWNER', reason: 'unverified-fish-context', applied: false, replayed: false };
         }
         const input = {
           ...(isPlainObject(args) ? args : {}),
@@ -229,25 +235,37 @@ export function installHostBridge(ctx, provider, options = {}) {
    * Fail closed on anything that is not an explicit yes: the provider's
    * owner:desk channel only proves the ledger channel, not the audience.
    */
-  async function hostInjectionVerdict(payload, sessionId) {
-    if (hostPolicy === null && prefetchSource === undefined && audienceSource === undefined) {
+  async function hostInjectionVerdict(payload, sessionId, consumer) {
+    const identity = consumer.identity;
+    let perConsumer = null;
+    if (typeof options.hostPolicyForConsumer === 'function') {
+      try { perConsumer = await options.hostPolicyForConsumer(identity); }
+      catch { return { allowed: false, reason: 'host-policy-missing' }; }
+      if (!isPlainObject(perConsumer)) return { allowed: false, reason: 'host-policy-missing' };
+    }
+    const prefetch = options.prefetchEnabled !== undefined ? options.prefetchEnabled
+      : perConsumer ? perConsumer.prefetchEnabled ?? perConsumer.prefetch : prefetchSource;
+    const audience = typeof options.audienceVerdict === 'function' ? options.audienceVerdict
+      : perConsumer ? perConsumer.audienceVerdict ?? perConsumer.audience : audienceSource;
+    const info = { sessionId, consumer: identity };
+    if (prefetch === undefined && audience === undefined) {
       return { allowed: false, reason: 'host-policy-missing' };
     }
-    let prefetch;
+    let enabled;
     try {
-      prefetch = typeof prefetchSource === 'function'
-        ? await prefetchSource(payload, { sessionId })
-        : prefetchSource;
+      enabled = typeof prefetch === 'function'
+        ? await prefetch(payload, info)
+        : prefetch;
     } catch {
       return { allowed: false, reason: 'prefetch-unavailable' };
     }
-    if (prefetch !== true) return { allowed: false, reason: 'prefetch-off' };
-    if (typeof audienceSource !== 'function') {
+    if (enabled !== true) return { allowed: false, reason: 'prefetch-off' };
+    if (typeof audience !== 'function') {
       return { allowed: false, reason: 'audience-unavailable' };
     }
     let verdict;
     try {
-      verdict = await audienceSource(payload, { sessionId, tool: 'her_recall' });
+      verdict = await audience(payload, { ...info, tool: 'her_recall' });
     } catch {
       return { allowed: false, reason: 'audience-unavailable' };
     }
@@ -263,7 +281,7 @@ export function installHostBridge(ctx, provider, options = {}) {
     const registerConsumer = provider.registerConsumer.bind(provider);
     provider.registerConsumer = (descriptor) => {
       const handle = registerConsumer(descriptor);
-      const consumer = { descriptor, handle };
+      const consumer = { descriptor, handle, identity: Object.freeze({ id: descriptor.id, ownerId: descriptor.ownerId }) };
       if (handle && typeof handle === 'object' && typeof handle.dispose === 'function') {
         const dispose = handle.dispose.bind(handle);
         try {
@@ -285,7 +303,11 @@ export function installHostBridge(ctx, provider, options = {}) {
 
   function getConsumer(sessionId) {
     if (closed || typeof sessionId !== 'string' || sessionId.length === 0) return null;
+    let match = null;
     for (const consumer of consumers) {
+      // A descriptor must not change identities after registration.
+      if (consumer.descriptor.id !== consumer.identity.id
+          || consumer.descriptor.ownerId !== consumer.identity.ownerId) continue;
       let owns = false;
       try {
         owns = typeof consumer.descriptor?.ownsSession === 'function'
@@ -301,9 +323,17 @@ export function installHostBridge(ctx, provider, options = {}) {
         connected = false;
       }
       if (!connected) continue;
-      return consumer;
+      if (match !== null) return null; // same session ID claimed by multiple Fish
+      match = consumer;
     }
-    return null;
+    if (match === null) return null;
+    try {
+      // Reject every external work session before invoking beforeMemoryStep.
+      // Fish-owned work attributes remain untouched; authority is its own
+      // session context, not a caller's cwd, directory name or "work" mode.
+      return match.descriptor.sessionContext?.(sessionId)?.channelId === 'owner:desk'
+        ? match : null;
+    } catch { return null; }
   }
 
   async function onPreStep(payload, next) {
@@ -327,7 +357,8 @@ export function installHostBridge(ctx, provider, options = {}) {
         return decision;
       }
       const stepPayload = { ...payload, decision };
-      const query = latestHumanText(decision.messages);
+      const query = latestHumanText(decision.messages,
+        (message) => consumer.descriptor.acceptHuman(message, sessionId));
       if (query.length > 0) {
         stepPayload.query = query;
         stepPayload.cue = query;
@@ -340,9 +371,13 @@ export function installHostBridge(ctx, provider, options = {}) {
         stats.beforeErrors += 1;
         warn(`beforeMemoryStep failed: ${String(error?.message || error)}`);
       }
+      // No accepted original Fish input: external/host-only messages cannot
+      // serve as a memory cue. Binding/ingest may still have run on Fish's own
+      // session through its trusted descriptor.
+      if (query.length === 0 || getConsumer(sessionId) !== consumer) return decision;
       // FM-04: reuse the host's per-turn prefetch switch + audience verdict
       // before any provider projection runs (or marks records as shown).
-      const hostGate = await hostInjectionVerdict(payload, sessionId);
+      const hostGate = await hostInjectionVerdict(payload, sessionId, consumer);
       if (!hostGate.allowed) {
         stats.injectionBlocked += 1;
         stats.lastBlockedReason = hostGate.reason;
@@ -371,13 +406,24 @@ export function installHostBridge(ctx, provider, options = {}) {
         stats.emptyText += 1;
         return decision;
       }
+      // The consumer, audience, prefetch and handle may have changed while
+      // projection was outstanding. Recheck immediately before injection.
+      const finalGate = await hostInjectionVerdict(payload, sessionId, consumer);
+      if (!finalGate.allowed || getConsumer(sessionId) !== consumer
+          || (typeof consumer.handle.internal?.validateProjection === 'function'
+              && consumer.handle.internal.validateProjection(out) !== true)) {
+        stats.injectionBlocked += 1;
+        stats.lastBlockedReason = finalGate.reason ?? 'stale-fish-projection';
+        return decision;
+      }
+      const namespaceSession = JSON.stringify([consumer.identity.id, consumer.identity.ownerId, sessionId]);
       const key = `${out.turnId ?? ''}\u0000${out.text}`;
-      if (lastProjection.get(sessionId) === key) {
+      if (lastProjection.get(namespaceSession) === key) {
         stats.deduped += 1;
         return decision;
       }
-      lastProjection.delete(sessionId);
-      lastProjection.set(sessionId, key);
+      lastProjection.delete(namespaceSession);
+      lastProjection.set(namespaceSession, key);
       if (lastProjection.size > 128) {
         lastProjection.delete(lastProjection.keys().next().value);
       }
