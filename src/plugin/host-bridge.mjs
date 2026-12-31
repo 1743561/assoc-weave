@@ -250,14 +250,13 @@ export function buildSubjectiveChoiceTool(getConsumer, audienceAllowed) {
   };
 }
 
-/** Voluntary review of volatile recent experiences. Profile cues never
- * imply that a record should be written or automatically change confidence. */
+/** The bound Fish reviews experiences in its own context. */
 export function buildShortTermTool(getConsumer,audienceAllowed){
   return {
     name:'assocweave_recent',
-    description:'仅当你自己愿意回顾最近经历时使用。list 可按虚拟性格关注顺序 attention 或纯时间 recent 查看；性格提示不是命令。可用 get 查看候选或 discard/clear 放下它们。若你自己想保留，先 open_question 再 assocweave_choose(appraise_and_commit, shortTermId)，写出自己的判断。未选择内容自动过期，不是长期记忆。',
-    parameters:{type:'object',properties:{action:{type:'string',enum:['list','get','discard','clear']},id:{type:'string'},query:{type:'string'},order:{type:'string',enum:['attention','recent']},limit:{type:'integer',minimum:1,maximum:32},offset:{type:'integer',minimum:0}},required:['action'],additionalProperties:false},
-    output:{schema:{type:'object',properties:{ok:{type:'boolean'},items:{type:'array',items:{type:'object'}},item:{type:'object'},profile:{type:'object'},code:{type:'string'},discarded:{type:['boolean','integer']},total:{type:'integer'},nextOffset:{type:['integer','null']}},required:['ok']},
+    description:'想回顾时，用 list 按时间从新到旧查看，或用 query 找你在意的片段。按你自己的经历和当下兴趣决定，可以一条都不选，不必先确定自己是什么性格。get 查看，discard 放下某条，clear 清空。想保留时用 assocweave_choose 先 open_question 再 appraise_and_commit，带上 shortTermId 和你自己的判断。未选择的片段会过期。',
+    parameters:{type:'object',properties:{action:{type:'string',enum:['list','get','discard','clear']},id:{type:'string'},query:{type:'string'},order:{type:'string',enum:['recent','attention'],description:'默认 recent。旧参数 attention 等同于 recent。'},limit:{type:'integer',minimum:1,maximum:32},offset:{type:'integer',minimum:0}},required:['action'],additionalProperties:false},
+    output:{schema:{type:'object',properties:{ok:{type:'boolean'},items:{type:'array',items:{type:'object'}},item:{type:'object'},code:{type:'string'},discarded:{type:['boolean','integer']},total:{type:'integer'},nextOffset:{type:['integer','null']}},required:['ok']},
       render(_args,value){return [{type:'text',text:JSON.stringify(value??{ok:false})}];}},
     async execute(args={},exec={}){
       try{
