@@ -98,6 +98,11 @@ export function apply(ctx, config = {}) {
     provider = createFishMemoryProvider({
       repository,
       namespaceStrictLegacy: true,
+      subjectiveEncoding: cfg.subjectiveEncoding === true,
+      semanticRecall: cfg.semanticRecall === true,
+      shortTermMemory: cfg.shortTermMemory === true,
+      shortTermLimits: cfg.shortTermLimits,
+      personalityProfiles: cfg.personalityProfiles,
       ...(cfg.legacyIdentity === undefined ? {} : { legacyIdentity: cfg.legacyIdentity }),
       ...(typeof cfg.migrationsDir === 'string' && cfg.migrationsDir.length > 0
         ? { migrationsDir: path.resolve(cfg.migrationsDir) } : {}),
@@ -162,7 +167,9 @@ export function apply(ctx, config = {}) {
       hostPolicyOption.hostPolicyForConsumer = ({ id, ownerId }) =>
         policies.get(JSON.stringify([id, ownerId])) ?? fallback ?? null;
     }
-    bridge = installHostBridge(ctx, provider, hostPolicyOption);
+    bridge = installHostBridge(ctx, provider, {
+      ...hostPolicyOption, subjectiveEncoding: cfg.subjectiveEncoding === true, shortTermMemory: cfg.shortTermMemory === true,
+    });
   } catch (error) {
     // Startup failure after the Repository was opened: close everything that
     // was already created instead of leaking the connection, then rethrow.

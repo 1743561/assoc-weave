@@ -109,6 +109,9 @@ import { rebuildDerivedViews } from '../services/derived-views.mjs';
 import { createIndexScheduler } from '../indexer/scheduler.mjs';
 import { createProjectionRuntime } from './projection-runtime.mjs';
 import { toIsoTime } from '../core/time.mjs';
+import { loadDoNotMentionMatcher } from '../services/dnm.mjs';
+import { stableStringify } from '../core/idempotency.mjs';
+import { createHash } from 'node:crypto';
 import { emitTelemetry } from '../telemetry/collector.mjs';
 import { anchorStats, provenanceCoverage, touchSideEffects } from '../telemetry/metrics.mjs';
 import { validateDependencyAutonomyResponse } from '../services/x08-sampling.mjs';
@@ -280,6 +283,8 @@ export function createHandle(deps) {
     transferService = null,
     maintenanceScheduler = null,
     eventLedgerService = null,
+    shortTerm = null,
+    clearShortTermNamespace = null,
     sensitiveCardService = null,
     telemetry = null,
     now,
@@ -501,6 +506,7 @@ export function createHandle(deps) {
     // failed rebind, which gate.bind makes fail-closed). Invalidate async
     // reads that were authorized against the previous lifecycle.
     state.epoch += 1;
+    if (result?.ok !== true) shortTerm?.clearSession(sessionId);
     return bindSessionResult(result);
   }
 
@@ -510,6 +516,8 @@ export function createHandle(deps) {
       state.epoch += 1;
       // turn-scope projection state is not a memory: release drops it too.
       projectionRuntime.reset(sessionId);
+      shortTerm?.clearSession(sessionId);
+      choiceReceipts.clear();
       if (associationService && typeof associationService.resetSession === 'function') {
         associationService.resetSession(sessionId, descriptor.ownerId);
       }
@@ -2347,8 +2355,24 @@ export function createHandle(deps) {
       const original = controlService[name];
       if (typeof original !== 'function') continue;
       try {
-        controlService[name] = (...args) => indexAfterControlStateChange(original(...args));
+        controlService[name] = (...args) => {
+          const out=indexAfterControlStateChange(original(...args));
+          if(out?.ok===true&&shortTerm){clearShortTermNamespace?.();choiceReceipts.clear();}
+          return out;
+        };
       } catch { /* frozen control object: keep the original method */ }
+    }
+  }
+
+  if (shortTerm && controlService) {
+    for(const name of ['pauseGlobal','pauseAll','globalPause','setGlobalPaused','addDoNotMention']){
+      const original=controlService[name];
+      if(typeof original!=='function')continue;
+      controlService[name]=(...args)=>{
+        const out=original(...args);
+        if(out?.ok===true && (name!=='setGlobalPaused'||args[0]?.paused===true)){clearShortTermNamespace?.();choiceReceipts.clear();}
+        return out;
+      };
     }
   }
 
@@ -2849,6 +2873,78 @@ export function createHandle(deps) {
   // 'skipped' (missing event ID / empty text: deterministic no-op), and a
   // thrown error with retry=true for a retryable persistence failure.
   // ---------------------------------------------------------------------
+  // Phase 3 buffer: owner:desk, per-handle & per-session. No automatic
+  // context injection and no canonical short-term record/index/export.
+  function shortTermAccess(args) {
+    if (!shortTerm) return {ok:false,code:'UNAVAILABLE'};
+    const verdict=authorize(args);
+    if(!verdict.allowed) {
+      if (['disabled','paused','transfer-frozen','disposed'].includes(verdict.reason)) {
+        clearShortTermNamespace?.();choiceReceipts.clear();
+      }
+      return {ok:false,code:NOT_OWNER};
+    }
+    if(isGlobalAutoPaused(repository)){clearShortTermNamespace?.();choiceReceipts.clear();return {ok:false,code:NOT_OWNER};}
+    const at=providerNowIso();
+    if(!at)return {ok:false,code:'UNAVAILABLE'};
+    try {
+      const dnm=loadDoNotMentionMatcher(repository,{nowMs:Date.parse(at),sessionId:args.sessionId,channelId:OWNER_DESK_CHANNEL});
+      return {ok:true,sessionId:args.sessionId,blocked:text=>dnm.blocksText(text),
+        sanitize:text=>descriptor.sanitizeMemory(text)};
+    }catch{return {ok:false,code:'UNAVAILABLE'};}
+  }
+  function shortTermList(args={}) {
+    try{const scope=shortTermAccess(args);if(!scope.ok)return scope;
+      return shortTerm.list({...scope,query:args.query??'',order:args.order??'attention',limit:args.limit??8,before:args.offset??null});
+    }catch{return {ok:false,code:'UNAVAILABLE'};}
+  }
+  function shortTermGet(args={}) {
+    try{const scope=shortTermAccess(args);if(!scope.ok)return scope;
+      const item=shortTerm.get({...scope,id:args.id});return item?{ok:true,item}:{ok:false,code:'NOT_FOUND'};
+    }catch{return {ok:false,code:'UNAVAILABLE'};}
+  }
+  function shortTermDiscard(args={}) {
+    const scope=shortTermAccess(args);if(!scope.ok)return scope;
+    return {ok:true,discarded:shortTerm.discard(scope.sessionId,args.id)};
+  }
+  function shortTermClear(args={}) {
+    const scope=shortTermAccess(args);if(!scope.ok)return scope;
+    choiceReceipts.clear();
+    return {ok:true,discarded:shortTerm.clearSession(scope.sessionId)};
+  }
+  // Only ephemeral receipt fingerprints, not chosen words, survive consume
+  // inside this handle. The durable Write Gate owns actual opKey idempotency.
+  const choiceReceipts=new Map();
+  function shortTermChoose(args={}) {
+    try {
+      const scope=shortTermAccess(args);if(!scope.ok)return scope;
+      const req=args.request;
+      if(!isPlainObject(req)||typeof req.opKey!=='string'||!req.opKey||typeof args.id!=='string'||typeof req.curious!=='boolean')return {ok:false,code:'INVALID'};
+      // The private adapter must still enforce the same capability boundary
+      // as the public tool; no owner anchor, supplied score or confirmation.
+      const allowed=new Set(['opKey','questionId','herWords','curious','decision','candidate','domain','resolved']);
+      if (Object.keys(req).some(key=>!allowed.has(key)))return {ok:false,code:'INVALID'};
+      if (req.candidate!=null && (!isPlainObject(req.candidate)||Object.keys(req.candidate).some(key=>!['kind','gist'].includes(key))))return {ok:false,code:'INVALID'};
+      const key=JSON.stringify([scope.sessionId,req.opKey]);
+      const hash=createHash('sha256').update(stableStringify({id:args.id,request:req})).digest('hex');
+      const previous=choiceReceipts.get(key);
+      if(previous)return previous.hash===hash?{...previous.result,replayed:true}:{ok:false,code:'STALE'};
+      if(!shortTerm.get({...scope,id:args.id}))return {ok:false,code:'NOT_FOUND'};
+      // No transcript is copied into a memory automatically. Caller supplies
+      // its own herWords/curious/candidate, through the original Write Gate.
+      const out=write({sessionId:args.sessionId,context:args.context,action:'appraise_and_commit',request:{...req,entry:'curiosity',shortTermSourceId:args.id}});
+      if((out?.ok&&(out.recordId||out.cardId))||out?.code==='NOT_CURIOUS'){
+        shortTerm.discard(scope.sessionId,args.id);
+        const safeResult={ok:out.ok,shortTermConsumed:true};
+        for(const field of ['code','questionId','recordId','cardId','pending','pendingSensitive'])if(out[field]!==undefined)safeResult[field]=out[field];
+        choiceReceipts.set(key,{hash,result:safeResult});
+        while(choiceReceipts.size>256)choiceReceipts.delete(choiceReceipts.keys().next().value);
+        return {...out,shortTermConsumed:true};
+      }
+      return out;
+    }catch{return {ok:false,code:'UNAVAILABLE'};}
+  }
+
   function eventLedgerScopeOf(args) {
     const context = isPlainObject(args.context) ? args.context : {};
     const binding = gate.getBinding(args.sessionId);
@@ -2859,6 +2955,12 @@ export function createHandle(deps) {
       sessionId: typeof args.sessionId === 'string' ? args.sessionId : '',
       channelId,
       ownerId: typeof descriptor.ownerId === 'string' ? descriptor.ownerId : '',
+      ...(shortTerm ? {captureShortTerm:(event)=>{
+        const scope=shortTermAccess(args);
+        if(!scope.ok||scope.blocked(event.text))return false;
+        const safe=scope.sanitize(event.text);
+        return typeof safe==='string'&&!scope.blocked(safe)&&shortTerm.capture({...event,text:safe});
+      }} : {}),
     };
   }
 
@@ -2901,7 +3003,7 @@ export function createHandle(deps) {
       if (error && typeof error === 'object' && error.retry === undefined) error.retry = true;
       throw error;
     }
-    if (out && out.ok === true && out.status === 'persisted') indexAfterWrite(out);
+    if (out && out.ok === true && out.status === 'persisted' && out.encoding !== 'subjective-receipt') indexAfterWrite(out);
     return { accepted: true, ...out };
   }
 
@@ -2946,7 +3048,8 @@ export function createHandle(deps) {
       if (error && typeof error === 'object' && error.retry === undefined) error.retry = true;
       throw error;
     }
-    if (out && out.ok === true && out.persistedCount > 0) {
+    if (out && out.ok === true && out.persistedCount > 0
+        && !out.events?.every((event) => event.encoding === 'subjective-receipt' || event.skipped || event.replayed)) {
       indexAfterWrite({ ok: true, replayed: false });
     }
     return out;
@@ -3214,6 +3317,7 @@ export function createHandle(deps) {
       error.result = out;
       throw error;
     }
+    if(method==='freeze'&&out?.ok===true){clearShortTermNamespace?.();choiceReceipts.clear();}
     return out;
   }
 
@@ -3247,6 +3351,8 @@ export function createHandle(deps) {
     state.epoch += 1;
     state.disposeCount += 1;
     projectionRuntime.clear();
+    shortTerm?.close();
+    choiceReceipts.clear();
     if (associationService && typeof associationService.resetSession === 'function') {
       for (const sessionId of associationSessions) {
         associationService.resetSession(sessionId, descriptor.ownerId);
@@ -3328,6 +3434,7 @@ export function createHandle(deps) {
     configurable: false,
     writable: false,
     value: Object.freeze({
+      shortTerm: shortTerm ? Object.freeze({list:shortTermList,get:shortTermGet,discard:shortTermDiscard,clear:shortTermClear,choose:shortTermChoose}) : null,
       open_question: (args) => write({ ...args, action: 'open_question' }),
       appraise_and_commit: (args) => write({ ...args, action: 'appraise_and_commit' }),
       record_anchor: (args) => write({ ...args, action: 'record_anchor' }),

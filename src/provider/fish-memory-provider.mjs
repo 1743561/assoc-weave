@@ -107,6 +107,7 @@ import { createEvidenceLifecycleService } from '../services/evidence-lifecycle.m
 import { createConsolidateService } from '../services/consolidate-service.mjs';
 import { createTransferService } from '../services/transfer-service.mjs';
 import { createEventLedgerService } from '../services/event-ledger.mjs';
+import { createShortTermMemory, compileFishPersonalities } from '../services/short-term-memory.mjs';
 import { createIndexer } from '../indexer/indexer.mjs';
 import { Repository } from '../storage/repository.mjs';
 import { createHandle } from './handle.mjs';
@@ -163,6 +164,8 @@ function assertRepositoryShape(repository) {
  *   recallService?: object | null,
  *   recallTimeoutMs?: number,
  *   recallClock?: () => number,
+ *   subjectiveEncoding?: boolean, // P0 opt-in: durable receipt, explicit appraisal only
+ *   semanticRecall?: boolean, // P0 opt-in: local concept cue expansion
  *   manifest?: object,
  *   curiosityDecay?: { run: Function },
  *   coolingAfterMs?: number,
@@ -201,6 +204,10 @@ export function createFishMemoryProvider(options = {}) {
 
 function createSingleNamespaceProvider(options = {}) {
   const opts = options ?? {};
+  const shortTermEnabled = opts.subjectiveEncoding === true && opts.shortTermMemory === true;
+  const personalityFor = compileFishPersonalities(opts.personalityProfiles ?? []);
+  const shortTermBuffers = new Set();
+  const clearShortTermNamespace = () => {for(const buffer of shortTermBuffers)buffer.clear();};
   const sharedPolicy = resolveProviderSharedPolicy(opts);
   const recallTimeoutMs = Number.isFinite(opts.recallTimeoutMs) && opts.recallTimeoutMs > 0
     ? opts.recallTimeoutMs
@@ -302,6 +309,7 @@ function createSingleNamespaceProvider(options = {}) {
     try {
       eventLedgerService = createEventLedgerService({
         repository,
+        subjectiveEncoding: opts.subjectiveEncoding === true,
         ...(writeService && writeService.sensitiveCards
           ? { sensitiveCards: writeService.sensitiveCards }
           : {}),
@@ -511,7 +519,9 @@ function createSingleNamespaceProvider(options = {}) {
     }
   }
 
-  const manifest = Object.freeze(opts.manifest ?? FISH_MEMORY_M1_MANIFEST);
+  const manifest = Object.freeze(opts.manifest ?? (opts.subjectiveEncoding === true
+    ? { ...FISH_MEMORY_M1_MANIFEST, tools: Object.freeze([...FISH_MEMORY_PRIVATE_TOOLS, 'fishcurio_choose', ...(shortTermEnabled ? ['fishcurio_recent'] : [])]) }
+    : FISH_MEMORY_M1_MANIFEST));
   /** @type {Set<object>} */
   const handles = new Set();
   /** @type {Set<object>} */
@@ -569,6 +579,7 @@ function createSingleNamespaceProvider(options = {}) {
         // M15-04: use the M15-03 derived indexer as the recall candidate
         // source (recall re-hydrates + re-applies its own hard filters).
         ...(indexer === null ? {} : { indexer }),
+        semanticRecall: opts.semanticRecall === true,
         // X-07: recall-service emits candidate/mode and DNM-filter events.
         telemetry,
       },
@@ -746,8 +757,14 @@ function createSingleNamespaceProvider(options = {}) {
     } catch {
       transferService = null;
     }
+    const shortTerm = shortTermEnabled ? createShortTermMemory({
+      now: opts.now, limits: opts.shortTermLimits, profile: personalityFor(descriptor.id, descriptor.ownerId),
+    }) : null;
+    if(shortTerm)shortTermBuffers.add(shortTerm);
     const handle = createHandle({
       descriptor,
+      shortTerm,
+      clearShortTermNamespace,
       manifest,
       gate,
       writeService,
@@ -784,6 +801,7 @@ function createSingleNamespaceProvider(options = {}) {
         if (!released) {
           released = true;
           handles.delete(handle);
+          if(shortTerm)shortTermBuffers.delete(shortTerm);
           if (recallBridges.delete(recallBridge)) disposedRecallBridges += 1;
           disposedHandles += 1;
         }

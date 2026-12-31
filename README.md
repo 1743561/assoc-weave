@@ -5,12 +5,16 @@ DSH fish 记忆系统：本地优先的陪伴记忆实现。
 ## 当前状态（2026-12-31）
 
 - 任务：45 条 = **39 [x] / 6 [~] / 0 [ ]**（任务表 v1.1）。
-- 测试：`npm test` → **837 / 837 pass**（Node v24.24.0（独立环境验证））。
+- 测试：`npm run test:isolated` → **860 / 860 pass**（Node v24.24.0（独立环境验证））。
 - 2026-12-31 已修 FM-01…FM-11，见 `design/fm-*-fix-report.md`；[内部审查问题清单](docs/reviews/internal-review-fm-01-11.md)。
 - 仍为 `[~]`：M2-05、M2-06、X-02、X-06、X-07、X-08；真实灰度、真人回访／盲评／问卷等仍待完成。
 - 当前是 `owner:desk` 的本地／隔离实现，**不是 production ready**。
 
 当前任务口径与证据入口：[docs/design/fish-memory-tasks-v1.1.md](docs/design/fish-memory-tasks-v1.1.md)。
+
+## 短期记忆与性格倾向
+
+[配置、合成实验、试用与回退指南](design/phase3-short-term-personality-experiment-20261231.md)。默认保留旧写入方式。请在独立测试环境验证工具批准、会话隔离和主动选择后再启用。
 
 ## 怎么跑
 
@@ -27,7 +31,7 @@ npm test
 | 路径 | 说明 |
 |---|---|
 | `src/` | 记忆核心规则、provider／handle、服务、存储、插件桥与 UI |
-| `test/` | `node:test` 测试（837 项） |
+| `test/` | `node:test` 测试（860 项） |
 | `migrations/` | SQLite schema 与清理迁移 |
 | `scripts/` | 探针、构建、采样与本地设置 UI 脚本 |
 | `fixtures/` | 契约向量、provider 夹具，以及 `fixtures/evidence/` 下的脱敏隔离证据夹具 |
