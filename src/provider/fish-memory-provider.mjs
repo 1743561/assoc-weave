@@ -132,7 +132,7 @@ export const FISH_MEMORY_M1_MANIFEST = Object.freeze({
   version: MEMORY_VERSION_SNAPSHOT,
   provider: PROVIDER_ID,
   backend: BACKEND_ID,
-  label: 'fish-memory m1 owner:desk',
+  label: 'Associative Memory',
   capabilities: CAPABILITIES_SNAPSHOT,
   tools: FISH_MEMORY_PRIVATE_TOOLS,
 });

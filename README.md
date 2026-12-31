@@ -1,6 +1,6 @@
-# dsh-fish-memory
+# Associative Memory
 
-DSH fish 记忆系统：本地优先的陪伴记忆实现。
+联想记忆系统（`dsh-fish-memory`）：DSH 本地优先的陪伴记忆实现。
 
 ## 当前状态（2026-12-31）
 

@@ -32,7 +32,7 @@
           { 'data-m2-04-settings': 'mounted', style: { padding: '0' } },
           h('iframe', {
             'data-m2-04-settings-frame': 'true',
-            title: '鱼记忆 M2-04 设置与审计',
+            title: 'Associative Memory · 设置与审计',
             src,
             style: {
               display: 'block',
@@ -54,7 +54,7 @@
             name: 'settings.section',
             id: 'fish-memory-m2-04',
             order: 25,
-            label: '鱼记忆设置与审计',
+            label: 'Associative Memory 设置与审计',
           }, FishMemorySettingsSection));
         },
       };

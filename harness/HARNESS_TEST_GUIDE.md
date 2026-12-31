@@ -1,6 +1,6 @@
 # fish-memory harness 测试与真实数据采集包（2026-12-29）
 
-这个包把 fish-memory（大肥鱼好奇记忆系统）的本地实现、设计/任务文档、采样脚本和一个 DSH 插件壳打包在一起，供你在 DSH harness 里安装测试并收集真实 `fm_*` 数据。
+这个包把 Associative Memory（联想记忆，内部标识 `fish-memory`）的本地实现、设计/任务文档、采样脚本和一个 DSH 插件壳打包在一起，供你在 DSH harness 里安装测试并收集真实 `fm_*` 数据。
 
 > 重要边界：这是 `owner:desk` 本地实现（M0-09 在团队内仍是 STOP，仅限本地/隔离层继续；任务是主人本次自行在 harness 测试收集数据）。插件只通过 fish 公开的 `fishMemory` 服务注册 provider，**不会自动改 fish 的 `memory.backend`**；是否启用/切换仍只由 fish 设置页的主流程决定。不要把它指向真实 fish 数据/凭据；数据写它自己的 SQLite 文件。
 

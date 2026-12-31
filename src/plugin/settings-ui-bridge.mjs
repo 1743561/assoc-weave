@@ -341,7 +341,7 @@ export function createSettingsUiHandler({ listConsumers, logger = null } = {}) {
           token: '',
           apiBase: SETTINGS_UI_PREFIX,
           localDisconnectConfirm: false,
-          title: '大肥鱼记忆 · DSH 设置与审计',
+          title: 'Associative Memory · DSH 设置与审计',
         });
         res.writeHead(200, {
           'content-type': 'text/html; charset=utf-8',

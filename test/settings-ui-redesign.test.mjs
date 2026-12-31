@@ -93,7 +93,7 @@ function jsonResponse(status, body) {
 
 test('settings UI redesign: four hash-routed groups, semantic controls, responsive/a11y hooks', () => {
   const html = renderSettingsPage({ token: 'fixture-token' });
-  assert.equal(SETTINGS_PAGE_TITLE, '大肥鱼记忆 · 主人设置与审计');
+  assert.equal(SETTINGS_PAGE_TITLE, 'Associative Memory · 主人设置与审计');
   for (const group of ['overview', 'memory', 'privacy', 'audit']) {
     assert.ok(html.includes('data-nav="' + group + '"'), 'nav ' + group);
     assert.ok(html.includes('id="panel-' + group + '"'), 'panel ' + group);

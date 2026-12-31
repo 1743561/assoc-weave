@@ -101,7 +101,7 @@ contractTest('M2-04 DSH settings UI: required-auth route serves real handle data
   // the fake-fish owner-confirm button is not enabled in the DSH context.
   const frame = await call(base, SETTINGS_UI_PREFIX + '/frame');
   assert.equal(frame.status, 200);
-  assert.match(frame.text, /鱼记忆/);
+  assert.match(frame.text, /Associative Memory/);
   for (const marker of [
     'data-ui="pause"', 'data-ui="why"', 'data-ui="dnm-add"', 'data-ui="global-pause"',
     'data-ui="anchor-renew"', 'data-ui="audit-filter"', 'data-ui="export"', 'data-ui="disconnect-request"',
@@ -247,13 +247,13 @@ contractTest('M2-04 DSH settings UI: packaged client module registers a settings
   assert.equal(injectionKey, 'settings.section');
   assert.equal(registration.name, 'settings.section');
   assert.equal(registration.id, 'fish-memory-m2-04');
-  assert.equal(registration.label, '鱼记忆设置与审计');
+  assert.equal(registration.label, 'Associative Memory 设置与审计');
 
   const tree = registration.component({ close() {} });
   assert.equal(tree.props['data-m2-04-settings'], 'mounted');
   assert.equal(tree.children[0].type, 'iframe');
   assert.equal(tree.children[0].props.src, '/subdir/fish-memory-ui/frame');
-  assert.equal(tree.children[0].props.title, '鱼记忆 M2-04 设置与审计');
+  assert.equal(tree.children[0].props.title, 'Associative Memory · 设置与审计');
 });
 
 contractTest('M2-04 DSH settings UI: no-consumer state fails closed', async (t) => {

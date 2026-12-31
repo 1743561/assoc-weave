@@ -18,7 +18,7 @@
  * assets or dependencies; CSP stays default-src 'none'.
  */
 
-export const SETTINGS_PAGE_TITLE = '大肥鱼记忆 · 主人设置与审计';
+export const SETTINGS_PAGE_TITLE = 'Associative Memory · 主人设置与审计';
 
 function escapeHtml(value) {
   return String(value ?? '')
@@ -250,7 +250,7 @@ export function renderSettingsPage(options = {}) {
   <div class="topbar-inner">
     <div class="title-row">
       <div>
-        <p class="eyebrow">Fish Memory · Owner Console</p>
+        <p class="eyebrow">Associative Memory · Owner Console</p>
         <h1>${title}</h1>
         <p class="sub">本地主人控制台 · 仅本机回环地址 · owner:desk 权限 · 不需要安装 DSH 即可打开</p>
       </div>
