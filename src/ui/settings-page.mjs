@@ -266,7 +266,8 @@ export function renderSettingsPage(options = {}) {
       <div class="stat"><dt>审计记录</dt><dd><span id="summary-audits" class="stat-number">—</span><span class="stat-note">累计</span></dd></div>
     </dl>
     <nav class="tabs" aria-label="控制台分区">
-      <a class="tab is-active" id="nav-overview" href="#overview" data-nav="overview" aria-current="page">概览</a>
+      <a class="tab is-active" id="nav-sensitive" href="#sensitive" data-nav="sensitive" aria-current="page">敏感卡 <span id="nav-count-sensitive" class="nav-count" hidden></span></a>
+      <a class="tab" id="nav-overview" href="#overview" data-nav="overview">概览</a>
       <a class="tab" id="nav-memory" href="#memory" data-nav="memory">记忆 <span id="nav-count-memory" class="nav-count" hidden></span></a>
       <a class="tab" id="nav-privacy" href="#privacy" data-nav="privacy">隐私与导出</a>
       <a class="tab" id="nav-audit" href="#audit" data-nav="audit">审计 / 断开</a>
@@ -280,7 +281,18 @@ export function renderSettingsPage(options = {}) {
 </div>
 <div id="loading-state" class="loading-state" role="status" aria-live="polite"><span class="spinner" aria-hidden="true"></span>正在读取本地控制台…</div>
 <main id="main" class="page" tabindex="-1" aria-label="主人设置与审计">
-  <div class="panel" id="panel-overview" data-panel="overview">
+  <div class="panel" id="panel-sensitive" data-panel="sensitive">
+    <section class="card" aria-labelledby="h-sensitive-cards">
+      <div class="section-head">
+        <div><p class="eyebrow">等待你决定</p><h2 id="h-sensitive-cards">敏感卡待确认</h2></div>
+        <span id="sensitive-count-chip" class="chip chip-neutral">加载中</span>
+      </div>
+      <p class="hint">敏感内容写入前先出卡。接受＝写入；别提＝写入并加入 DoNotMention 硬过滤；别记＝不写入；删除＝不写入并丢弃草稿。过期草稿会被清掉。</p>
+      <div id="sensitive-cards"></div>
+    </section>
+  </div>
+
+  <div class="panel" id="panel-overview" data-panel="overview" hidden>
     <section class="card" aria-labelledby="h-connection">
       <div class="section-head">
         <div><p class="eyebrow">状态</p><h2 id="h-connection">连接状态</h2></div>
@@ -325,14 +337,6 @@ export function renderSettingsPage(options = {}) {
       </div>
       <p id="memory-page" class="hint" role="status"></p>
       <div id="memory"></div>
-    </section>
-    <section class="card" aria-labelledby="h-sensitive-cards">
-      <div class="section-head">
-        <div><p class="eyebrow">等待你决定</p><h2 id="h-sensitive-cards">敏感卡待确认</h2></div>
-        <span id="sensitive-count-chip" class="chip chip-neutral">加载中</span>
-      </div>
-      <p class="hint">敏感内容写入前先出卡。接受＝写入；别提＝写入并加入 DoNotMention 硬过滤；别记＝不写入；删除＝不写入并丢弃草稿。过期草稿会被清掉。</p>
-      <div id="sensitive-cards"></div>
     </section>
     <section class="card" aria-labelledby="h-safety">
       <div class="section-head">
@@ -451,7 +455,7 @@ export function renderSettingsPage(options = {}) {
   var API_BASE = ${apiBaseLiteral};
   var LOCAL_CONFIRM = ${localDisconnectConfirm ? 'true' : 'false'};
   var noticeEl = document.getElementById('notice');
-  var TABS = ['overview', 'memory', 'privacy', 'audit'];
+  var TABS = ['sensitive', 'overview', 'memory', 'privacy', 'audit'];
   var state = {
     view: null, pendingRequestId: null, query: '', offset: 0, limit: 50,
     audit: { action: '', query: '', since: '', until: '', offset: 0, limit: 20 },
@@ -616,7 +620,7 @@ export function renderSettingsPage(options = {}) {
   var ERROR_LABELS = { sensitiveCardsUnavailable: '敏感卡队列暂不可用' };
 
   function showTab(name) {
-    if (TABS.indexOf(name) < 0) name = 'overview';
+    if (TABS.indexOf(name) < 0) name = 'sensitive';
     state.tab = name;
     for (var i = 0; i < TABS.length; i += 1) {
       var id = TABS[i];
@@ -645,10 +649,17 @@ export function renderSettingsPage(options = {}) {
     setText('summary-dnm', String(numberOrZero(c.doNotMentionActive)));
     setText('summary-dnm-note', '共 ' + numberOrZero(c.doNotMentionTotal) + ' 条规则');
     setText('summary-audits', String(numberOrZero(c.audits)));
+    var sensitiveBadge = byId('nav-count-sensitive');
+    if (sensitiveBadge) {
+      var pendingSensitive = numberOrZero(c.pendingSensitiveCards);
+      sensitiveBadge.textContent = pendingSensitive > 0 ? String(pendingSensitive) : '';
+      sensitiveBadge.hidden = !(pendingSensitive > 0);
+    }
     var badge = byId('nav-count-memory');
     if (badge) {
-      badge.textContent = pending > 0 ? String(pending) : '';
-      badge.hidden = !(pending > 0);
+      var pendingMemory = numberOrZero(c.pendingSafetyNotices) + numberOrZero(c.anchorReviewDue);
+      badge.textContent = pendingMemory > 0 ? String(pendingMemory) : '';
+      badge.hidden = !(pendingMemory > 0);
     }
   }
 
@@ -1485,7 +1496,7 @@ export function renderSettingsPage(options = {}) {
   });
 
   state.pendingRequestId = readPendingRequestId();
-  showTab(currentHashTab() || 'overview');
+  showTab(currentHashTab() || 'sensitive');
   loadingUi();
   loadView();
 })();

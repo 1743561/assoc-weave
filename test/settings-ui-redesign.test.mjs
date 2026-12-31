@@ -91,10 +91,10 @@ function jsonResponse(status, body) {
   return Promise.resolve({ ok: status >= 200 && status < 300, status, json: async () => body });
 }
 
-test('settings UI redesign: four hash-routed groups, semantic controls, responsive/a11y hooks', () => {
+test('settings UI redesign: five hash-routed groups, semantic controls, responsive/a11y hooks', () => {
   const html = renderSettingsPage({ token: 'fixture-token' });
   assert.equal(SETTINGS_PAGE_TITLE, 'AssocWeave · 主人设置与审计');
-  for (const group of ['overview', 'memory', 'privacy', 'audit']) {
+  for (const group of ['sensitive', 'overview', 'memory', 'privacy', 'audit']) {
     assert.ok(html.includes('data-nav="' + group + '"'), 'nav ' + group);
     assert.ok(html.includes('id="panel-' + group + '"'), 'panel ' + group);
   }
@@ -114,10 +114,38 @@ test('settings UI redesign: four hash-routed groups, semantic controls, responsi
   assert.equal(/\bbody\.locked\s+main\s*\{[^}]*display\s*:\s*none/.test(html), false, 'a load failure must not hide main');
 });
 
+test('settings UI redesign: sensitive card queue is the first nav tab, first panel, and default render', () => {
+  const html = renderSettingsPage({ token: 'fixture-token' });
+  const navOrder = ['sensitive', 'overview', 'memory', 'privacy', 'audit'];
+  let previousNav = -1;
+  let previousPanel = -1;
+  for (const group of navOrder) {
+    const nav = html.indexOf('data-nav="' + group + '"');
+    const panel = html.indexOf('id="panel-' + group + '"');
+    assert.ok(nav > previousNav, 'nav order: ' + group);
+    assert.ok(panel > previousPanel, 'document panel order: ' + group);
+    previousNav = nav;
+    previousPanel = panel;
+  }
+  const sensitiveMarkup = html.indexOf('id="sensitive-cards"');
+  assert.ok(sensitiveMarkup > html.indexOf('id="panel-sensitive"'));
+  assert.ok(sensitiveMarkup < html.indexOf('id="panel-overview"'), 'sensitive card content precedes every other panel');
+  assert.ok(html.indexOf('id="panel-sensitive"') < html.indexOf('id="panel-memory"'));
+
+  const { elements } = bootPage(html, () => new Promise(() => {}));
+  assert.equal(elements.get('panel-sensitive').hidden, false, 'sensitive queue renders on first open');
+  for (const group of ['overview', 'memory', 'privacy', 'audit']) {
+    assert.equal(elements.get('panel-' + group).hidden, true, group + ' starts hidden');
+  }
+  assert.equal(elements.get('nav-sensitive').getAttribute('aria-current'), 'page');
+  assert.equal(elements.get('nav-overview').getAttribute('aria-current'), null);
+});
+
 test('settings UI redesign: #privacy deep link selects only the privacy panel', () => {
   const html = renderSettingsPage({ token: 'fixture-token' });
   const { elements } = bootPage(html, () => new Promise(() => {}), { hash: '#privacy' });
   assert.equal(elements.get('panel-privacy').hidden, false);
+  assert.equal(elements.get('panel-sensitive').hidden, true);
   assert.equal(elements.get('panel-overview').hidden, true);
   assert.equal(elements.get('panel-memory').hidden, true);
   assert.equal(elements.get('panel-audit').hidden, true);
@@ -154,7 +182,7 @@ test('settings UI redesign: failed /api/view shows retryable banner and can reco
     const { elements, click } = bootPage(html, pageFetch, { modal: true });
     await waitFor(() => elements.get('load-error')?.hidden === false, 'initial load error banner');
     assert.match(elements.get('load-error-text').textContent, /UNAVAILABLE|暂时不可用/);
-    assert.equal(elements.get('panel-overview').hidden, false, 'overview remains navigable');
+    assert.equal(elements.get('panel-sensitive').hidden, false, 'the first panel remains navigable');
     fail = false;
     click('retry-view');
     await waitFor(() => (elements.get('memory')?.innerHTML || '').includes('猫头鹰'), 'retry loads the seeded view');
