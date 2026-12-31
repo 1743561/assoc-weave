@@ -2,6 +2,7 @@
   "name": "fish-memory-m0-sandbox",
   "version": "0.1.0",
   "private": true,
+  "license": "Apache-2.0",
   "description": "Isolated M0 pure-rule sandbox for the fish memory design v1.1. No dependencies, no I/O.",
   "type": "module",
   "engines": {
