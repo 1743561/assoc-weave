@@ -255,6 +255,9 @@ test('isolation: rule tests use fixed times and never write; only schema/reposit
     // FM-04 follow-up: temp fish config root for the real fish shared.js
     // audience-verdict adapter.
     path.join(TESTS, 'fm-04-fish-host-policy.test.mjs'),
+    // Independently verify Fish DB namespace persistence and privacy failure
+    // with temp SQLite files and a synthetic Fish root under os.tmpdir().
+    path.join(TESTS, 'audit-fish-namespace.test.mjs'),
     // X-08 owner-review CLI test builds real packet/label files under os.tmpdir().
     path.join(TESTS, 'x08-review.test.mjs'),
   ];
