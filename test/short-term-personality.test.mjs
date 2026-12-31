@@ -4,7 +4,6 @@ import {Repository} from '../src/storage/repository.mjs';
 import {createAssocWeaveProvider} from '../src/provider/assoc-weave-provider.mjs';
 import {CAPABILITIES_SNAPSHOT} from '../src/contract/contract-shape.mjs';
 import {installHostBridge} from '../src/plugin/host-bridge.mjs';
-import {compileFishPersonalities} from '../src/services/short-term-memory.mjs';
 
 const S={sessionId:'desk',context:{channelId:'owner:desk'}}, S2={sessionId:'desk2',context:{channelId:'owner:desk'}};
 const T0='2030-01-01T00:00:00.000Z', DAY=86400000;
@@ -50,7 +49,7 @@ test('phase3: sensitive/credential/old/untrusted project content excluded; Fish-
  assert.equal(event('fishwork','Fish 自己的计划清单',{context:{...S.context,mode:'work',cwd:'/fish/self'},source:'told'}).buffered,true);
  assert.deepEqual(list(h).items.map(x=>x.text),['Fish 自己的计划清单']);
 });
-test('phase3: same inputs separate by exact Fish identity, profile order differs but recent view unchanged',t=>{
+test('phase3: legacy profiles cannot pre-rank candidates or cross Fish boundaries',t=>{
  const profiles=[
   {id:ID,ownerId:owner,label:'探索型',traits:{exploration:1,structure:0,connection:0,creation:0}},
   {id:ID,ownerId:'other',label:'条理型',traits:{exploration:0,structure:1,connection:0,creation:0}},
@@ -62,9 +61,16 @@ test('phase3: same inputs separate by exact Fish identity, profile order differs
   ingest(fish,'b','核对计划清单');
  }
  const aView=list(h),bView=list(b);
- assert.equal(aView.profile.label,'探索型');assert.equal(bView.profile.label,'条理型');
- assert.equal(aView.items[0].text,'观察珊瑚化石');assert.equal(bView.items[0].text,'核对计划清单');
- assert.deepEqual(list(h,{order:'recent'}).items.map(x=>x.text),list(b,{order:'recent'}).items.map(x=>x.text));
+ for(const [fish,view] of [[h,aView],[b,bView]]){
+  assert.equal('profile' in view,false);
+  assert.deepEqual(view.items.map(x=>x.text),['核对计划清单','观察珊瑚化石']);
+  for(const order of ['attention','recent'])assert.deepEqual(list(fish,{order}),view);
+  for(const item of view.items){
+   assert.equal('attentionHint' in item,false);
+   assert.equal('topics' in item,false);
+   assert.deepEqual(ok(fish.internal.shortTerm.get({...S,id:item.id})).item,item);
+  }
+ }
  assert.equal(b.internal.shortTerm.get({...S,id:aView.items[0].id}).ok,false);
  assert.equal(h.internal.shortTerm.get({...S2,id:aView.items[0].id}).ok,false);
  assert.equal(p.__debug().namespaceCount,2);
@@ -120,17 +126,64 @@ test('phase3: host tool is opt-in, gated by audience, and exposes explicit selec
  const recent=registry.get('assocweave_recent'),choice=registry.get('assocweave_choose');
  assert.equal((await recent.execute({action:'list'},{sessionId:'outside'})).ok,false);
  allow=false;assert.equal((await recent.execute({action:'list'},{sessionId:S.sessionId})).ok,false);allow=true;
- const candidate=ok(await recent.execute({action:'list'},{sessionId:S.sessionId})).items[0];
+ const review=ok(await recent.execute({action:'list',query:'星空'},{sessionId:S.sessionId}));
+ assert.equal('profile' in review,false);
+ assert.equal('profile' in recent.output.schema.properties,false);
+ const candidate=review.items[0];
+ assert.equal('topics' in candidate,false);
+ assert.equal('attentionHint' in candidate,false);
  const q=question(h,'host');
  const chosen=ok(await choice.execute({action:'appraise_and_commit',shortTermId:candidate.id,questionId:q,curious:true,herWords:'我自己要记下星空观察',decision:'commit',candidate:{kind:'episodic',gist:'观察星空'}},{sessionId:S.sessionId,callId:'choice'}));
  assert.ok(chosen.recordId);assert.equal(chosen.shortTermConsumed,true);
  assert.equal(ok(await recent.execute({action:'list'},{sessionId:S.sessionId})).items.length,0);
 });
-test('phase3: config validation, no shared/dynamic personality injection, defaults unchanged',t=>{
+test('phase3: short-term review stays opt-in',t=>{
  const {h,p}=setup(t,{shortTermMemory:false});
  assert.equal(h.internal.shortTerm,null);assert.equal(p.manifest.tools.includes('assocweave_recent'),false);
- assert.throws(()=>compileFishPersonalities([{id:ID,ownerId:owner,traits:{exploration:1.2}}]),/Invalid/);
- assert.throws(()=>compileFishPersonalities([{id:ID,ownerId:owner},{id:ID,ownerId:owner}]),/Duplicate/);
+});
+test('phase3: blank Fish can leave everything unselected without a default persona',t=>{
+ const {h,clock,repo}=setup(t);
+ ingest(h,'blank','今天一起看了星空');
+ const view=list(h);
+ assert.equal('profile' in view,false);
+ assert.equal('note' in view,false);
+ assert.equal('attentionHint' in view.items[0],false);
+ assert.equal('topics' in view.items[0],false);
+ clock.now=new Date(Date.parse(T0)+DAY).toISOString();
+ assert.equal(list(h).total,0);
+ assert.equal(repo.findRecords({}).length,0);
+});
+test('phase3: Fish can change focus without reconfiguration, including outside old categories',t=>{
+ const {h,repo}=setup(t);
+ for(const [id,text] of [['1','星空观察'],['2','屋檐下的雨声'],['3','迟到的末班车']])ingest(h,id,text);
+ const before=list(h);
+ for(const query of ['星空','雨声','末班车']){
+  const view=list(h,{query});
+  assert.equal(view.total,1);
+  assert.ok(view.items[0].text.includes(query));
+  assert.deepEqual(list(h),before);
+ }
+ assert.equal(repo.findRecords({}).length,0);
+});
+test('phase3: two Fish may choose different episodes from the same synthetic conversation',async t=>{
+ const {p,h}=setup(t);
+ const b=p.registerConsumer(descriptor('dsh-fish:other',owner));
+ ok(b.bindSession(S.sessionId,S.context));
+ for(const fish of [h,b]){
+  ingest(fish,'a','一起去散步');
+  ingest(fish,'b','路边有一盏橙色的灯');
+ }
+ for(const [fish,query] of [[h,'散步'],[b,'橙色']]){
+  const item=list(fish,{query}).items[0];
+  const result=ok(fish.internal.shortTerm.choose({...S,id:item.id,request:{
+   opKey:'pick',questionId:question(fish,'same'),herWords:'我想记住'+item.text,
+   curious:true,decision:'commit',candidate:{kind:'episodic',gist:item.text},
+  }}));
+  const record=(await fish.read({...S,id:result.recordId})).record;
+  assert.equal(record.gist,item.text);
+  assert.equal(list(fish).total,1);
+  assert.equal(list(fish,{query}).total,0);
+ }
 });
 test('phase3: no raw content from a failed receipt, a restart, or a transfer snapshot',t=>{
  const {h,repo,clock,p}=setup(t);
