@@ -50,7 +50,8 @@ test('isolation: local ESM with explicit offline metamemory assets; core has no 
     'asw_metamemory_embed.py','asw_metamemory_evidence.py',
     'asw_metamemory_features.py','asw_metamemory_joint.py',
     'asw_metamemory_routes.py','asw_metamemory_worker.py',
-    'metamemory-coarse.json','metamemory-fact.json','metamemory-requirements.txt'
+    'metamemory-coarse.json','metamemory-fact.json','metamemory-requirements.txt',
+    'asw_metamemory_association_v2.py','asw_assoc_core.py','asw_assoc_pair.py','asw_assoc_intent.py'
   ].map(name=>path.join(SRC,'services',name)));
   assert.ok(sourceFiles.every(file=>file.endsWith('.mjs')||offlineAssets.has(file)));
   for (const file of offlineAssets) assert.ok(sourceFiles.includes(file));
@@ -240,6 +241,8 @@ test('isolation: rule tests use fixed times and never write; only schema/reposit
   // crash/reopen, dropped-FTS rebuild and index_lag/index_retry checks. Every
   // other rule test must stay write-free.
   const tempSqliteTests = [
+    // R03-G subprocess integration: copies synthetic worker to private temp directory only.
+    path.join(TESTS, 'metamemory-association-v2.test.mjs'),
     path.join(TESTS, 'schema.test.mjs'),
     path.join(TESTS, 'repository.test.mjs'),
     path.join(TESTS, 'sensitive-card-integration.test.mjs'),
