@@ -5,13 +5,14 @@
 import {createSlowThink} from './metamemory-controller.mjs';
 import {dynamicWindow,freezeTurns} from './metamemory-adjacent.mjs';
 import {readIntentBundle} from './metamemory-intent-bundle.mjs';
+import {validAssociationPolicy,experimentalAssociation} from './metamemory-association-policy.mjs';
 const NONE=Object.freeze({kind:'none',tier:'none',items:Object.freeze([]),mayPersist:false});
 function same(a,b){return a.length===b.length&&a.every((r,i)=>r.id===b[i].id&&r.text===b[i].text&&r.state===b[i].state&&r.uncertainty===b[i].uncertainty);}
-export function bindMetamemory({handle,sessionId,approvedIds,rank,runSegment,isCurrent,intent,openness='relaxed',turnIds,clock,limits={}}){
+export function bindMetamemory({handle,sessionId,approvedIds,rank,runSegment,isCurrent,intent,openness='relaxed',associationPolicy='legacy',turnIds,clock,limits={}}){
  const buffer=handle?.internal?.shortTerm;
  if(typeof buffer?.get!=='function'||typeof handle.read!=='function'||typeof sessionId!=='string'||!sessionId.trim()||
    !Array.isArray(approvedIds)||approvedIds.length>32||new Set(approvedIds).size!==approvedIds.length||approvedIds.some(id=>typeof id!=='string'||!id.trim()||id.length>128)||
-   ![rank,runSegment,isCurrent].every(f=>typeof f==='function')||!['fact','association'].includes(intent)||!['strict','relaxed'].includes(openness))
+   ![rank,runSegment,isCurrent].every(f=>typeof f==='function')||!['fact','association'].includes(intent)||!['strict','relaxed'].includes(openness)||!validAssociationPolicy(associationPolicy))
    throw TypeError('trusted bound Fish, intent and approved IDs required');
  const ids=Object.freeze([...approvedIds]);const scope={sessionId,context:{channelId:'owner:desk'}};
  if(turnIds!==undefined&&typeof buffer.list!=='function')throw TypeError('ordered short term buffer required');
@@ -52,8 +53,9 @@ export function bindMetamemory({handle,sessionId,approvedIds,rank,runSegment,isC
       const invoke=async(cue,candidates,_encode,context)=>{
         if(!live())throw Error('revoked');
         const offered=context?.comparisonRows??candidates;
-        const r=await rank({cue,rows:offered,intent,openness,signal:args.signal});
-        if(context?.groundedId!==undefined&&(!r||r.ids?.length!==1||r.ids[0]!==context.groundedId))return null;
+        const raw=await rank({cue,rows:offered,intent,openness,signal:args.signal});
+        const r=Array.isArray(raw?.ids)?Object.freeze({tier:raw.tier,ids:Object.freeze([...raw.ids])}):null;
+        if(context?.groundedId!==undefined&&(!r||r.ids.length!==1||r.ids[0]!==context.groundedId))return null;
         return r;
       };
       const r=prior.length?await(window?window.rank(args.text,prior,invoke,()=>null):invoke(args.text,prior)):null;
@@ -61,14 +63,17 @@ export function bindMetamemory({handle,sessionId,approvedIds,rank,runSegment,isC
       // All approved rows must still match, including other potentially
       // conflicting candidates and rows initially unavailable.
       if(!same(prior,await snapshot(live))){invalid=true;return {action:'stop'};}
-      if(r&&Array.isArray(r.ids)&&r.ids.length>=1&&r.ids.length<=2&&new Set(r.ids).size===r.ids.length&&r.ids.every(id=>prior.some(row=>row.id===id))){
-        const allowed=intent==='fact'?r.tier==='clear':r.ids.length===1&&(r.tier==='strong'||(r.tier==='tentative'&&openness==='relaxed'));
+      // invoke has already copied/frozen the ranker's response before the
+      // grounded-source check and all asynchronous evidence rereads.
+      const selected=r?.ids,tier=r?.tier;
+      if(selected&&selected.length>=1&&selected.length<=2&&new Set(selected).size===selected.length&&selected.every(id=>typeof id==='string'&&prior.some(row=>row.id===id))){
+        const allowed=intent==='fact'?tier==='clear':experimentalAssociation(associationPolicy,intent,openness)?tier==='tentative':selected.length===1&&(tier==='strong'||(tier==='tentative'&&openness==='relaxed'));
         if(allowed){
           const kind=intent==='fact'?'evidence-candidate':'association-only';
-          const bundle=await readIntentBundle({handle,scope,seedId,expectedCue:args.text,approved:prior,intent,selection:{kind,ids:r.ids},isCurrent:live,signal:args.signal});
+          const bundle=await readIntentBundle({handle,scope,seedId,expectedCue:args.text,approved:prior,intent,associationPolicy,openness,tier,selection:{kind,ids:selected},isCurrent:live,signal:args.signal});
           if(!live()||!same(prior,await snapshot(live))){invalid=true;return {action:'stop'};}
-          if(bundle.items.length===r.ids.length){
-            memory=Object.freeze({kind,tier:r.tier,items:Object.freeze(bundle.items.map(x=>Object.freeze({...x}))),mayPersist:false});
+          if(bundle.items.length===selected.length){
+            memory=Object.freeze({kind,tier,items:Object.freeze(bundle.items.map(x=>Object.freeze({...x}))),mayPersist:false});
             used=true;
           }
         }

@@ -27,11 +27,22 @@ def association(cos,x,order,openness):
     if openness=='relaxed' and qualifies((.84,0.,.04)):return result('tentative',[i])
     return result()
 def main():
-    req=json.loads(sys.stdin.buffer.read(131073))
+    raw=sys.stdin.buffer.read(131073)
+    if len(raw)>131072:raise ValueError('request size')
+    req=json.loads(raw)
     if not isinstance(req,dict) or set(req)!={'cue','docs','intent','openness'}:raise ValueError('schema')
     cue,docs,intent,openness=(req[k] for k in ('cue','docs','intent','openness'))
     if intent not in ('fact','association') or openness not in ('strict','relaxed') or not isinstance(cue,str) or not cue.strip() or len(cue)>512 or not isinstance(docs,list) or not 1<=len(docs)<=32 or any(not isinstance(d,str) or not d.strip() or len(d)>512 for d in docs):raise ValueError('bounds')
+    if len(sys.argv) not in (2,3):raise ValueError('arguments')
+    policy=sys.argv[2] if len(sys.argv)==3 else 'legacy'
+    if policy!='legacy' and (policy!='r03g' or intent!='association' or openness!='relaxed'):raise ValueError('association policy')
     path=Path(sys.argv[1]);enc=Encoder(path)
+    if policy!='legacy':
+        # Fixed local import; no caller-selected module, executable or file.
+        from asw_metamemory_association_v2 import rank_association
+        xs=rank_association(cue,docs,enc,Joint(path),policy)
+        if type(xs) is not list or len(xs)>2 or any(type(i) is not int or not 0<=i<len(docs) for i in xs) or len(set(xs))!=len(xs):raise ValueError('association output')
+        print(json.dumps(result('tentative',xs) if xs else result(),allow_nan=False));return
     d,_=enc.encode(docs,False);q,_=enc.encode([cue],True);cos=d@q[0]
     order=shortlist(cue,docs,cos,32).tolist()
     text=[docs[i] for i in order];x=features(cue,text,cos[order])
