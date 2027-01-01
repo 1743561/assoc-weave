@@ -29,6 +29,14 @@ npm test
 
 `npm test` 即 `node --test --test-concurrency=1 --test-isolation=none`，已包含 `--test-isolation=none`。其他测试入口见 `package.json` 的 `scripts`。
 
+## 本地联想模型包（pinned E5）
+
+可选 `metamemory` 本地 ranker 使用固定的 `Xenova/multilingual-e5-small`（REV `761b726dd34fb83930e26aab4e9ac3899aa1fa78`）量化 ONNX（384 维、512 token）。模型二进制不进入 Git 历史，以 release asset 发布：
+
+- [assoc-weave-pinned-e5-v1.zip](https://github.com/1743561/assoc-weave/releases/download/v0.2.2-test.1/assoc-weave-pinned-e5-v1.zip)（82,329,047 字节，SHA256 `ded74ffcc4f74554d7c5143a648e3c9c50dcd9ee623fa1ba7e1d30a9ff0efb0b`）
+- 含 `pinned-e5/model_quantized.onnx`（SHA256 `f80102d3…3c6f98c193`）、`tokenizer.json`（SHA256 `0b44a9d7…14ebdf4c39`）、`SHA256SUMS`、依赖清单与 README（来源、MIT 许可／署名、Python 3.10–3.13 依赖、校验与配置示例）。两个模型文件由 `asw_metamemory_embed.py` 在加载前固定校验。
+- 仅 CPU 本地运行，不联网取模型；不使用 `metamemory` 时无需下载。接入配置见 [路线图](docs/ASW-ROADMAP.md)，需要绝对 `modelDir` 独立 venv 的 Python（固定依赖不支持 Python 3.14）。
+
 ## 目录
 
 | 路径 | 说明 |
