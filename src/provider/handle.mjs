@@ -286,6 +286,7 @@ export function createHandle(deps) {
     eventLedgerService = null,
     shortTerm = null,
     metamemoryRank = null,
+    metamemoryAssociationPolicy = 'legacy',
     clearShortTermNamespace = null,
     sensitiveCardService = null,
     telemetry = null,
@@ -3445,7 +3446,7 @@ export function createHandle(deps) {
     try {
       controller = bindMetamemory({handle,sessionId:scope.sessionId,
         approvedIds:args.approvedIds,turnIds:args.turnIds,intent:args.intent,
-        openness:args.openness,rank:metamemoryRank,runSegment:args.runSegment,
+        openness:args.openness,associationPolicy:metamemoryAssociationPolicy,rank:metamemoryRank,runSegment:args.runSegment,
         isCurrent:current});
       activeMetamemory = controller; activeMetamemorySession = scope.sessionId;
       return await controller.run(args.seedId);

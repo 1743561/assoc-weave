@@ -207,9 +207,10 @@ function createSingleNamespaceProvider(options = {}) {
   const opts = options ?? {};
   const shortTermEnabled = opts.subjectiveEncoding === true && opts.shortTermMemory === true;
   // Explicit host-only opt-in; no model scan/download or automatic recall.
+  const associationPolicy = opts.metamemory?.associationPolicy === undefined ? 'legacy' : opts.metamemory.associationPolicy;
   const metamemoryRank = shortTermEnabled && opts.metamemory?.enabled === true
     ? makeMetamemoryRank({modelDir: opts.metamemory.modelDir, python: opts.metamemory.python,
-        timeoutMs: opts.metamemory.timeoutMs}) : null;
+        timeoutMs: opts.metamemory.timeoutMs, associationPolicy}) : null;
   const shortTermBuffers = new Set();
   const clearShortTermNamespace = () => {for(const buffer of shortTermBuffers)buffer.clear();};
   const sharedPolicy = resolveProviderSharedPolicy(opts);
@@ -769,6 +770,7 @@ function createSingleNamespaceProvider(options = {}) {
       descriptor,
       shortTerm,
       metamemoryRank,
+      metamemoryAssociationPolicy: associationPolicy,
       clearShortTermNamespace,
       manifest,
       gate,
