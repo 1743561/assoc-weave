@@ -28,3 +28,12 @@
 - Node 24；`node --test test/metamemory-host.test.mjs test/short-term-personality.test.mjs`；全量 `npm run test:isolated`；已安装固定模型时 `node scripts/metamemory-live.mjs /absolute/path/to/model`。
 - 回退：关闭 metamemory.enabled，无 schema migration；完整回退用版本控制恢复本次接入前的基线（保留记忆数据库，不用实验快照覆盖真实数据）。
 - 后续每次提交更新本路线图、可复现测试、版本和限制，不承诺无人值守实时同步。公开工程副本仅含源码/合成测试/脱敏报告；不包含记忆数据库、聊天原文、环境凭证、模型文件或本地工作区。
+
+## R03-G 可选关联复核（v0.2.2-test.1 测试候选）
+
+- 保留已有主观编码、短期缓冲、Fish 本身性格及工作区隔离；可选的 R03-G 仅在可信宿主明确启用宽松联想时运行。
+- R04 小型校准模型独立验证未达到正向召回目标，不进入本次候选。继续停止针对已知题反复调阈值。
+- 运行配置、测试、回退与已知限制：[ASW-R03G-OPT-IN.md](ASW-R03G-OPT-IN.md)。
+- 后续重点是真实宿主批准候选的覆盖和实际 Fish 自主判断，另保留 X-08 真实用户信任与体验验证；不要扩大工作区授权以换取分数。
+
+- 最新 0.2.1 基线（Fish 1.4.7）重新集成后，独立回归 911/911、实际本地 E5 合成 smoke 7/7；均非召回正确率。主版本 v0.2.1 保持不变。
