@@ -216,7 +216,7 @@ export function buildSubjectiveChoiceTool(getConsumer, audienceAllowed) {
       additionalProperties: false,
     },
     output: {
-      schema: { type:'object', properties:{ ok:{type:'boolean'}, code:string, detail:string, questionId:string, recordId:{type:['string','null']}, cardId:string, pending:{type:'boolean'}, replayed:{type:'boolean'} }, required:['ok'] },
+      schema: { type:'object', properties:{ ok:{type:'boolean'}, code:string, detail:string, questionId:string, recordId:{oneOf:[{type:'string'},{type:'null'}]}, cardId:string, pending:{type:'boolean'}, replayed:{type:'boolean'} }, required:['ok'] },
       render(_args,value){return [{type:'text',text:JSON.stringify(value??{ok:false})}];},
     },
     async execute(args={}, exec={}) {
@@ -256,7 +256,7 @@ export function buildShortTermTool(getConsumer,audienceAllowed){
     name:'assocweave_recent',
     description:'想回顾时，用 list 按时间从新到旧查看，或用 query 找你在意的片段。按你自己的经历和当下兴趣决定，可以一条都不选，不必先确定自己是什么性格。get 查看，discard 放下某条，clear 清空。想保留时用 assocweave_choose 先 open_question 再 appraise_and_commit，带上 shortTermId 和你自己的判断。未选择的片段会过期。',
     parameters:{type:'object',properties:{action:{type:'string',enum:['list','get','discard','clear']},id:{type:'string'},query:{type:'string'},order:{type:'string',enum:['recent','attention'],description:'默认 recent。旧参数 attention 等同于 recent。'},limit:{type:'integer',minimum:1,maximum:32},offset:{type:'integer',minimum:0}},required:['action'],additionalProperties:false},
-    output:{schema:{type:'object',properties:{ok:{type:'boolean'},items:{type:'array',items:{type:'object'}},item:{type:'object'},code:{type:'string'},discarded:{type:['boolean','integer']},total:{type:'integer'},nextOffset:{type:['integer','null']}},required:['ok']},
+    output:{schema:{type:'object',properties:{ok:{type:'boolean'},items:{type:'array',items:{type:'object'}},item:{type:'object'},code:{type:'string'},discarded:{oneOf:[{type:'boolean'},{type:'integer'}]},total:{type:'integer'},nextOffset:{oneOf:[{type:'integer'},{type:'null'}]}},required:['ok']},
       render(_args,value){return [{type:'text',text:JSON.stringify(value??{ok:false})}];}},
     async execute(args={},exec={}){
       try{

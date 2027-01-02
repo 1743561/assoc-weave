@@ -1,4 +1,4 @@
-# R03-G optional association review (v0.2.2-test.1 prerelease)
+# R03-G optional association review (v0.2.2-test.2 prerelease)
 
 The R03-G association path is available only by trusted host configuration. It
 is an optional experiment for a Fish's own read-only thought episode, not a

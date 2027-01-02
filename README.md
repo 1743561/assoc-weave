@@ -4,7 +4,7 @@
 
 ## 当前状态（2027-01-01）
 
-**v0.2.2-test.1｜独立预发行候选**：基于 v0.2.1 / Fish 1.4.7。R03-G 可选只读联想默认关闭，启用、局限和回退见 [R03-G 验证说明](docs/ASW-R03G-OPT-IN.md)。本轮 Linux / Node 24.24.0 隔离回归 911/911，实际固定本地 E5 合成 smoke 7/7；均不代表真实 Fish 召回正确率。
+**v0.2.2-test.2｜独立预发行候选**：基于 v0.2.1 / Fish 1.4.7。R03-G 可选只读联想默认关闭，启用、局限和回退见 [R03-G 验证说明](docs/ASW-R03G-OPT-IN.md)。本轮 Linux / Node 24.24.0 隔离回归 911/911，实际固定本地 E5 合成 smoke 7/7；均不代表真实 Fish 召回正确率。test.2 修复 DSH 0.4 工具输出 schema 校验：`assocweave_choose` / `assocweave_recent` 的 `type` 数组改为 `oneOf`，并加入 DSH 子集等价校验与注册回归测试。
 
 - 任务：45 条 = **39 [x] / 6 [~] / 0 [ ]**（任务表 v1.1）。
 - 测试（0.2.1 发布前）：`npm test` → **883 / 883 pass**（Node v24.22.2，Fish 1.4.7，DSH 0.4.0-rc.2）。三态联想实际本地模型合成 smoke 7/7，**不等于真实召回准确率**。
@@ -23,7 +23,7 @@
 
 要求 Node.js >= 24（使用内置 `node:sqlite`），ESM，默认 JS 路径零第三方依赖；不需要 `npm install`。可选本地联想 worker 需固定 Python 依赖及模型，见路线图。
 
-DSH 插件测试版：版本 `0.2.2-test.1`（基于正式版 `0.2.1`）；`engines.dsh = "^0.4.0-rc.2"`（DSH `0.4.0-rc.2`）；fish 兼容基线 `1.4.7`；根包与 `harness/dsh-plugin-assoc-weave` 同步声明。设置页把“敏感卡待确认”放在导航首项、文档首个面板与默认首屏。
+DSH 插件测试版：版本 `0.2.2-test.2`（基于正式版 `0.2.1`）；`engines.dsh = "^0.4.0-rc.2"`（DSH `0.4.0-rc.2`）；fish 兼容基线 `1.4.7`；根包与 `harness/dsh-plugin-assoc-weave` 同步声明。设置页把“敏感卡待确认”放在导航首项、文档首个面板与默认首屏。
 
 ```powershell
 npm test
