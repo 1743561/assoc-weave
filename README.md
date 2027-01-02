@@ -31,11 +31,13 @@ npm test
 
 ## 本地联想模型包（pinned E5）
 
-可选 `metamemory` 本地 ranker 使用固定的 `Xenova/multilingual-e5-small`（REV `761b726dd34fb83930e26aab4e9ac3899aa1fa78`）量化 ONNX（384 维、512 token）。模型二进制不进入 Git 历史，以 release asset 发布：
+可选本地 `metamemory` ranker 使用固定的 `Xenova/multilingual-e5-small`（REV `761b726dd34fb83930e26aab4e9ac3899aa1fa78`）量化 ONNX（384 维、512 token）。模型二进制不进入 Git 历史，以 release asset 发布：
 
-- [assoc-weave-pinned-e5-v1.zip](https://github.com/1743561/assoc-weave/releases/download/v0.2.2-test.1/assoc-weave-pinned-e5-v1.zip)（82,329,047 字节，SHA256 `ded74ffcc4f74554d7c5143a648e3c9c50dcd9ee623fa1ba7e1d30a9ff0efb0b`）
-- 含 `pinned-e5/model_quantized.onnx`（SHA256 `f80102d3…3c6f98c193`）、`tokenizer.json`（SHA256 `0b44a9d7…14ebdf4c39`）、`SHA256SUMS`、依赖清单与 README（来源、MIT 许可／署名、Python 3.10–3.13 依赖、校验与配置示例）。两个模型文件由 `asw_metamemory_embed.py` 在加载前固定校验。
-- 仅 CPU 本地运行，不联网取模型；不使用 `metamemory` 时无需下载。接入配置见 [路线图](docs/ASW-ROADMAP.md)，需要绝对 `modelDir` 独立 venv 的 Python（固定依赖不支持 Python 3.14）。
+- 推荐：[assoc-weave-pinned-e5-v1.1.zip](https://github.com/1743561/assoc-weave/releases/download/v0.2.2-test.1/assoc-weave-pinned-e5-v1.1.zip)（85,130,142 字节，SHA256 `ef52c95ceedf838526fb013586693c65eba80c06de404416d1352f0b6aff3040`）。
+- 旧 [v1 模型包](https://github.com/1743561/assoc-weave/releases/download/v0.2.2-test.1/assoc-weave-pinned-e5-v1.zip) 保留供回退。v1.1 仅更正说明及补充许可；ONNX 权重、tokenizer 文件与依赖版本均与 v1 一致，无需重复下载已校验权重。
+- 含 `pinned-e5/model_quantized.onnx`（SHA256 `f80102d3…3c6f98c193`）、`tokenizer.json`（SHA256 `0b44a9d7…14ebdf4c39`）、`SHA256SUMS`、依赖清单、MIT 许可全文与来源署名。Asw 源码许可证仍为 Apache-2.0。两个模型文件由 `asw_metamemory_embed.py` 在加载前固定校验。
+- Python **3.11–3.13**，推荐独立 Python 3.12 venv；NumPy 2.3.5 不支持 3.10，固定 ONNXRuntime 版本不支持 3.14。仅 CPU 本地运行，不联网取模型；不使用 `metamemory` 无需下载。
+- 正式 v0.2.1 使用默认 legacy 联想策略；仅 [v0.2.2-test.1 预发行版](https://github.com/1743561/assoc-weave/releases/tag/v0.2.2-test.1) 支持 R03-G。使用可信宿主指定的绝对 `modelDir`，勿扫描工作区；配置见 [路线图](docs/ASW-ROADMAP.md) 与 [R03-G 启用回退说明](https://github.com/1743561/assoc-weave/blob/test/r03g-v0.2.2/docs/ASW-R03G-OPT-IN.md)。
 
 ## 目录
 
